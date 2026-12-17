@@ -18,7 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
-import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeService;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -61,7 +61,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
     private ObjectMapper objectMapper;
     // The notice itself is covered by its own tests: here the task only has to call it
     @MockitoBean
-    private HmcHearingNoticeService hmcHearingNoticeService;
+    private HearingNoticeService hearingNoticeService;
 
     @BeforeEach
     void setUp() {
@@ -154,7 +154,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         CompletionHandler<HmcHearingNoticeTaskData> completion = hmcHearingNoticeTask.execute(instance, context);
 
         assertThat(completion).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
-        verify(hmcHearingNoticeService).generateAndAttach(dataOf(task));
+        verify(hearingNoticeService).generateAndAttach(dataOf(task));
     }
 
     private static HmcHearingNoticeTaskData hearing(String hmcHearingId, int requestVersion,

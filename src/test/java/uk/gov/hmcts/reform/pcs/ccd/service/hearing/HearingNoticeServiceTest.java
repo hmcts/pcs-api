@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -9,9 +10,11 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
+import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HearingNoticePayload;
+import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HmcHearingNoticePayload;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,9 +22,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -44,8 +51,19 @@ class HearingNoticeServiceTest {
     private static final HearingNoticeRenderContext DEFENDANT_CONTEXT = new HearingNoticeRenderContext(
         DEFENDANT_ID, DEFENDANT_PAYLOAD, "defendant notice", HearingNoticeDocumentGenerator.TEMPLATE_ID, HEARING_DATE);
 
+    private static final long HMC_CASE_REFERENCE = 1234567812345678L;
+    private static final HmcHearingNoticeTaskData HMC_TASK = hmcTask(2);
+    private static final HmcHearingNoticeRenderContext HMC_CLAIMANT_CONTEXT = new HmcHearingNoticeRenderContext(
+        CLAIMANT_ID, HmcHearingNoticePayload.builder().build(), HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID,
+        "Hearing Notice 3 - Claimant 1", 3);
+    private static final HmcHearingNoticeRenderContext HMC_DEFENDANT_CONTEXT = new HmcHearingNoticeRenderContext(
+        DEFENDANT_ID, HmcHearingNoticePayload.builder().build(), HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID,
+        "Hearing Notice 3 - Defendant 1", 3);
+
     @Mock
     private HearingNoticePersistenceService persistenceService;
+    @Mock
+    private HmcHearingNoticeDataService hmcHearingNoticeDataService;
     @Mock
     private HearingNoticeDocumentGenerator documentGenerator;
     @Mock
@@ -125,5 +143,132 @@ class HearingNoticeServiceTest {
 
     private void stubContexts() {
         when(persistenceService.buildNoticeContexts(TASK)).thenReturn(List.of(CLAIMANT_CONTEXT, DEFENDANT_CONTEXT));
+    }
+
+    @Nested
+    class HmcHearings {
+
+        @Test
+        void shouldGenerateEachNoticeThenAttachThemUnderTheNoticeNumberTheyWereBuiltWith() {
+            stubHmcContexts();
+            when(documentGenerator.generate(HMC_CLAIMANT_CONTEXT)).thenReturn("claimant url");
+            when(documentGenerator.generate(HMC_DEFENDANT_CONTEXT)).thenReturn("defendant url");
+            when(hmcHearingNoticeDataService.attachNotices(eq(HMC_TASK), eq(3), anyMap()))
+                .thenReturn(Set.of(CLAIMANT_ID, DEFENDANT_ID));
+
+            underTest.generateAndAttach(HMC_TASK);
+
+            InOrder order = inOrder(hmcHearingNoticeDataService, documentGenerator);
+            order.verify(hmcHearingNoticeDataService).buildNoticeContexts(HMC_TASK);
+            order.verify(documentGenerator).generate(HMC_CLAIMANT_CONTEXT);
+            order.verify(documentGenerator).generate(HMC_DEFENDANT_CONTEXT);
+            order.verify(hmcHearingNoticeDataService).attachNotices(HMC_TASK, 3,
+                Map.of(CLAIMANT_ID, "claimant url", DEFENDANT_ID, "defendant url"));
+            verifyNoInteractions(documentImportService);
+        }
+
+        @Test
+        void shouldAttachUnderAKeyForTheRequestVersion() {
+            stubHmcContexts();
+            when(documentGenerator.generate(any(HmcHearingNoticeRenderContext.class))).thenReturn("url");
+
+            underTest.generateAndAttach(HMC_TASK);
+
+            verify(systemEventExecutor).execute(eq(HMC_CASE_REFERENCE),
+                eq(HearingNoticeService.idempotencyKey(HMC_TASK)),
+                any());
+            // An amended request has a new request version, and must get its own notices.
+            assertThat(HearingNoticeService.idempotencyKey(HMC_TASK))
+                .isEqualTo(HearingNoticeService.idempotencyKey(hmcTask(2)))
+                .isNotEqualTo(HearingNoticeService.idempotencyKey(hmcTask(3)));
+        }
+
+        @Test
+        void shouldDeleteNoticesThatWereNotAttached() {
+            stubHmcContexts();
+            when(documentGenerator.generate(HMC_CLAIMANT_CONTEXT)).thenReturn("claimant url");
+            when(documentGenerator.generate(HMC_DEFENDANT_CONTEXT)).thenReturn("defendant url");
+            when(hmcHearingNoticeDataService.attachNotices(eq(HMC_TASK), eq(3), anyMap()))
+                .thenReturn(Set.of(CLAIMANT_ID));
+
+            underTest.generateAndAttach(HMC_TASK);
+
+            verify(documentImportService).deleteDocument("defendant url");
+            verify(documentImportService, never()).deleteDocument("claimant url");
+        }
+
+        @Test
+        void shouldDoNothingWhenThereIsNoNoticeToGenerate() {
+            when(hmcHearingNoticeDataService.buildNoticeContexts(HMC_TASK)).thenReturn(List.of());
+
+            underTest.generateAndAttach(HMC_TASK);
+
+            verifyNoInteractions(documentGenerator, systemEventExecutor, documentImportService);
+        }
+
+        @Test
+        void shouldDeleteEveryGeneratedNoticeAndRethrowWhenAttachingFails() {
+            stubHmcContexts();
+            when(documentGenerator.generate(HMC_CLAIMANT_CONTEXT)).thenReturn("claimant url");
+            when(documentGenerator.generate(HMC_DEFENDANT_CONTEXT)).thenReturn("defendant url");
+            when(hmcHearingNoticeDataService.attachNotices(eq(HMC_TASK), anyInt(), anyMap()))
+                .thenThrow(new IllegalStateException("Hearing Notice 3 was issued meanwhile"));
+
+            assertThatThrownBy(() -> underTest.generateAndAttach(HMC_TASK)).isInstanceOf(IllegalStateException.class);
+
+            verify(documentImportService).deleteDocument("claimant url");
+            verify(documentImportService).deleteDocument("defendant url");
+        }
+
+        @Test
+        void shouldDeleteNoticesAlreadyGeneratedWhenALaterOneFails() {
+            stubHmcContexts();
+            when(documentGenerator.generate(HMC_CLAIMANT_CONTEXT)).thenReturn("claimant url");
+            when(documentGenerator.generate(HMC_DEFENDANT_CONTEXT))
+                .thenThrow(new IllegalStateException("Docmosis down"));
+
+            assertThatThrownBy(() -> underTest.generateAndAttach(HMC_TASK)).isInstanceOf(IllegalStateException.class);
+
+            verify(documentImportService).deleteDocument("claimant url");
+            verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
+        }
+
+        @Test
+        void shouldStillRethrowWhenAnOrphanCannotBeDeleted() {
+            stubHmcContexts();
+            when(documentGenerator.generate(HMC_CLAIMANT_CONTEXT)).thenReturn("claimant url");
+            when(documentGenerator.generate(HMC_DEFENDANT_CONTEXT))
+                .thenThrow(new IllegalStateException("Docmosis down"));
+            doThrow(new RuntimeException("CDAM down")).when(documentImportService).deleteDocument("claimant url");
+
+            assertThatThrownBy(() -> underTest.generateAndAttach(HMC_TASK))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Docmosis down");
+        }
+
+        @Test
+        void shouldFailSoTheTaskRetriesWhenMandatoryDataIsMissing() {
+            when(hmcHearingNoticeDataService.buildNoticeContexts(HMC_TASK)).thenThrow(missingVenue());
+
+            assertThatThrownBy(() -> underTest.generateAndAttach(HMC_TASK))
+                .isInstanceOf(MissingHearingDataException.class)
+                .hasMessageContaining("hearing venue");
+
+            verifyNoInteractions(documentGenerator, systemEventExecutor, documentImportService);
+        }
+
+        private void stubHmcContexts() {
+            when(hmcHearingNoticeDataService.buildNoticeContexts(HMC_TASK))
+                .thenReturn(List.of(HMC_CLAIMANT_CONTEXT, HMC_DEFENDANT_CONTEXT));
+        }
+    }
+
+    private static HmcHearingNoticeTaskData hmcTask(int requestVersion) {
+        return HmcHearingNoticeTaskData.builder()
+            .caseReference(HMC_CASE_REFERENCE).hmcHearingId("2000000123").requestVersion(requestVersion).build();
+    }
+
+    private static MissingHearingDataException missingVenue() {
+        return new MissingHearingDataException("2000000123", HMC_CASE_REFERENCE, List.of("hearing venue"));
     }
 }

@@ -65,9 +65,10 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeDocumentG
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 /**
- * Database side of the new hearing notice issued when List Assist lists a hearing requested through HMC, kept to
- * two short transactions so no connection is held while the notices are generated. The hearing's details, every
- * hearing day included, come from the notice task; the recipients, their names and addresses come from the case.
+ * Builds the data for the new hearing notice issued when List Assist lists a hearing requested through HMC, and
+ * attaches the generated notices to the case, in two short transactions so no connection is held while the notices
+ * are generated. The hearing's details, every hearing day included, come from the notice task; the recipients, their
+ * names and addresses come from the case.
  *
  * <p>Recipients are every claimant and defendant. Each notice is linked to its recipient, so the case file view
  * shows it only to that party, their legal representative and staff. A recipient with the Welsh communications flag
@@ -75,7 +76,7 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
  */
 @Slf4j
 @Service
-public class HmcHearingNoticePersistenceService {
+public class HmcHearingNoticeDataService {
 
     static final String FILENAME_FORMAT = "Hearing Notice %d";
     static final String WELSH_FILENAME_FORMAT = "Hearing Notice %d Welsh";
@@ -108,7 +109,7 @@ public class HmcHearingNoticePersistenceService {
     private final DurationFormatter durationFormatter;
     private final Clock ukClock;
 
-    public HmcHearingNoticePersistenceService(PcsCaseRepository pcsCaseRepository,
+    public HmcHearingNoticeDataService(PcsCaseRepository pcsCaseRepository,
                                               HearingRepository hearingRepository,
                                               ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository,
                                               LocationReferenceService locationReferenceService,

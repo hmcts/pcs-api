@@ -27,7 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData.HearingDay;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
-import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeService;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.MissingHearingDataException;
 import uk.gov.hmcts.reform.pcs.ccd.task.HmcHearingNoticeTaskComponent.MissingHearingNoticeDataException;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
@@ -70,7 +70,7 @@ class HmcHearingNoticeTaskComponentTest {
     @Mock
     private HmcHearingService hmcHearingService;
     @Mock
-    private HmcHearingNoticeService hmcHearingNoticeService;
+    private HearingNoticeService hearingNoticeService;
     @Mock
     private ClaimActivityLogService claimActivityLogService;
     @Mock
@@ -86,7 +86,7 @@ class HmcHearingNoticeTaskComponentTest {
 
     @BeforeEach
     void setUp() {
-        component = new HmcHearingNoticeTaskComponent(hmcHearingService, hmcHearingNoticeService,
+        component = new HmcHearingNoticeTaskComponent(hmcHearingService, hearingNoticeService,
                                                       claimActivityLogService, featureToggleService, MAX_RETRIES,
                                                       Duration.ofHours(1));
         lenient().when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
@@ -128,7 +128,7 @@ class HmcHearingNoticeTaskComponentTest {
         // then
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
         verifyNoInteractions(hmcHearingService);
-        verify(hmcHearingNoticeService).generateAndAttach(instance.getData());
+        verify(hearingNoticeService).generateAndAttach(instance.getData());
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice task " + TASK_ID + " running")
             .contains(HMC_HEARING_ID, "request version 2", CASE_REF));
@@ -164,7 +164,7 @@ class HmcHearingNoticeTaskComponentTest {
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice task " + TASK_ID + " running"));
-        verify(hmcHearingNoticeService).generateAndAttach(any());
+        verify(hearingNoticeService).generateAndAttach(any(HmcHearingNoticeTaskData.class));
     }
 
     @Test
@@ -206,7 +206,7 @@ class HmcHearingNoticeTaskComponentTest {
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice task " + TASK_ID + " removed without a notice")
             .contains(HMC_HEARING_ID, CASE_REF, String.valueOf(status), String.valueOf(listing)));
-        verifyNoInteractions(hmcHearingNoticeService);
+        verifyNoInteractions(hearingNoticeService);
     }
 
     @Test
@@ -225,7 +225,7 @@ class HmcHearingNoticeTaskComponentTest {
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice task " + TASK_ID + " removed without a notice")
             .contains("request version 3, not 2"));
-        verifyNoInteractions(hmcHearingNoticeService);
+        verifyNoInteractions(hearingNoticeService);
     }
 
     @Test
@@ -257,7 +257,7 @@ class HmcHearingNoticeTaskComponentTest {
         result.complete(complete, operations);
 
         // then
-        verifyNoInteractions(hmcHearingService, hmcHearingNoticeService, claimActivityLogService);
+        verifyNoInteractions(hmcHearingService, hearingNoticeService, claimActivityLogService);
         verify(operations).reschedule(complete, done.plus(Duration.ofHours(1)));
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("HMC integration is off: hearing notice task " + TASK_ID)
@@ -269,7 +269,7 @@ class HmcHearingNoticeTaskComponentTest {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 0);
-        doThrow(missingVenue()).when(hmcHearingNoticeService).generateAndAttach(instance.getData());
+        doThrow(missingVenue()).when(hearingNoticeService).generateAndAttach(instance.getData());
 
         // when
         // then
@@ -288,7 +288,7 @@ class HmcHearingNoticeTaskComponentTest {
         givenRun(instance, 1);
         when(hmcHearingService.getHearing(CASE_REF, HMC_HEARING_ID))
             .thenReturn(hearing("LISTED", "FIXED", 2, "Standard"));
-        doThrow(missingVenue()).when(hmcHearingNoticeService).generateAndAttach(any());
+        doThrow(missingVenue()).when(hearingNoticeService).generateAndAttach(any(HmcHearingNoticeTaskData.class));
 
         // when
         // then
@@ -306,7 +306,7 @@ class HmcHearingNoticeTaskComponentTest {
         givenRun(instance, MAX_RETRIES);
         when(hmcHearingService.getHearing(CASE_REF, HMC_HEARING_ID))
             .thenReturn(hearing("LISTED", "FIXED", 2, "Standard"));
-        doThrow(missingVenue()).when(hmcHearingNoticeService).generateAndAttach(any());
+        doThrow(missingVenue()).when(hearingNoticeService).generateAndAttach(any(HmcHearingNoticeTaskData.class));
 
         // when
         // then
@@ -331,7 +331,7 @@ class HmcHearingNoticeTaskComponentTest {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 0);
-        doThrow(missingVenue()).when(hmcHearingNoticeService).generateAndAttach(instance.getData());
+        doThrow(missingVenue()).when(hearingNoticeService).generateAndAttach(instance.getData());
         doThrow(new IllegalStateException("db down")).when(claimActivityLogService)
             .logGenerationFailure(eq(CASE_REFERENCE), isNull(), any());
 

@@ -71,7 +71,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 @ExtendWith(MockitoExtension.class)
-class HmcHearingNoticePersistenceServiceTest {
+class HmcHearingNoticeDataServiceTest {
 
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final UUID CASE_ID = UUID.fromString("5b9e5c1e-0d5a-4c7f-9a1e-3f2b8c6d7e01");
@@ -107,7 +107,7 @@ class HmcHearingNoticePersistenceServiceTest {
     @Mock
     private AddressMapper addressMapper;
 
-    private HmcHearingNoticePersistenceService underTest;
+    private HmcHearingNoticeDataService underTest;
 
     private final PartyEntity claimant = party("Tom", "Landlord");
     private final PartyEntity defendant1 = party("Ann", "Tenant");
@@ -124,7 +124,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new HmcHearingNoticePersistenceService(pcsCaseRepository, hearingRepository,
+        underTest = new HmcHearingNoticeDataService(pcsCaseRepository, hearingRepository,
             claimPartyContactDetailsRepository, locationReferenceService,
             documentImportService, documentNameService, claimActivityLogService, claimActivityLogRepository,
             caseFlagService,

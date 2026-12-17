@@ -20,7 +20,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcListingStatus;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
-import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeService;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -53,7 +53,7 @@ public class HmcHearingNoticeTaskComponent {
         TaskDescriptor.of(HMC_HEARING_NOTICE_TASK_NAME, HmcHearingNoticeTaskData.class);
 
     private final HmcHearingService hmcHearingService;
-    private final HmcHearingNoticeService hmcHearingNoticeService;
+    private final HearingNoticeService hearingNoticeService;
     private final ClaimActivityLogService claimActivityLogService;
     private final FeatureToggleService featureToggleService;
     private final int maxRetries;
@@ -61,14 +61,14 @@ public class HmcHearingNoticeTaskComponent {
 
     public HmcHearingNoticeTaskComponent(
         HmcHearingService hmcHearingService,
-        HmcHearingNoticeService hmcHearingNoticeService,
+        HearingNoticeService hearingNoticeService,
         ClaimActivityLogService claimActivityLogService,
         FeatureToggleService featureToggleService,
         @Value("${hmc-hearing-notice.request.max-retries}") int maxRetries,
         @Value("${hmc-hearing-notice.request.backoff-delay-seconds}") Duration retryDelay
     ) {
         this.hmcHearingService = hmcHearingService;
-        this.hmcHearingNoticeService = hmcHearingNoticeService;
+        this.hearingNoticeService = hearingNoticeService;
         this.claimActivityLogService = claimActivityLogService;
         this.featureToggleService = featureToggleService;
         this.maxRetries = maxRetries;
@@ -169,7 +169,7 @@ public class HmcHearingNoticeTaskComponent {
 
         log.info("Hearing notice task {} running for hearing {} request version {} on case {}", taskInstance.getId(),
                  data.getHmcHearingId(), data.getRequestVersion(), data.getCaseReference());
-        hmcHearingNoticeService.generateAndAttach(data);
+        hearingNoticeService.generateAndAttach(data);
         return new CompletionHandler.OnCompleteRemove<>();
     }
 
