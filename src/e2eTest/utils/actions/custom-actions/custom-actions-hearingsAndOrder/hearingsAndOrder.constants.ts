@@ -73,6 +73,7 @@ export interface ClaimAdjournmentSelection {
   input: ClaimAdjournmentInput;
   dates: Record<string, string>;                   // keyed by the date field's id prefix
   defendants: number;
+  subjects?: string[];                             // what is adjourned, as ticked: 'claim' and/or 'counterclaim'
 }
 
 /**

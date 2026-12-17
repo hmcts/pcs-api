@@ -178,6 +178,10 @@ export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLin
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const input = s.input;
   const lines: ExpectedLine[] = [];
+  // What is adjourned, as the page words it: the claim unless the judge ticked otherwise
+  const chosen = (s.subjects ?? []).filter(x => x === 'claim' || x === 'counterclaim');
+  const subject = chosen.length ? chosen.map(x => `the ${x}`).join(' and ') : 'the claim';
+  const is = chosen.length > 1 ? 'are' : 'is';
 
   if (input.type === 'Adjourned for further hearing') {
     const when = ADJ_WHEN_VALUES[input.when ?? ''];
@@ -185,7 +189,7 @@ export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLin
     const whenText = when === 'next-list' ? `the next available possession list after ${date}`
       : when === 'next-date' ? `the next available date (non-possession list) after ${date}`
         : date;
-    let text = `The hearing is adjourned to ${whenText}`;
+    let text = `${chosen.includes('counterclaim') ? `The hearing of ${subject}` : 'The hearing'} is adjourned to ${whenText}`;
     if (when === 'specific' && input.time) {
       text += ` at ${formatHearingTime(input.time)}`;
     }
@@ -217,14 +221,14 @@ export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLin
   const rent = input.currentRent ?? true;
   const restoreDate = input.restore ? s.dates[ADJ_DATE_IDS.restore] : undefined;
   if (!rent && !input.oneOff && !input.regular) {
-    let text = `The claim is adjourned generally ${LIBERTY_TO_RESTORE}.`;
+    let text = `${cap(subject)} ${is} adjourned generally ${LIBERTY_TO_RESTORE}.`;
     if (restoreDate) {
-      text += ` If no application is made by 4pm on ${restoreDate} the claim shall automatically be struck out without the need for any further application or order.`;
+      text += ` If no application is made by 4pm on ${restoreDate} ${subject} shall automatically be struck out without the need for any further application or order.`;
     }
     return [{ text }];
   }
 
-  const conditional = `The claim is adjourned generally on condition that ${defendant} ${makes} `;
+  const conditional = `${cap(subject)} ${is} adjourned generally on condition that ${defendant} ${makes} `;
   const rentDue = 'payment of current rent as it falls due';
   if (!input.oneOff && !input.regular) {
     lines.push({ text: `${conditional}${rentDue}.` });
@@ -243,11 +247,11 @@ export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLin
     });
   }
   lines.push({
-    text: `${cap(claimant)} may apply to restore the claim if there is a breach of such condition or conditions. This application shall be made on notice to all parties. ${cap(claimant)} shall set out in such application details of the alleged breach or breaches and attach any evidence relied upon in support.`,
+    text: `${cap(claimant)} may apply to restore ${subject} if there is a breach of such condition or conditions. This application shall be made on notice to all parties. ${cap(claimant)} shall set out in such application details of the alleged breach or breaches and attach any evidence relied upon in support.`,
   });
   if (restoreDate) {
     lines.push({
-      text: `If no application to restore the claim is made by ${restoreDate} the claim shall stand as struck out without further application or order of the Court.`,
+      text: `If no application to restore ${subject} is made by ${restoreDate} ${subject} shall stand as struck out without further application or order of the Court.`,
     });
   }
   return lines;

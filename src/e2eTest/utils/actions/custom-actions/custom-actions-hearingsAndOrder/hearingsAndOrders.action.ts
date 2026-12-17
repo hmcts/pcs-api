@@ -568,8 +568,10 @@ export class HearingsAndOrdersAction implements IAction {
     await page.getByRole('tab', { name: claimData.decision as string }).click();
     // "What is adjourned" is only asked on a case with an open counterclaim
     const whatIsAdjourned = page.locator('#tab-adjournment').getByRole('group', { name: claimData.adjournQuestion as string });
+    const subjects: string[] = [];
     if (claimData.adjournQuestion && await whatIsAdjourned.isVisible()) {
       await whatIsAdjourned.getByRole('checkbox', { name: claimData.adjournOption as string, exact: true }).check();
+      subjects.push((claimData.adjournOption as string).toLowerCase());
     }
     const input = (claimData.adjournment as unknown as ClaimAdjournmentInput | undefined)
       ?? { type: 'Adjourned generally', currentRent: false };
@@ -578,7 +580,7 @@ export class HearingsAndOrdersAction implements IAction {
     const payLoad = (claimData.submitPayload ?? {}) as Record<string, any>;
     const defendants = 1 + (payLoad.addAnotherDefendant === 'YES' ? (payLoad.additionalDefendants?.length ?? 0) : 0);
     commonOrderSelections.claimDecision = claimData.decision as string;
-    commonOrderSelections.claimAdjournment = { input, dates, defendants };
+    commonOrderSelections.claimAdjournment = { input, dates, defendants, subjects };
   }
 
   /** Fills the claim's Adjournment tab and returns each date entered, keyed by its field id, as the order words it. */

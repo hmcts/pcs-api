@@ -497,6 +497,126 @@ test.describe('Judicial Orders - As a Judge Make an Order journey @HO', async ()
       }
     });
 
+  test('Judicial Orders - Judge adjourns the counterclaim when there are no genapp',
+    {
+      tag: ['@HO'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
+      ],
+    },
+    async ({ page, context }) => {
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`When the user provides the recital details in make an order`, async () => {
+        await performAction('makeAnOrderRecitalSection', {
+          submitPayload: submitPayload,
+          recitalCheckBox: makeAnOrder.recitalCheckBox,
+          textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
+          recitalInput: recitalTextInput,
+        });
+      });
+
+      await test.step(`And the user adjourns the counterclaim generally on payment conditions with automatic strike out`, async () => {
+        // With no applications, the claim's tabs are shown without asking whether to make an order on the claim
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          adjournOption: makeAnOrder.adjournedCounterclaimOption,
+          question: undefined,
+          option: undefined,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: 'Adjourned generally',
+            currentRent: true,
+            oneOff: { amount: randomAmount(), date: { pillDays: randomPillDays() } },
+            regular: { amount: randomAmount(), frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
+            restore: { date: { pillDays: randomPillDays() } },
+          }
+        });
+      });
+
+      await test.step(`And the answers on the Adjournment tab are kept after unticking a condition and changing tab`, async () => {
+        await performAction('verifyAdjournmentAnswersRetained', {
+          checkBox: makeAnOrder.oneOffPaymentCheckBox,
+          otherTab: makeAnOrder.suspendedPossessionTab,
+        });
+      });
+
+      await test.step(`And the user provides the costs details`, async () => {
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.neitherPartyQuestion,
+          option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
+        });
+      });
+
+      await test.step(`And the user provides the notice details`, async () => {
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+      });
+
+      await test.step(`Then the user validates the order preview`, async () => {
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+      });
+
+      await test.step(`And the user confirms and makes the judicial order`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+      if ((process.env.ENVIRONMENT || '').toLowerCase() !== 'preview') {
+        await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+          await clearBrowserSession(page, context);
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+          const pages = page.context().pages();
+          const firstTab = pages[0];
+          await firstTab.bringToFront();
+          await dismissCookieBanner(page, 'additional');
+          await performAction('login', user.hearingCenterAdmin);
+          await dismissCookieBanner(page, 'analytics');
+        });
+
+        await test.step(`And the user navigates to the case summary page`, async () => {
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+          await performValidation('mainHeader', home.caseSummary);
+        });
+
+        await test.step(`When the user assigns the "Confirm order review" task to themselves`, async () => {
+          await performAction('clickTab', home.tasks);
+          await performAction('assignTaskToMe', 'Confirm order review');
+        });
+
+        await test.step(`Then the user reviews the order and validates the details`, async () => {
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
+        });
+
+        await test.step(`And the user records and issues the order`, async () => {
+          await performAction('recordAndIssueOrder', { submitPayload: submitPayload });
+          await performAction('checkYourAnswersAndIssueOrder', { submitPayload: submitPayload });
+        });
+
+        await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
+          await performAction('confirmOrderIssued', { submitPayload: submitPayload });
+        });
+
+        await test.step(`Then the user see the order document in the Case File view`, async () => {
+          await performAction('clickTab', home.caseFileView);
+          await performAction('validateCaseFileViewIndividualFolder', {
+            folder: 'Orders and Notice of Hearings',
+            caseWorkerUpload: [makeAnOrder.finalOrderHiddenDoc]
+          });
+        });
+      }
+    });
+
   test('Judicial Orders - Judge creates an order to Strike out the application',
     {
       tag: ['@HO'],

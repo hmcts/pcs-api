@@ -56,6 +56,7 @@ export const makeAnOrder = {
   claimOrderRadioOption: `Yes, make an order on the claim`,
   whatIsAdjourned: `What is adjourned`,
   adjournedOption: `Claim`,
+  adjournedCounterclaimOption: `Counterclaim`,
   noticeQuestion: `Was this order made on the court's own initiative or without notice?`,
   noticeRadioOptions: [`Order on Court's own initiative`, `Order without notice`, `Neither`],
   saveAsDraftButton: `Save as draft`,
