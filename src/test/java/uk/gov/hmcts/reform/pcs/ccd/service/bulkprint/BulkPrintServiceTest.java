@@ -483,9 +483,11 @@ class BulkPrintServiceTest {
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(true);
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
         DocumentEntity upload = DocumentEntity.builder().id(UUID.randomUUID()).build();
+        AddressUK recipientAddress = address();
+        List<DocumentEntity> documents = List.of(upload);
 
         assertThatThrownBy(() -> underTest.sendPack(
-            pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", address(), List.of(upload)))
+            pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", recipientAddress, documents))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining(upload.getId().toString());
 
