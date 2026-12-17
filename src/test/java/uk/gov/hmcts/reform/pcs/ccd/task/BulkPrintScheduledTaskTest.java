@@ -18,8 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -39,8 +37,6 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class BulkPrintScheduledTaskTest {
 
-    @Mock
-    private FeatureToggleService featureToggleService;
     @Mock
     private ClaimActivityLogRepository claimActivityLogRepository;
     @Mock
@@ -154,26 +150,21 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    void shouldPostHearingNoticesOnlyWhenTheHearingsAndOrdersReleaseIsEnabled() {
+    void shouldPostHearingNotices() {
         UUID caseId = UUID.randomUUID();
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
 
-        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
         runSweep(null);
-        verify(hearingNoticePackSender, never()).sendHearingNoticePacks(any());
 
-        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
-        runSweep(null);
         verify(hearingNoticePackSender).sendHearingNoticePacks(caseId);
     }
 
     @Test
-    void shouldPostIssuedOrdersWhateverTheMakeOrderFlagSaysForTheService() {
+    void shouldPostIssuedOrders() {
         UUID caseId = UUID.randomUUID();
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
-        when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(false);
 
         runSweep(null);
 
@@ -184,7 +175,6 @@ class BulkPrintScheduledTaskTest {
     void shouldIsolateFailingHearingNoticePhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
             .thenReturn(List.of(failingCase, healthyCase));
@@ -203,7 +193,7 @@ class BulkPrintScheduledTaskTest {
 
     private BulkPrintScheduledTask component(String schedule, Integer lookbackHours) {
         return new BulkPrintScheduledTask(
-            featureToggleService, claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
+            claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
             hearingNoticePackSender, orderPackSender, schedule, lookbackHours);
     }
 }
