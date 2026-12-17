@@ -39,6 +39,7 @@ public class HearingRequirementsEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "hearing_requirements_id")
     private UUID id;
 
     @ManyToOne(fetch = LAZY, optional = false)

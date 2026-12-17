@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.hearing;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -36,6 +37,7 @@ public class PlannedHearingScheduleEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "planned_hearing_schedule_id")
     private UUID id;
 
     @ManyToOne(fetch = LAZY, optional = false)

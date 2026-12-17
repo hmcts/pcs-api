@@ -126,7 +126,7 @@ class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
                    s.planned_hearing_room_key
             from planned_hearing p
             join hearing h on h.id = p.case_hearing_id
-            join planned_hearing_schedule s on s.planned_hearing_id = p.id
+            join planned_hearing_schedule s on s.planned_hearing_id = p.planned_hearing_id
             where h.hmc_hearing_id = ?
             order by p.pcs_planned_hearing_version""", hearingId);
     }

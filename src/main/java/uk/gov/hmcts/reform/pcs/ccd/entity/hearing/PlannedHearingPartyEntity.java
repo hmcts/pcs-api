@@ -32,6 +32,7 @@ public class PlannedHearingPartyEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "planned_hearing_party_id")
     private UUID id;
 
     @ManyToOne(fetch = LAZY, optional = false)
