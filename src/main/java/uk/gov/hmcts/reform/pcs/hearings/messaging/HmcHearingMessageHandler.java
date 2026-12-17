@@ -4,5 +4,5 @@ import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 
 public interface HmcHearingMessageHandler {
 
-    void handle(HmcHearingResponse message);
+    void handle(String messageId, HmcHearingResponse message);
 }
