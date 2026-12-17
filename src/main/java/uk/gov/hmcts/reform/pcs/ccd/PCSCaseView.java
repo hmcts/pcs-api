@@ -51,6 +51,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PartiesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RiskAssessmentView;
 import uk.gov.hmcts.reform.pcs.ccd.view.StatementOfTruthView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.CaseFieldsView;
@@ -118,6 +119,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final ClaimFeeView claimFeeView;
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
     private final EnforcementShowConditionsView enforcementEventShowConditionsView;
+    private final RiskAssessmentView riskAssessmentView;
 
     /**
      * Invoked by CCD to load PCS cases by reference.
@@ -154,6 +156,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
 
         enforcementOrderView.setCaseFields(pcsCase, caseReference, state);
         enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
+        riskAssessmentView.setCaseFields(pcsCase, pcsCaseEntity);
         setDraftUploads(pcsCase, caseReference);
 
         caseFieldsView.setCaseFields(pcsCase);

@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
@@ -26,15 +27,15 @@ public class ShowConditions {
     }
 
     public static String fieldEquals(String fieldId, Enum<?> value) {
-        return "%s=\"%s\"".formatted(fieldId, value.name());
+        return "%s=\"%s\"".formatted(fieldId, getFieldValue(value));
     }
 
     public static String fieldNotEquals(String fieldId, Enum<?> value) {
-        return "%s!=\"%s\"".formatted(fieldId, value.name());
+        return "%s!=\"%s\"".formatted(fieldId, getFieldValue(value));
     }
 
     public static String fieldContains(String fieldId, Enum<?> value) {
-        return "%sCONTAINS\"%s\"".formatted(fieldId, value.name());
+        return "%sCONTAINS\"%s\"".formatted(fieldId, getFieldValue(value));
     }
 
     public static String and(String... conditions) {
@@ -65,6 +66,15 @@ public class ShowConditions {
                 return "featureFlags.%s=\"%s\"".formatted(name, value);
             })
             .collect(Collectors.joining(" AND "));
+    }
+
+    private static String getFieldValue(Enum<?> value) {
+        if (value instanceof YesOrNo yesOrNo) {
+            // CCD/ExUI models the built-in YesOrNo as title case rather than using the enum value name
+            return yesOrNo.getValue();
+        } else {
+            return value.name();
+        }
     }
 
     private static String getCcdFieldName(FeatureFlag featureFlag) {
