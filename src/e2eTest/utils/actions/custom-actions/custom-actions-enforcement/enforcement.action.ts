@@ -40,6 +40,10 @@ import {
 } from '@data/index.selector.enforcement';
 import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
 import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
+import { enterBreathingSpaceCaseworker } from '@data/page-data-figma/page-data-enforcement-figma/enterBreathingSpaceCaseworker.page.data';
+import { liftBreathingSpace } from '@data/page-data-figma/page-data-enforcement-figma/liftBreathingSpace.page.data';
+import { liftBreathingSpaceConfirm } from '@data/page-data-figma/page-data-enforcement-figma/liftBreathingSpaceConfirm.page.data';
+import { enterBreathingSpacecheckYourAnswers } from '@data/page-data-figma/page-data-caseManagement-figma';
 import Axios from "axios";
 import {checkYourAnswersEnforcement} from "@data/page-data-figma/page-data-enforcement-figma";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
@@ -102,6 +106,10 @@ export class EnforcementAction implements IAction{
       ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)],
       ['selectPaymentByCard', () => this.selectPaymentByCard(fieldName as actionRecord, page)],
       ['enterPaymentDetails', () => this.enterPaymentDetails(fieldName as actionRecord)],
+      ['validateBreathingSpaceConfirmation', () => this.validateBreathingSpaceConfirmation()],
+      ['validateBreathingSpaceSummaryDetails', () => this.validateBreathingSpaceSummaryDetails(fieldName as actionRecord)],
+      ['validateLiftBreathingSpacePage', () => this.validateLiftBreathingSpacePage(fieldName as actionRecord, page)],
+      ['validateLiftBreathingSpaceConfirmation', () => this.validateLiftBreathingSpaceConfirmation()],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -857,5 +865,53 @@ export class EnforcementAction implements IAction{
       , ['inputText', enterPaymentDetails.emailLabel, payDetails.emailInput]
     );
     await performAction('clickButton', enterPaymentDetails.continueButton);
+  }
+
+  private async validateBreathingSpaceConfirmation() {
+    await performValidation('text', { elementType: 'inlineText', text: enterBreathingSpacecheckYourAnswers.confirmationHeader });
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number #' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+  }
+
+  private async validateBreathingSpaceSummaryDetails(summaryData: actionRecord) {
+    const submitted = enterBreathingSpacecheckYourAnswers.happyPathConfig;
+    const labels = enterBreathingSpaceCaseworker.summaryLabels;
+    await performAction('clickTab', home.caseSummary);
+    await performValidation('elementToBeVisible', enterBreathingSpaceCaseworker.breathingSpaceDetailsSection);
+    await performValidation('formLabelValue', labels.referenceNumber, summaryData.referenceNumber);
+    await performValidation('formLabelValue', labels.startDate, this.toSummaryDate(submitted.startDateDisplay));
+    await performValidation('formLabelValue', labels.type, submitted.typeDisplayText);
+    await performValidation('formLabelValue', labels.expectedEndDate, this.toSummaryDate(submitted.expectedEndDateDisplay));
+  }
+
+  private async validateLiftBreathingSpacePage(liftData: actionRecord, page: Page) {
+    await performValidation('mainHeader', liftBreathingSpace.mainHeader);
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await performValidation('text', { elementType: 'subHeader', text: liftBreathingSpace.whichTypeOfBreathingSpaceQuestion });
+    await performValidation('text', { elementType: 'paragraph', text: liftData.typeOfBreathingSpace });
+    await performValidation('elementNotToBeVisible', liftBreathingSpace.typeOfBreathingSpaceHiddenLabel);
+    // No shared validation counts form controls or checks a disabled button.
+    const main = page.locator('main');
+    for (const role of ['textbox', 'radio', 'checkbox', 'combobox'] as const) {
+      await expect(main.getByRole(role)).toHaveCount(0);
+    }
+    await expect(main.getByRole('button', { name: liftBreathingSpace.previousButton, exact: true })).toBeDisabled();
+  }
+
+  private async validateLiftBreathingSpaceConfirmation() {
+    // HDPI-6345 AC06 only requires reaching this screen; its content is covered by HDPI-6347.
+    await performValidation('text', { elementType: 'inlineText', text: liftBreathingSpaceConfirm.panelTitle });
+  }
+
+  // Check your answers shows dates as "1 Feb 2026"; the Summary tab shows dd/MM/yyyy.
+  private toSummaryDate(displayDate: string) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const [day, month, year] = displayDate.trim().split(/\s+/);
+    const monthNumber = months.indexOf(month) + 1;
+    if (!monthNumber || !day || !year) {
+      throw new Error(`Unexpected display date "${displayDate}"`);
+    }
+    return `${day.padStart(2, '0')}/${String(monthNumber).padStart(2, '0')}/${year}`;
   }
 }

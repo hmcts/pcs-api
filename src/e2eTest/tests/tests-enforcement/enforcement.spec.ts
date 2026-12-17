@@ -1,13 +1,17 @@
+import { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
+import { initializeCMExecutor, performAction as performCMAction } from '@utils/controller-caseManagement';
 import { home } from '@data/page-data-cy';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
+import { dismissCookieBanner } from '@config/cookie-banner';
 import {
   aggressiveAnimalsRisk,
   additionalInformation,
@@ -36,7 +40,9 @@ import {
   checkYourAnswersEnforcement,
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
-import { serviceRequest } from '@data/page-data';
+import { serviceRequest, user } from '@data/page-data';
+import { enterBreathingSpace, enterBreathingSpacecheckYourAnswers } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { enterBreathingSpaceCaseworker } from '@data/page-data-figma/page-data-enforcement-figma/enterBreathingSpaceCaseworker.page.data';
 
 import {payTheClaimFeeConfirm,
 } from '@data/page-data-figma/page-data-enforcement-figma';
@@ -49,6 +55,7 @@ let payClaimFeeWarrant: ReturnType<typeof payTheClaimFeeConfirm>;
 test.beforeEach(async ({ page }, testInfo) => {
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
+  initializeCMExecutor(page);
   defendantDetails.length = 0;
   moneyMap.clear();
   fieldsMap.clear();
@@ -797,7 +804,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
 });
 
 test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
-  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async () => {
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async ({ page, context }) => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -835,8 +842,57 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: false });
     });
 
-    await test.step('HDPI-6354: caseworker enters breathing space (AC01, AC05, AC06, AC07)', async () => {
-      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+    await test.step('HDPI-6354: the caseworker logs in and opens the case', async () => {
+      CYAStore.getInstance().clearAll();
+      await clearBrowserSession(page, context);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await dismissCookieBanner(page, 'additional');
+      await performAction('login', user.hearingCenterAdmin);
+      await dismissCookieBanner(page, 'analytics');
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performCMAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
+    });
+
+    await test.step('HDPI-6354: the caseworker enters breathing space details and submits', async () => {
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enterBreathingSpaceEvent,
+        nextPage: enterBreathingSpace.mainHeader
+      });
+      await performCMAction('completeBreathingSpaceFormHappyPath', enterBreathingSpace.happyPathConfig);
+      await performCMAction('validateCheckYourAnswersPage', {
+        ...enterBreathingSpacecheckYourAnswers.happyPathConfig,
+        referenceNumber: enterBreathingSpace.happyPathConfig.referenceNumber
+      });
+      await performCMAction('submitCheckYourAnswers');
+    });
+
+    await test.step('HDPI-6354 AC01: the confirmation shows the case number and property address', async () => {
+      await performAction('validateBreathingSpaceConfirmation');
+    });
+
+    await test.step('HDPI-6354 AC05: Close and Return goes back to the case with the update banner', async () => {
+      await performAction('clickButton', enterBreathingSpaceCaseworker.closeAndReturnToCaseDetailsButton);
+      await performValidation('bannerAlert', enterBreathingSpaceCaseworker.caseUpdatedBannerPattern);
+    });
+
+    await test.step('HDPI-6354 AC06: the Summary tab shows the breathing space details', async () => {
+      await performAction('validateBreathingSpaceSummaryDetails', {
+        referenceNumber: enterBreathingSpace.happyPathConfig.referenceNumber
+      });
+    });
+
+    await test.step('HDPI-6354 AC07: Lift breathing space is offered and Enter breathing space is not', async () => {
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: enterBreathingSpaceCaseworker.liftEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enterBreathingSpaceEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: the claimant logs back in', async () => {
+      await clearBrowserSession(page, context);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await dismissCookieBanner(page, 'additional');
+      await performAction('login', { email: user.localAuthorityOrg1Usr1.email, password: process.env.IDAM_PCS_USER_PASSWORD });
+      await dismissCookieBanner(page, 'analytics');
     });
 
     await test.step('HDPI-6354 AC04: Enforce the order is not available to the claimant after breathing space', async () => {
@@ -849,7 +905,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     });
   });
 
-  test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async () => {
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async ({ page, context }) => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -890,8 +946,57 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: false });
     });
 
-    await test.step('HDPI-6354: caseworker enters breathing space (AC01, AC05, AC06, AC07)', async () => {
-      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+    await test.step('HDPI-6354: the caseworker logs in and opens the case', async () => {
+      CYAStore.getInstance().clearAll();
+      await clearBrowserSession(page, context);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await dismissCookieBanner(page, 'additional');
+      await performAction('login', user.hearingCenterAdmin);
+      await dismissCookieBanner(page, 'analytics');
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performCMAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
+    });
+
+    await test.step('HDPI-6354: the caseworker enters breathing space details and submits', async () => {
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enterBreathingSpaceEvent,
+        nextPage: enterBreathingSpace.mainHeader
+      });
+      await performCMAction('completeBreathingSpaceFormHappyPath', enterBreathingSpace.happyPathConfig);
+      await performCMAction('validateCheckYourAnswersPage', {
+        ...enterBreathingSpacecheckYourAnswers.happyPathConfig,
+        referenceNumber: enterBreathingSpace.happyPathConfig.referenceNumber
+      });
+      await performCMAction('submitCheckYourAnswers');
+    });
+
+    await test.step('HDPI-6354 AC01: the confirmation shows the case number and property address', async () => {
+      await performAction('validateBreathingSpaceConfirmation');
+    });
+
+    await test.step('HDPI-6354 AC05: Close and Return goes back to the case with the update banner', async () => {
+      await performAction('clickButton', enterBreathingSpaceCaseworker.closeAndReturnToCaseDetailsButton);
+      await performValidation('bannerAlert', enterBreathingSpaceCaseworker.caseUpdatedBannerPattern);
+    });
+
+    await test.step('HDPI-6354 AC06: the Summary tab shows the breathing space details', async () => {
+      await performAction('validateBreathingSpaceSummaryDetails', {
+        referenceNumber: enterBreathingSpace.happyPathConfig.referenceNumber
+      });
+    });
+
+    await test.step('HDPI-6354 AC07: Lift breathing space is offered and Enter breathing space is not', async () => {
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: enterBreathingSpaceCaseworker.liftEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enterBreathingSpaceEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: the claimant logs back in', async () => {
+      await clearBrowserSession(page, context);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await dismissCookieBanner(page, 'additional');
+      await performAction('login', { email: user.localAuthorityOrg1Usr1.email, password: process.env.IDAM_PCS_USER_PASSWORD });
+      await dismissCookieBanner(page, 'analytics');
     });
 
     await test.step('HDPI-6354 AC04: Enforce the order is not available to the claimant after breathing space', async () => {
@@ -920,3 +1025,15 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     await performAction('resumeDraftApplication');
   });
 });
+
+async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
+  await context.clearCookies();
+  await page.evaluate(() => {
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch {
+      // Ignore if storage is not accessible
+    }
+  });
+}
