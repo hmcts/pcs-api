@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
@@ -124,13 +125,17 @@ public class PcsCaseService {
         pcsCaseEntity.setBaseLocation(pcsCase.getCaseManagementLocationNumber());
         pcsCaseEntity.setCaseManagementLocation(pcsCase.getCaseManagementLocationNumber());
 
+        applyCaseTypeKeys(pcsCaseEntity, claimEntity);
+
+        pcsCaseRepository.save(pcsCaseEntity);
+    }
+
+    public void applyCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimEntity claimEntity) {
         if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
             String caseTypeKey = caseTypeKey(claimEntity);
             pcsCaseEntity.setCaseTypeKey(caseTypeKey);
             pcsCaseEntity.setCaseSubtypeKey(caseTypeKey);
         }
-
-        pcsCaseRepository.save(pcsCaseEntity);
     }
     
     // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
@@ -329,7 +334,10 @@ public class PcsCaseService {
     }
 
     private static boolean isRentArrearsClaim(ClaimEntity claim) {
-        return claim.getClaimGrounds() != null && claim.getClaimGrounds().stream()
+        if (claim.getClaimGrounds() == null || claim.getClaimGrounds().isEmpty()) {
+            return claim.getDueToRentArrears() == YesOrNo.YES;
+        }
+        return claim.getClaimGrounds().stream()
             .anyMatch(ground -> Boolean.TRUE.equals(ground.getIsRentArrears()));
     }
 }

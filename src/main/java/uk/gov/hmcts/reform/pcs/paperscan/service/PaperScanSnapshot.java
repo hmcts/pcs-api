@@ -17,7 +17,14 @@ public record PaperScanSnapshot(
     String documentFileName,
     List<ExtractedField> fields) {
 
+    public boolean documentRemoved() {
+        return documentId == null;
+    }
+
     public Document toDocument() {
+        if (documentRemoved()) {
+            return null;
+        }
         return Document.builder()
             .url(documentUrl)
             .binaryUrl(documentBinaryUrl)

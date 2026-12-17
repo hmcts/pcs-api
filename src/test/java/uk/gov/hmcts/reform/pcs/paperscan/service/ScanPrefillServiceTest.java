@@ -109,6 +109,24 @@ class ScanPrefillServiceTest {
         assertThat(caseData.getLegislativeCountry()).isNull();
     }
 
+    @Test
+    void shouldCarryTheTenancyStartDateToTheOccupationContractForAWelshProperty() {
+        // Given
+        when(eligibilityService.checkEligibility(eq("CF10 1AA"), eq(null)))
+            .thenReturn(EligibilityResult.builder().legislativeCountry(LegislativeCountry.WALES).build());
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.prefill(caseData, snapshot(
+            field(ScanField.PROPERTY_ADDRESS, "1 Bute Street, Cardiff, CF10 1AA", FieldOutcome.EXTRACTED),
+            field(ScanField.TENANCY_START_DATE, "1 March 2019", FieldOutcome.EXTRACTED)));
+
+        // Then
+        assertThat(caseData.getLegislativeCountry()).isEqualTo(LegislativeCountry.WALES);
+        assertThat(caseData.getOccupationLicenceDetailsWales().getLicenceStartDate())
+            .isEqualTo(LocalDate.of(2019, 3, 1));
+    }
+
     private static ExtractedField field(ScanField field, String text, FieldOutcome outcome) {
         return new ExtractedField(field, "label", text, 0.9, 1, outcome);
     }

@@ -5,8 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 /**
@@ -27,6 +29,17 @@ public class ScanPrefillService {
             .forEach(field -> applyField(caseData, field));
 
         resolveLegislativeCountry(caseData);
+        carryTenancyStartDateToWales(caseData);
+    }
+
+    private void carryTenancyStartDateToWales(PCSCase caseData) {
+        if (caseData.getLegislativeCountry() != LegislativeCountry.WALES
+            || caseData.getTenancyLicenceDetails() == null) {
+            return;
+        }
+        caseData.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .licenceStartDate(caseData.getTenancyLicenceDetails().getTenancyLicenceDate())
+            .build());
     }
 
     private void applyField(PCSCase caseData, ExtractedField field) {

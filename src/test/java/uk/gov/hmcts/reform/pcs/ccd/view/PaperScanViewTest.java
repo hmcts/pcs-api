@@ -96,6 +96,21 @@ class PaperScanViewTest {
         assertThat(pcsCase.getPaperScanExtractedFields()).isNull();
     }
 
+    @Test
+    void shouldShowAScanWhoseDocumentWasRemovedAsRemoved() {
+        // Given
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(new PaperScanSnapshot(
+            PaperScanStatus.EXTRACTED, null, null, null, null, null, null, List.of())));
+        PCSCase pcsCase = PCSCase.builder().build();
+
+        // When
+        underTest.setCaseFields(pcsCase, caseEntity());
+
+        // Then
+        assertThat(pcsCase.getPaperScanDocument()).isNull();
+        assertThat(pcsCase.getPaperScanExtractionStatus()).isEqualTo("The scan has been removed from the case");
+    }
+
     private static PcsCaseEntity caseEntity() {
         PcsCaseEntity entity = new PcsCaseEntity();
         entity.setCaseReference(CASE_REFERENCE);

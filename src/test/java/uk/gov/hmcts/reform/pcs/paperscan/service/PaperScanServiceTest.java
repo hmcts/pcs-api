@@ -138,6 +138,37 @@ class PaperScanServiceTest {
         assertThat(snapshot.documentId()).isEqualTo(DOCUMENT_ID);
     }
 
+    @Test
+    void shouldReadASnapshotOfAScanWhoseDocumentWasRemoved() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.EXTRACTED);
+        scan.setDocument(null);
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        PaperScanSnapshot snapshot = underTest.findSnapshot(CASE_REFERENCE).orElseThrow();
+
+        // Then
+        assertThat(snapshot.documentRemoved()).isTrue();
+        assertThat(snapshot.toDocument()).isNull();
+    }
+
+    @Test
+    void shouldNotOverwriteAReviewedScanWithALateResult() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.REVIEWED);
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        underTest.recordExtraction(CASE_REFERENCE, List.of(ExtractedField.missing(ScanField.RENT_AMOUNT, null, null)));
+        underTest.recordFailure(CASE_REFERENCE, "late");
+
+        // Then
+        assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.REVIEWED);
+        assertThat(scan.getFields()).isEmpty();
+        assertThat(scan.getFailureReason()).isNull();
+    }
+
     private static PaperScanEntity scanEntity(PaperScanStatus status) {
         DocumentEntity document = DocumentEntity.builder()
             .documentId(DOCUMENT_ID).url("url").binaryUrl("binary").fileName("claim.pdf").build();

@@ -75,6 +75,9 @@ public class PaperScanService {
     @Transactional
     public void recordExtraction(long caseReference, List<ExtractedField> extractedFields) {
         PaperScanEntity scan = load(caseReference);
+        if (scan.getStatus() == PaperScanStatus.REVIEWED) {
+            return;
+        }
         scan.replaceFields(extractedFields.stream().map(PaperScanService::toEntity).toList());
         scan.setFailureReason(null);
         scan.setStatus(PaperScanStatus.EXTRACTED);
@@ -84,6 +87,9 @@ public class PaperScanService {
     @Transactional
     public void recordFailure(long caseReference, String reason) {
         PaperScanEntity scan = load(caseReference);
+        if (scan.getStatus() == PaperScanStatus.REVIEWED) {
+            return;
+        }
         scan.replaceFields(List.of());
         scan.setFailureReason(reason);
         scan.setStatus(PaperScanStatus.FAILED);
@@ -107,8 +113,10 @@ public class PaperScanService {
             .flatMap(Optional::stream)
             .toList();
         return new PaperScanSnapshot(scan.getStatus(), scan.getOperationLocation(), scan.getFailureReason(),
-                                     document.getDocumentId(), document.getUrl(), document.getBinaryUrl(),
-                                     document.getFileName(), fields);
+                                     document == null ? null : document.getDocumentId(),
+                                     document == null ? null : document.getUrl(),
+                                     document == null ? null : document.getBinaryUrl(),
+                                     document == null ? null : document.getFileName(), fields);
     }
 
     private static PaperScanFieldEntity toEntity(ExtractedField field) {

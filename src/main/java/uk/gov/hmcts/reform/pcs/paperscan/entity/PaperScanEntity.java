@@ -16,6 +16,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.NotFound;
+import org.hibernate.annotations.NotFoundAction;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 
@@ -44,6 +46,7 @@ public class PaperScanEntity {
     private PcsCaseEntity pcsCase;
 
     @ManyToOne(fetch = LAZY)
+    @NotFound(action = NotFoundAction.IGNORE)
     @JoinColumn(name = "document_id")
     private DocumentEntity document;
 

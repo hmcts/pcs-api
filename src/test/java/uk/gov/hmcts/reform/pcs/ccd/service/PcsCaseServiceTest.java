@@ -441,6 +441,36 @@ class PcsCaseServiceTest {
     }
 
     @Test
+    void shouldSetPrivateLandlordRentArrearsCaseTypeForAClaimWithoutGroundsDueToRentArrears() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        ClaimEntity claim = mock(ClaimEntity.class);
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(claim.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(claim.getClaimGrounds()).thenReturn(Set.of());
+        when(claim.getDueToRentArrears()).thenReturn(YesOrNo.YES);
+
+        // When
+        underTest.applyCaseTypeKeys(pcsCaseEntity, claim);
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-PL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-PL");
+    }
+
+    @Test
+    void shouldNotSetCaseTypeKeysWhenHmcIntegrationIsOff() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+
+        // When
+        underTest.applyCaseTypeKeys(pcsCaseEntity, mock(ClaimEntity.class));
+
+        // Then
+        verify(pcsCaseEntity, never()).setCaseTypeKey(any());
+    }
+
+    @Test
     void shouldSetSocialLandlordNonRentArrearsCaseTypeWhenClaimHasNoGrounds() {
         // Given
         final PcsCaseEntity pcsCaseEntity = stubFindCase();

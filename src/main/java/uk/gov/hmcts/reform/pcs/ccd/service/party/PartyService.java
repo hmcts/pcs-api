@@ -450,7 +450,7 @@ public class PartyService {
             .build();
     }
 
-    private List<PartyEntity> createDefendants(PCSCase pcsCase) {
+    public List<PartyEntity> createDefendants(PCSCase pcsCase) {
         requireNonNull(pcsCase.getDefendant1(), "Defendant 1 must be provided");
 
         List<PartyEntity> allDefendants = new ArrayList<>();

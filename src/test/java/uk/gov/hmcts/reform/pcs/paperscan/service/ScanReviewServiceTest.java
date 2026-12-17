@@ -3,36 +3,38 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
+import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +60,10 @@ class ScanReviewServiceTest {
     @Mock
     private PartyService partyService;
     @Mock
+    private TenancyLicenceService tenancyLicenceService;
+    @Mock
+    private RentArrearsService rentArrearsService;
+    @Mock
     private AddressMapper addressMapper;
     @Mock
     private PaperScanService paperScanService;
@@ -76,21 +82,14 @@ class ScanReviewServiceTest {
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         when(partyRepository.save(any(PartyEntity.class))).thenAnswer(call -> call.getArgument(0));
-        when(partyRepository.saveAll(any())).thenAnswer(call -> call.getArgument(0));
-        when(partyService.createDefendant(any())).thenAnswer(call -> {
-            DefendantDetails details = call.getArgument(0);
-            PartyEntity party = new PartyEntity();
-            party.setFirstName(details.getFirstName());
-            party.setLastName(details.getLastName());
-            return party;
-        });
 
         underTest = new ScanReviewService(pcsCaseService, pcsCaseRepository, claimRepository, partyRepository,
-                                          partyService, addressMapper, paperScanService);
+                                          partyService, tenancyLicenceService, rentArrearsService, addressMapper,
+                                          paperScanService);
     }
 
     @Test
-    void shouldSaveThePropertyAddressAndCountryOnTheCase() {
+    void shouldSaveThePropertyAddressCountryAndCourtOnTheCase() {
         // Given
         PCSCase reviewed = reviewedClaim();
         AddressEntity addressEntity = new AddressEntity();
@@ -114,59 +113,68 @@ class ScanReviewServiceTest {
     }
 
     @Test
-    void shouldCreateAClaimWithTheClaimantAndEveryDefendant() {
+    void shouldCreateAClaimWithTheClaimantTypeAndTheClaimantAndDefendantsFromTheSharedPartyService() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        PartyEntity defendantOne = new PartyEntity();
+        PartyEntity defendantTwo = new PartyEntity();
+        when(partyService.createDefendants(reviewed)).thenReturn(List.of(defendantOne, defendantTwo));
+
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
 
         // Then
         ClaimEntity claim = pcsCaseEntity.getMainClaim();
-        assertThat(claim).isNotNull();
+        assertThat(claim.getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
         assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.YES);
         assertThat(claimantStub.getOrgName()).isEqualTo("Greenfield Housing Association");
         assertThat(claimantStub.getNameKnown()).isEqualTo(VerticalYesNo.YES);
         assertThat(claim.getClaimParties())
             .extracting(party -> party.getRole() + ":" + party.getRank())
             .containsExactly("CLAIMANT:1", "DEFENDANT:1", "DEFENDANT:2");
-        assertThat(claim.getClaimParties().stream()
-                       .filter(party -> party.getRole() == PartyRole.DEFENDANT)
-                       .map(party -> party.getParty().getLastName()))
-            .containsExactly("Smith", "Smith");
-        assertThat(pcsCaseEntity.getParties()).hasSize(3);
+        assertThat(pcsCaseEntity.getParties()).containsExactlyInAnyOrder(claimantStub, defendantOne, defendantTwo);
     }
 
     @Test
-    void shouldSaveTheTenancyRentAndArrears() {
-        // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
-
-        // Then
-        assertThat(pcsCaseEntity.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.ASSURED_TENANCY);
-        assertThat(pcsCaseEntity.getTenancyLicence().getStartDate()).isEqualTo(LocalDate.of(2019, 3, 1));
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentAmount()).isEqualByComparingTo("120.50");
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentPerDay()).isEqualByComparingTo("17.21");
-        assertThat(pcsCaseEntity.getMainClaim().getRentArrears().getTotalRentArrears())
-            .isEqualByComparingTo("1445.00");
-    }
-
-    @Test
-    void shouldRecordAnUnknownTenancyTypeAsOther() {
+    void shouldBuildTheTenancyAndArrearsWithTheServicesAnOnlineClaimUses() {
         // Given
         PCSCase reviewed = reviewedClaim();
-        reviewed.setTenancyLicenceDetails(new TenancyLicenceDetails());
-        reviewed.setRentDetails(null);
-        reviewed.setRentArrears(null);
+        TenancyLicenceEntity tenancy = new TenancyLicenceEntity();
+        RentArrearsEntity arrears = new RentArrearsEntity();
+        when(tenancyLicenceService.createTenancyLicenceEntity(reviewed)).thenReturn(tenancy);
+        when(rentArrearsService.createRentArrearsEntity(reviewed)).thenReturn(arrears);
 
         // When
         underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
 
         // Then
-        assertThat(pcsCaseEntity.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.OTHER);
-        assertThat(pcsCaseEntity.getTenancyLicence().getOtherTypeDetails())
-            .isEqualTo(ScanReviewService.TENANCY_TYPE_NOT_RECORDED);
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentAmount()).isNull();
-        assertThat(pcsCaseEntity.getMainClaim().getRentArrears()).isNull();
-        assertThat(pcsCaseEntity.getMainClaim().getDueToRentArrears()).isNull();
+        assertThat(pcsCaseEntity.getTenancyLicence()).isSameAs(tenancy);
+        assertThat(pcsCaseEntity.getMainClaim().getRentArrears()).isSameAs(arrears);
+        assertThat(reviewed.getRentDetails().getCalculatedDailyCharge()).isEqualByComparingTo("17.21");
+    }
+
+    @Test
+    void shouldLeaveTheDailyChargeToTheCaseworkerWhenTheRentFrequencyIsOther() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.getRentDetails().setFrequency(RentPaymentFrequency.OTHER);
+        reviewed.getRentDetails().setDailyCharge(new BigDecimal("20.00"));
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(reviewed.getRentDetails().getCalculatedDailyCharge()).isNull();
+        verify(tenancyLicenceService).createTenancyLicenceEntity(reviewed);
+    }
+
+    @Test
+    void shouldSetTheCaseTypeKeysTheWayAnOnlineClaimDoes() {
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+
+        // Then
+        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, pcsCaseEntity.getMainClaim());
     }
 
     @Test
@@ -175,7 +183,7 @@ class ScanReviewServiceTest {
         underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
 
         // Then
-        var inOrder = inOrder(pcsCaseRepository, paperScanService);
+        InOrder inOrder = inOrder(pcsCaseRepository, paperScanService);
         inOrder.verify(pcsCaseRepository).save(pcsCaseEntity);
         inOrder.verify(paperScanService).markReviewed(CASE_REFERENCE);
         verify(claimRepository).save(pcsCaseEntity.getMainClaim());
@@ -186,25 +194,21 @@ class ScanReviewServiceTest {
             .propertyAddress(AddressUK.builder().addressLine1("14 Acacia Avenue").postTown("Manchester")
                                  .postCode("M14 5TB").build())
             .legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantType(DynamicStringList.builder()
+                              .value(DynamicStringListElement.builder()
+                                         .code(ClaimantType.PRIVATE_LANDLORD.name())
+                                         .label(ClaimantType.PRIVATE_LANDLORD.getLabel()).build())
+                              .build())
             .claimantInformation(ClaimantInformation.builder()
                                      .fallbackClaimantName("Greenfield Housing Association").build())
-            .defendant1(defendant("John", "Smith"))
-            .addAnotherDefendant(VerticalYesNo.YES)
-            .additionalDefendants(List.of(ListValue.<DefendantDetails>builder()
-                                              .id("1").value(defendant("Jane", "Smith")).build()))
-            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
-                                       .typeOfTenancyLicence(TenancyLicenceType.ASSURED_TENANCY)
-                                       .tenancyLicenceDate(LocalDate.of(2019, 3, 1))
-                                       .build())
+            .defendant1(DefendantDetails.builder().nameKnown(VerticalYesNo.YES)
+                            .firstName("John").lastName("Smith").build())
+            .addAnotherDefendant(VerticalYesNo.NO)
             .rentDetails(RentDetails.builder()
                              .currentRent(new BigDecimal("120.50"))
                              .frequency(RentPaymentFrequency.WEEKLY)
                              .build())
             .rentArrears(RentArrearsSection.builder().total(new BigDecimal("1445.00")).build())
             .build();
-    }
-
-    private static DefendantDetails defendant(String firstName, String lastName) {
-        return DefendantDetails.builder().nameKnown(VerticalYesNo.YES).firstName(firstName).lastName(lastName).build();
     }
 }

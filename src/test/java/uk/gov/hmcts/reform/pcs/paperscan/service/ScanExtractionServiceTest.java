@@ -31,6 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -168,15 +169,14 @@ class ScanExtractionServiceTest {
         underTest.advance(CASE_REFERENCE, 0);
 
         // Then
-        SystemEventResult eventResult = runSystemEvent(State.AWAITING_SCAN_REVIEW);
-        assertThat(eventResult.state()).isEmpty();
+        assertThat(runSystemEvent(State.AWAITING_SCAN_REVIEW)).isNull();
     }
 
     @Test
-    void shouldDoNothingWhenTheExtractionIsAlreadyFinished() {
+    void shouldOnlyMoveTheCaseOnWhenTheExtractionIsAlreadyRecorded() {
         // Given
         when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTED, OPERATION_LOCATION)));
+            PaperScanStatus.FAILED, OPERATION_LOCATION)));
 
         // When
         Progress progress = underTest.advance(CASE_REFERENCE, 0);
@@ -184,7 +184,9 @@ class ScanExtractionServiceTest {
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
         verify(client, never()).getResult(any());
-        verifyNoInteractions(systemEventExecutor);
+        verify(paperScanService, never()).recordFailure(anyLong(), anyString());
+        assertThat(runSystemEvent(State.AWAITING_SCAN_EXTRACTION).state().map(Enum::name))
+            .contains(State.AWAITING_SCAN_REVIEW.name());
     }
 
     @Test
@@ -199,6 +201,33 @@ class ScanExtractionServiceTest {
         assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE, 0))
             .isInstanceOf(DocumentIntelligenceException.class);
         verifyNoInteractions(systemEventExecutor);
+    }
+
+    @Test
+    void shouldSaveTheFailureBeforeTryingToMoveTheCaseOn() {
+        // Given
+        when(systemEventExecutor.execute(eq(CASE_REFERENCE), any(UUID.class), any(SystemEventAction.class)))
+            .thenThrow(new IllegalStateException("CCD is down"));
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.completeWithFailure(CASE_REFERENCE, "HTTP 503"))
+            .isInstanceOf(IllegalStateException.class);
+        verify(paperScanService).recordFailure(CASE_REFERENCE, "HTTP 503");
+    }
+
+    @Test
+    void shouldFailTheExtractionWhenTheScanHasBeenRemovedFromTheCase() {
+        // Given
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(new PaperScanSnapshot(
+            PaperScanStatus.AWAITING_EXTRACTION, null, null, null, null, null, null, List.of())));
+
+        // When
+        Progress progress = underTest.advance(CASE_REFERENCE, 0);
+
+        // Then
+        assertThat(progress).isEqualTo(Progress.COMPLETE);
+        verify(paperScanService).recordFailure(CASE_REFERENCE, "The scan was removed from the case");
+        verifyNoInteractions(documentFetcher);
     }
 
     private SystemEventResult runSystemEvent(State currentState) {

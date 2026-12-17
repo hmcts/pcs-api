@@ -89,6 +89,43 @@ class ScanValueParserTest {
         assertThat(ScanValueParser.frequency(text)).map(Frequency::frequency).contains(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "1/3/95, 1995-03-01",
+        "1/3/25, 2025-03-01",
+        "1/3/26, 2026-03-01",
+        "1/3/27, 1927-03-01"
+    })
+    void shouldReadATwoDigitYearAsTheLatestPastDate(String text, LocalDate expected) {
+        assertThat(ScanValueParser.date(text, LocalDate.of(2026, 12, 17))).contains(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1 Sep 2019, 2019-09-01",
+        "1 Sept 2019, 2019-09-01",
+        "1 SEPTEMBER 2019, 2019-09-01",
+        "3 Jan 2020, 2020-01-03",
+        "'September 3, 2018', 2018-09-03"
+    })
+    void shouldReadAbbreviatedMonthNamesIncludingSept(String text, LocalDate expected) {
+        assertThat(ScanValueParser.date(text)).contains(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "4 weeks|OTHER",
+        "every 4 weeks|OTHER",
+        "2 weekly|OTHER",
+        "£120.50 weekly|WEEKLY",
+        "120.50 per week|WEEKLY",
+        "£1,200 monthly|MONTHLY",
+        "1 week|WEEKLY"
+    })
+    void shouldTellAMultipleOfAPeriodFromAnAmountPerPeriod(String text, RentPaymentFrequency expected) {
+        assertThat(ScanValueParser.frequency(text)).map(Frequency::frequency).contains(expected);
+    }
+
     @Test
     void shouldTreatAMultipleOfAPeriodAsOtherAndKeepTheDescription() {
         // When

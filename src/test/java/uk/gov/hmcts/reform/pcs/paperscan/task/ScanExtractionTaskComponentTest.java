@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -131,6 +132,22 @@ class ScanExtractionTaskComponentTest {
         // Then
         verify(scanExtractionService).completeWithFailure(
             CASE_REFERENCE, "The scan could not be processed (IllegalStateException)");
+    }
+
+    @Test
+    void shouldNotFailTheTaskWhenTheFailureCannotBeRecordedOnTheCase() {
+        // Given
+        givenConsecutiveFailures(MAX_RETRIES);
+        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+            .thenThrow(new DocumentIntelligenceException("HTTP 503", true));
+        doThrow(new IllegalStateException("CCD is down"))
+            .when(scanExtractionService).completeWithFailure(CASE_REFERENCE, "HTTP 503");
+
+        // When
+        CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
+
+        // Then
+        assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
     }
 
     private void givenConsecutiveFailures(int consecutiveFailures) {

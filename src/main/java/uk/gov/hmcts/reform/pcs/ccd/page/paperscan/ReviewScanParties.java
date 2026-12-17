@@ -23,6 +23,7 @@ public class ReviewScanParties implements CcdPageConfiguration {
                 .mandatory(DefendantDetails::getFirstName)
                 .mandatory(DefendantDetails::getLastName)
             .done()
+            .mandatory(PCSCase::getClaimantType)
             .mandatory(PCSCase::getAddAnotherDefendant)
             .list(PCSCase::getAdditionalDefendants, "addAnotherDefendant=\"YES\"")
                 .mandatory(DefendantDetails::getNameKnown)

@@ -128,6 +128,48 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldPreferAPairWithAValueOverAHeadingWithTheSameLabel() {
+        // Given
+        AnalyzeResult result = result(
+            pair("Total arrears", null, 0.99, 1),
+            pair("Total arrears", "£800.00", 0.6, 2));
+
+        // When
+        ExtractedField arrears = field(underTest.map(result), ScanField.TOTAL_ARREARS);
+
+        // Then
+        assertThat(arrears.text()).isEqualTo("£800.00");
+        assertThat(arrears.pageNumber()).isEqualTo(2);
+        assertThat(arrears.outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE);
+    }
+
+    @Test
+    void shouldNotReadTheRentAmountFromTheRentArrearsLabel() {
+        // Given
+        AnalyzeResult result = result(pair("Rent arrears", "£1,000.00", 0.9, 2));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.RENT_AMOUNT).outcome()).isEqualTo(FieldOutcome.MISSING);
+        assertThat(field(fields, ScanField.TOTAL_ARREARS).text()).isEqualTo("£1,000.00");
+    }
+
+    @Test
+    void shouldGiveAPairToOnlyTheFieldItsLabelMatchesBest() {
+        // Given
+        AnalyzeResult result = result(pair("Rent payable", "weekly", 0.9, 2));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.RENT_FREQUENCY).text()).isEqualTo("weekly");
+        assertThat(field(fields, ScanField.RENT_AMOUNT).outcome()).isEqualTo(FieldOutcome.MISSING);
+    }
+
+    @Test
     void shouldPreferTheClosestLabelWhenSeveralPairsMatch() {
         // Given
         AnalyzeResult result = result(

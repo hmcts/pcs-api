@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanRent;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
@@ -35,15 +36,18 @@ class ReviewScanExtractionTest extends BaseEventTest {
     private ScanPrefillService scanPrefillService;
     @Mock
     private ScanReviewService scanReviewService;
+    @Mock
+    private ReviewScanRent reviewScanRent;
 
     @BeforeEach
     void setUp() {
-        setEventUnderTest(new ReviewScanExtraction(paperScanService, scanPrefillService, scanReviewService));
+        setEventUnderTest(new ReviewScanExtraction(paperScanService, scanPrefillService, scanReviewService,
+                                                reviewScanRent));
     }
 
     @Test
-    void shouldBeAvailableOnlyWhileAwaitingScanReview() {
-        assertConfiguredForStates(State.AWAITING_SCAN_REVIEW);
+    void shouldBeAvailableWhileAwaitingScanReviewAndWhenExtractionNeverFinished() {
+        assertConfiguredForStates(State.AWAITING_SCAN_EXTRACTION, State.AWAITING_SCAN_REVIEW);
         assertThat(configuredEvent.getId()).isEqualTo("reviewScanExtraction");
     }
 
@@ -70,6 +74,9 @@ class ReviewScanExtractionTest extends BaseEventTest {
 
         // Then
         assertThat(result).isSameAs(caseData);
+        assertThat(result.getClaimantType().getListItems()).extracting(item -> item.getCode())
+            .containsExactly("PRIVATE_LANDLORD", "PROVIDER_OF_SOCIAL_HOUSING", "COMMUNITY_LANDLORD",
+                             "MORTGAGE_LENDER", "OTHER");
         verify(scanPrefillService).prefill(caseData, scan);
     }
 

@@ -25,6 +25,7 @@ class PcsCaseHardDeleteRepositoryTest {
 
         underTest.deleteBlockingDependencies(caseId);
 
+        verify(jdbcTemplate).update("DELETE FROM paper_scan WHERE case_id = ?", caseId);
         verify(jdbcTemplate).update("DELETE FROM document WHERE case_id = ?", caseId);
         verify(jdbcTemplate).update(
             ArgumentMatchers.contains("DELETE FROM claim_document"),

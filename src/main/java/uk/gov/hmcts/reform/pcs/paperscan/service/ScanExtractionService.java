@@ -62,6 +62,12 @@ public class ScanExtractionService {
             .orElseThrow(() -> new CaseNotFoundException(caseReference));
 
         if (scan.status().isExtractionFinished()) {
+            moveToReview(caseReference, EVENT_NAME);
+            return Progress.COMPLETE;
+        }
+
+        if (scan.documentRemoved()) {
+            completeWithFailure(caseReference, "The scan was removed from the case");
             return Progress.COMPLETE;
         }
 
@@ -92,8 +98,8 @@ public class ScanExtractionService {
 
     public void completeWithFailure(long caseReference, String reason) {
         log.warn("Reading the scan for case {} failed: {}", caseReference, reason);
-        completeExtraction(caseReference, "Scan could not be read: " + reason,
-                           () -> paperScanService.recordFailure(caseReference, reason));
+        paperScanService.recordFailure(caseReference, reason);
+        moveToReview(caseReference, "Scan could not be read: " + reason);
     }
 
     private void startAnalysis(long caseReference, PaperScanSnapshot scan) {
@@ -108,17 +114,17 @@ public class ScanExtractionService {
             .count();
         String summary = "Read %d of %d fields, %d to check".formatted(
             fields.stream().filter(field -> field.outcome().hasUsableValue()).count(), fields.size(), needsAttention);
-        completeExtraction(caseReference, summary, () -> paperScanService.recordExtraction(caseReference, fields));
+        paperScanService.recordExtraction(caseReference, fields);
+        moveToReview(caseReference, summary);
     }
 
-    private void completeExtraction(long caseReference, String summary, Runnable recordOutcome) {
+    private void moveToReview(long caseReference, String summary) {
         systemEventExecutor.execute(caseReference, UUID.randomUUID(), context -> {
-            recordOutcome.run();
-            if (State.AWAITING_SCAN_EXTRACTION.name().equals(context.currentState())) {
-                return SystemEventResult.withStateTransition(scanExtractionCompleted.name(), EVENT_NAME, summary,
-                                                             State.AWAITING_SCAN_REVIEW);
+            if (!State.AWAITING_SCAN_EXTRACTION.name().equals(context.currentState())) {
+                return null;
             }
-            return SystemEventResult.withoutStateTransition(scanExtractionCompleted.name(), EVENT_NAME, summary);
+            return SystemEventResult.withStateTransition(scanExtractionCompleted.name(), EVENT_NAME, summary,
+                                                         State.AWAITING_SCAN_REVIEW);
         });
     }
 }

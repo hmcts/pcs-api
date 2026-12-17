@@ -74,7 +74,7 @@ public class ScanExtractionTaskComponent {
                     if (isPermanent(e) || attempt > maxRetries) {
                         log.error("Reading the scan for case {} failed permanently after {} attempt(s)",
                                   caseReference, attempt, e);
-                        scanExtractionService.completeWithFailure(caseReference, describe(e));
+                        recordFailureWithoutFailingTheTask(caseReference, describe(e));
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
                     log.warn("Reading the scan for case {} failed on attempt {}/{}: {}",
@@ -82,6 +82,16 @@ public class ScanExtractionTaskComponent {
                     throw e;
                 }
             });
+    }
+
+    // The failure is saved before the case is moved on, and a case that cannot be moved on can still be reviewed by
+    // hand, so a problem here is logged rather than thrown into the retry handler.
+    private void recordFailureWithoutFailingTheTask(long caseReference, String reason) {
+        try {
+            scanExtractionService.completeWithFailure(caseReference, reason);
+        } catch (RuntimeException e) {
+            log.error("Could not move case {} to scan review after the scan failed", caseReference, e);
+        }
     }
 
     private static boolean isPermanent(Exception e) {

@@ -7,11 +7,16 @@ import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeRe
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -32,37 +37,64 @@ public class ScanFieldMapper {
     private static final Pattern OPTIONAL_PLURAL = Pattern.compile("\\(s\\)");
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9]+");
 
+    /**
+     * Gives each field the best matching pair that has a value. A pair fills one field only, the closest label
+     * winning, so a label that suits two fields goes to the one it matches better.
+     */
     public List<ExtractedField> map(AnalyzeResult result) {
         List<KeyValuePair> pairs = result == null || result.keyValuePairs() == null
-            ? List.of() : result.keyValuePairs();
+            ? List.of() : result.keyValuePairs().stream()
+            .filter(pair -> pair.key() != null && StringUtils.isNotBlank(pair.key().content()))
+            .toList();
+
+        List<Candidate> candidates = new ArrayList<>();
+        for (ScanField field : ScanField.values()) {
+            for (KeyValuePair pair : pairs) {
+                double score = score(field, pair.key().content());
+                if (score >= MATCH_THRESHOLD) {
+                    candidates.add(new Candidate(field, pair, score));
+                }
+            }
+        }
+
+        Map<ScanField, KeyValuePair> assigned = new EnumMap<>(ScanField.class);
+        Set<KeyValuePair> claimed = Collections.newSetFromMap(new IdentityHashMap<>());
+        candidates.stream()
+            .filter(candidate -> hasValue(candidate.pair()))
+            .sorted(Comparator.comparingDouble(Candidate::score).reversed()
+                        .thenComparing(Comparator.comparingDouble(
+                            (Candidate candidate) -> confidenceOf(candidate.pair())).reversed()))
+            .forEach(candidate -> {
+                if (!assigned.containsKey(candidate.field()) && claimed.add(candidate.pair())) {
+                    assigned.put(candidate.field(), candidate.pair());
+                }
+            });
 
         return Arrays.stream(ScanField.values())
-            .map(field -> extract(field, pairs))
+            .map(field -> assigned.containsKey(field)
+                ? extract(field, assigned.get(field))
+                : missing(field, candidates))
             .toList();
     }
 
-    private ExtractedField extract(ScanField field, List<KeyValuePair> pairs) {
-        Optional<Match> best = pairs.stream()
-            .filter(pair -> pair.key() != null && StringUtils.isNotBlank(pair.key().content()))
-            .map(pair -> new Match(pair, score(field, pair.key().content())))
-            .filter(match -> match.score() >= MATCH_THRESHOLD)
-            .max(Comparator.comparingDouble(Match::score)
-                     .thenComparingDouble(match -> confidenceOf(match.pair())));
-
-        if (best.isEmpty()) {
-            return ExtractedField.missing(field, null, null);
-        }
-
-        KeyValuePair pair = best.get().pair();
-        String label = clean(pair.key().content());
-        Integer page = pageOf(pair);
-        String text = pair.value() == null ? null : StringUtils.trimToNull(pair.value().content());
-        if (text == null) {
-            return ExtractedField.missing(field, label, page);
-        }
-
+    private ExtractedField extract(ScanField field, KeyValuePair pair) {
+        String text = StringUtils.trimToNull(pair.value().content());
         Double confidence = pair.confidence();
-        return new ExtractedField(field, label, text, confidence, page, outcomeFor(field, text, confidence));
+        return new ExtractedField(field, clean(pair.key().content()), text, confidence, pageOf(pair),
+                                  outcomeFor(field, text, confidence));
+    }
+
+    private ExtractedField missing(ScanField field, List<Candidate> candidates) {
+        return candidates.stream()
+            .filter(candidate -> candidate.field() == field)
+            .max(Comparator.comparingDouble(Candidate::score))
+            .map(candidate -> ExtractedField.missing(field, clean(candidate.pair().key().content()),
+                                                     pageOf(candidate.pair())))
+            .orElseGet(() -> ExtractedField.missing(field, null, null));
+    }
+
+    private static boolean hasValue(KeyValuePair pair) {
+        return pair.value() != null && StringUtils.isNotBlank(pair.value().content());
     }
 
     private FieldOutcome outcomeFor(ScanField field, String text, Double confidence) {
@@ -91,8 +123,7 @@ public class ScanFieldMapper {
 
         Set<String> labelTokens = new HashSet<>(Arrays.asList(label.split(" ")));
         Set<String> aliasTokens = new HashSet<>(Arrays.asList(alias.split(" ")));
-        boolean aliasContained = labelTokens.containsAll(aliasTokens)
-            && (aliasTokens.size() > 1 || labelTokens.size() <= 2);
+        boolean aliasContained = aliasTokens.size() > 1 && labelTokens.containsAll(aliasTokens);
         if (aliasContained) {
             return 0.6 + 0.4 * aliasTokens.size() / labelTokens.size();
         }
@@ -130,6 +161,6 @@ public class ScanFieldMapper {
         return text.replaceAll("\\s*\\R\\s*", " ").trim();
     }
 
-    private record Match(KeyValuePair pair, double score) {
+    private record Candidate(ScanField field, KeyValuePair pair, double score) {
     }
 }
