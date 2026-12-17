@@ -7,8 +7,6 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,10 +54,8 @@ public class FileUploadValidationService {
     private static final List<String> DISALLOWED_FILE_TYPE_ERRORS =
         List.of(DISALLOWED_FILE_TYPE_ERROR, ALLOWED_FILE_TYPE_GUIDANCE);
 
-    private final FeatureToggleService featureToggleService;
-
     public List<String> validateDocuments(List<ListValue<Document>> documents) {
-        if (!newDocumentValidationEnabled() || CollectionUtils.isEmpty(documents)) {
+        if (CollectionUtils.isEmpty(documents)) {
             return List.of();
         }
 
@@ -76,10 +72,6 @@ public class FileUploadValidationService {
      * {@link ConditionalDocumentUpload} rather than by adding more branching logic in the page callback.
      */
     public List<String> validateConditionalDocuments(List<ConditionalDocumentUpload> uploads) {
-        if (!newDocumentValidationEnabled()) {
-            return List.of();
-        }
-
         List<String> errors = new ArrayList<>();
         boolean hasDisallowedFile = false;
 
@@ -123,19 +115,12 @@ public class FileUploadValidationService {
         return filenames.anyMatch(this::isDisallowed) ? DISALLOWED_FILE_TYPE_ERRORS : List.of();
     }
 
-    private boolean newDocumentValidationEnabled() {
-        return featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2);
-    }
-
     /**
      * Validates a required additional-document upload. Returns the given {@code requiredMessage} when no
      * document has been uploaded or type is missing, otherwise applies the standard disallowed-file-type validation.
      */
     public List<String> validateRequiredAdditionalDocuments(
         List<ListValue<AdditionalDocument>> additionalDocuments, String requiredMessage) {
-        if (!newDocumentValidationEnabled()) {
-            return List.of();
-        }
         if (CollectionUtils.isEmpty(additionalDocuments)) {
             return List.of(requiredMessage);
         }
