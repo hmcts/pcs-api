@@ -102,7 +102,8 @@ public class DraftCaseDataService {
     private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
                                                               String organisationId) {
         return draftCaseDataRepository
-            .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId)
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                caseReference, eventId, userId)
             .map(draft -> {
                 draft.setOrganisationId(organisationId);
                 return draftCaseDataRepository.save(draft);
@@ -114,10 +115,12 @@ public class DraftCaseDataService {
                                 Optional<String> organisationId) {
         return organisationId
             .map(orgId -> draftCaseDataRepository
-                .existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId))
-            .orElse(false)
-            || draftCaseDataRepository
-                .existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId);
+                    .existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId)
+                || draftCaseDataRepository
+                    .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                        caseReference, eventId, userId))
+            .orElseGet(() -> draftCaseDataRepository
+                .existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId));
     }
 
     /**

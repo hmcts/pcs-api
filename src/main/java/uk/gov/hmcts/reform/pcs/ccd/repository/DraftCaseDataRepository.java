@@ -50,6 +50,13 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     boolean existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
+    /** A user-keyed draft that predates organisation keying; never another organisation's row. */
+    Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+        long caseReference, EventId eventId, String idamUserId);
+
+    boolean existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+        long caseReference, EventId eventId, String idamUserId);
+
     void deleteByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 

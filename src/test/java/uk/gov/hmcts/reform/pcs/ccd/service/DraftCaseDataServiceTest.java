@@ -871,13 +871,15 @@ class DraftCaseDataServiceTest {
         when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.empty());
-        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+        when(draftCaseDataRepository
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.empty());
 
         assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).isEmpty();
 
         verify(draftCaseDataRepository)
-            .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID);
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID);
     }
 
     @Test
@@ -952,7 +954,8 @@ class DraftCaseDataServiceTest {
         when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.empty());
-        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+        when(draftCaseDataRepository
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.of(legacyDraft));
         when(draftCaseDataRepository.save(legacyDraft)).thenReturn(legacyDraft);
         when(objectMapper.readValue(draftJson, PCSCase.class)).thenReturn(expected);
@@ -963,6 +966,38 @@ class DraftCaseDataServiceTest {
         // Then the answers survive, now owned by the organisation
         assertThat(unsubmittedCaseData).contains(expected);
         assertThat(legacyDraft.getOrganisationId()).isEqualTo(OWNER_ORGANISATION_ID);
+    }
+
+    @Test
+    void shouldNotAdoptADraftLastSavedForAnotherOrganisation() {
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.empty());
+        when(draftCaseDataRepository
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.empty());
+
+        assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).isEmpty();
+
+        verify(draftCaseDataRepository, never())
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(anyLong(), any(), any());
+        verify(draftCaseDataRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotReportAnotherOrganisationsUserKeyedDraftAsExisting() {
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
+
+        assertThat(underTest.hasUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).isFalse();
+
+        verify(draftCaseDataRepository, never())
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(anyLong(), any(), any());
     }
 
 
