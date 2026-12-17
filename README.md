@@ -382,13 +382,13 @@ off per environment without a redeploy. Flags live in the `FeatureFlag` enum and
 `FeatureToggleService`:
 
 ```java
-if (featureToggle.isEnabled(FeatureFlag.BULK_PRINT)) {
+if (featureToggle.isEnabled(FeatureFlag.SDP_EXPORT)) {
     // ...
 }
 ```
 
 Each flag has a key matching the LaunchDarkly dashboard and a default served when LaunchDarkly can't
-be reached. The first flag is `bulk-print-enabled`. To add one, add a constant
+be reached. To add one, add a constant
 (`MY_FEATURE("my-feature-enabled", false)`) and create the matching flag in LaunchDarkly; to retire
 one, delete the constant and the compiler points you at every use.
 
@@ -413,7 +413,7 @@ To override a flag when running locally, set the corresponding **Gradle** proper
 for example:
 
 ```
-./gradlew bootWithCcd -Pfeature.bulk-print-enabled=true
+./gradlew bootWithCcd -Pfeature.sdp-export-enabled=true
 ```
 
 To override a flag in CftLib tests only, set the **system** property for that task type, for example:
@@ -422,7 +422,7 @@ To override a flag in CftLib tests only, set the **system** property for that ta
     ...
 
     // Override feature flags for tests
-    systemProperty 'feature.bulk-print-enabled', 'true'
+    systemProperty 'feature.sdp-export-enabled', 'true'
 
   }
 ```

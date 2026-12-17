@@ -20,7 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.enforcetheorder.EnforceTheOrder;
 import uk.gov.hmcts.reform.pcs.ccd.page.testcasesupport.TestCaseSelectionPage;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestCaseSupportException;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestCaseSupportHelper;
 
@@ -52,7 +52,7 @@ public class TestCaseGeneration implements CCDConfig<PCSCase, State, UserRole> {
 
     private final DraftCaseDataService draftCaseDataService;
     private final PcsCaseService pcsCaseService;
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementOrderService;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -95,7 +95,7 @@ public class TestCaseGeneration implements CCDConfig<PCSCase, State, UserRole> {
         } else if (label.startsWith(ENFORCEMENT_CASE_GENERATOR)) {
             makeAClaimTestCreation("Create-Case-Make-A-Claim-Basic-Case", caseReference);
             PCSCase enforcementCase = loadTestPcsCase(label);
-            enforcementOrderService.createEnforcementOrder(caseReference);
+            enforcementOrderService.createEnforcementApplication(caseReference);
             enforceTheOrder.submit(new EventPayload<>(caseReference, enforcementCase, null));
             return SubmitResponse.<State>builder().state(CASE_ISSUED).build();
         }

@@ -25,10 +25,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 
 /**
  * Selects defence-phase envelopes per recipient. Defence packs go to defendants who opted into postal contact;
- * claimants are not included. The current rollout flag gates that rule and, while off, keeps the previous
- * all-party fan-out. Only documents not covered by a {@code PACK_SENT} success row are included, so late
- * counter-claims follow without re-sending. When bulk print 2 is on, uploads follow the form they belong
- * to, and only on the send that includes that form.
+ * claimants and defendants with a legal representative are not included. Only documents not covered by a
+ * {@code PACK_SENT} success row are included, so late counter-claims follow without re-sending. When bulk
+ * print 2 is on, uploads follow the form they belong to, and only on the send that includes that form.
  */
 @Service
 public class DefencePackSelector {
@@ -62,7 +61,7 @@ public class DefencePackSelector {
 
         List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);
-        List<PartyEntity> eligibleRecipients = eligibleRecipients(claimants, defendants);
+        List<PartyEntity> eligibleRecipients = eligibleRecipients(defendants);
         Set<UUID> claimantIds = claimants.stream().map(PartyEntity::getId).collect(Collectors.toSet());
 
         Map<UUID, PartyEntity> recipients = new LinkedHashMap<>();
@@ -116,20 +115,12 @@ public class DefencePackSelector {
             .toList();
     }
 
-    private List<PartyEntity> eligibleRecipients(List<PartyEntity> claimants, List<PartyEntity> defendants) {
-        if (featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)) {
-            return defendants.stream()
-                .filter(PostalPreferences::wantsPost)
-                .filter(defendant -> !PostalPreferences.isRepresented(defendant))
-                .toList();
-        }
-
-        List<PartyEntity> allParties = new ArrayList<>(claimants);
-        allParties.addAll(defendants);
-        return allParties;
+    private List<PartyEntity> eligibleRecipients(List<PartyEntity> defendants) {
+        return defendants.stream()
+            .filter(PostalPreferences::wantsPost)
+            .filter(defendant -> !PostalPreferences.isRepresented(defendant))
+            .toList();
     }
-
-
 
     private void addPending(Map<UUID, PartyEntity> recipients, Map<UUID, Set<DocumentEntity>> documentsByRecipient,
                             PartyEntity recipient, DocumentEntity document) {

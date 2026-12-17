@@ -95,78 +95,15 @@ class DefencePackSelectorTest {
     }
 
     @Test
-    @DisplayName("When the rollout flag is off, sends the counterclaim to all parties even without a defence form")
-    void shouldSendCounterClaimToAllPartiesWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-
-        List<DefencePackCandidate> result =
-            underTest.findDefencePackCandidates(caseWith(List.of(counterClaim), claimant, defendant));
-
-        assertThat(result).hasSize(2);
-        assertThat(candidateFor(result, claimant).documents()).containsExactly(counterClaim);
-        assertThat(candidateFor(result, defendant).documents()).containsExactly(counterClaim);
-    }
-
-    @Test
-    @DisplayName("When the rollout flag is off, serves the defence form on every party, including a co-defendant")
-    void shouldServeDefenceOnAllPartiesWhenRolloutFlagOff() {
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-
-        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
-            caseWith(List.of(defenceForm), claimant, defendant, coDefendant));
-
-        assertThat(result).hasSize(3);
-        assertThat(candidateFor(result, defendant).role()).isEqualTo(PartyRole.DEFENDANT);
-        assertThat(candidateFor(result, defendant).documents()).containsExactly(defenceForm);
-        assertThat(candidateFor(result, claimant).role()).isEqualTo(PartyRole.CLAIMANT);
-        assertThat(candidateFor(result, claimant).documents()).containsExactly(defenceForm);
-        assertThat(candidateFor(result, coDefendant).documents()).containsExactly(defenceForm);
-    }
-
-    @Test
     @DisplayName("Excludes removed parties from defence pack recipients")
     void shouldExcludeRemovedPartiesFromDefencePackRecipients() {
         coDefendant.setRemoved(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
             caseWith(List.of(defenceForm), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(claimant.getId(), defendant.getId());
-    }
-
-    @Test
-    @DisplayName("When the rollout flag is off, bundles defence and counter-claim for defendant and claimant")
-    void shouldBundleDefenceAndCounterClaimForAllPartiesWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-
-        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
-            caseWith(List.of(defenceForm, counterClaim), claimant, defendant));
-
-        assertThat(result).hasSize(2);
-        assertThat(candidateFor(result, defendant).documents()).containsExactly(defenceForm, counterClaim);
-        assertThat(candidateFor(result, claimant).documents()).containsExactly(defenceForm, counterClaim);
-    }
-
-    @Test
-    @DisplayName("When the rollout flag is off, serves defence and counter-claim on every party")
-    void shouldServeDefenceAndCounterClaimOnAllPartiesWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-
-        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
-            caseWith(List.of(defenceForm, counterClaim), claimant, defendant, coDefendant));
-
-        assertThat(result).hasSize(3);
-        assertThat(candidateFor(result, defendant).documents()).containsExactly(defenceForm, counterClaim);
-        assertThat(candidateFor(result, claimant).documents()).containsExactly(defenceForm, counterClaim);
-        assertThat(candidateFor(result, coDefendant).documents()).containsExactly(defenceForm, counterClaim);
-        assertThat(candidateFor(result, coDefendant).role()).isEqualTo(PartyRole.DEFENDANT);
+            .containsExactly(defendant.getId());
     }
 
     @Test
@@ -176,7 +113,6 @@ class DefencePackSelectorTest {
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         PartyEntity nonPostalDefendant = partyWithPostPreference(VerticalYesNo.NO);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
@@ -199,7 +135,6 @@ class DefencePackSelectorTest {
         DocumentEntity postalDefence = defenceForm(postalDefendant);
         DocumentEntity missingPreferencesDefence = defenceForm(missingPreferencesDefendant);
         DocumentEntity nullPostPreferenceDefence = defenceForm(nullPostPreferenceDefendant);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
@@ -225,7 +160,6 @@ class DefencePackSelectorTest {
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
         DocumentEntity postalCounterClaim = counterClaim(postalDefendant);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
@@ -244,7 +178,6 @@ class DefencePackSelectorTest {
         PartyEntity respondingDefendant = partyWithPostPreference(VerticalYesNo.YES);
         PartyEntity postalCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity issuedCounterClaim = counterClaim(respondingDefendant);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
@@ -269,38 +202,10 @@ class DefencePackSelectorTest {
         assertLateCounterClaimGoesToPostalDefendants(counterClaimLinkedOnly(respondingDefendant));
     }
 
-    @Test
-    @DisplayName("When the rollout flag is off, sends only the unsent counter-claim after defence was posted")
-    void shouldSendOnlyUnsentCounterClaimLaterWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of(
-            sent(defendant, defenceForm), sent(claimant, defenceForm)));
-
-        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
-            caseWith(List.of(defenceForm, counterClaim), claimant, defendant));
-
-        assertThat(result).hasSize(2);
-        assertThat(candidateFor(result, defendant).documents()).containsExactly(counterClaim);
-        assertThat(candidateFor(result, claimant).documents()).containsExactly(counterClaim);
-    }
-
-    @Test
-    @DisplayName("When the rollout flag is off, returns nothing once every party has every document")
-    void shouldReturnNothingWhenAllSentWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of(
-            sent(defendant, defenceForm), sent(claimant, defenceForm),
-            sent(defendant, counterClaim), sent(claimant, counterClaim)));
-
-        assertThat(underTest.findDefencePackCandidates(
-            caseWith(List.of(defenceForm, counterClaim), claimant, defendant))).isEmpty();
-    }
-
     @ParameterizedTest
     @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
     @DisplayName("Does not send defence packs when a submitted defence requires translation")
     void shouldSkipDefencePackWhenSubmittedDefenceNeedsTranslation(LanguageUsed languageUsed) {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         PartyEntity postalCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
@@ -313,7 +218,6 @@ class DefencePackSelectorTest {
     @Test
     @DisplayName("Does not send defence packs when an issued counterclaim requires translation")
     void shouldSkipDefencePackWhenIssuedCounterClaimNeedsTranslation() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
         DocumentEntity postalCounterClaim = counterClaim(postalDefendant);
@@ -327,7 +231,6 @@ class DefencePackSelectorTest {
     @Test
     @DisplayName("Still sends defence packs when a pending-review counterclaim has only an HWF reference")
     void shouldStillSendDefencePackWhenPendingReviewCounterClaimHasOnlyHwf() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
         DocumentEntity postalCounterClaim = counterClaim(postalDefendant);
@@ -347,7 +250,6 @@ class DefencePackSelectorTest {
     @DisplayName("Still sends defence packs when an issued counterclaim has only an HWF reference "
         + "(HDPI-9007: HWF alone does not hold the defence pack for RTAC Pro)")
     void shouldStillSendDefencePackWhenIssuedCounterClaimHasOnlyHwf() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
         DocumentEntity postalCounterClaim = counterClaim(postalDefendant);
@@ -361,7 +263,6 @@ class DefencePackSelectorTest {
     @Test
     @DisplayName("Does not send defence packs when translation and issued-counterclaim HWF both apply")
     void shouldSkipDefencePackWhenTranslationAndHwf() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
         DocumentEntity postalCounterClaim = counterClaim(postalDefendant);
@@ -375,7 +276,6 @@ class DefencePackSelectorTest {
     @Test
     @DisplayName("Still sends an English postal defence with no HWF when the rollout flag is on")
     void shouldStillSendEnglishDefenceWithoutHwfWhenRolloutFlagOn() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
@@ -386,20 +286,8 @@ class DefencePackSelectorTest {
     }
 
     @Test
-    @DisplayName("Sends a Welsh defence to all parties when the rollout flag is off")
-    void shouldSendWelshDefenceWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        PcsCaseEntity pcsCase = caseWith(List.of(defenceForm), claimant, defendant);
-        pcsCase.setDefendantResponses(List.of(submittedDefence(defendant, LanguageUsed.WELSH)));
-
-        assertThat(underTest.findDefencePackCandidates(pcsCase)).hasSize(2);
-    }
-
-    @Test
     @DisplayName("Skips every defence candidate, including an English postal co-defendant")
     void shouldSkipAllDefenceCandidatesIncludingEnglishCoDefendant() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         PartyEntity englishCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
@@ -420,7 +308,6 @@ class DefencePackSelectorTest {
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
         DocumentEntity lrCounterClaim = legalRepCounterClaim(pcsCase, representedDefendant);
         pcsCase.setDocuments(List.of(lrDefence, lrCounterClaim));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -441,7 +328,6 @@ class DefencePackSelectorTest {
             caseWith(List.of(), claimant, representedDefendant, postalCoDefendant, nonPostalCoDefendant);
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
         pcsCase.setDocuments(List.of(lrDefence));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -461,7 +347,6 @@ class DefencePackSelectorTest {
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
         DocumentEntity lrCounterClaim = legalRepCounterClaim(pcsCase, representedDefendant);
         pcsCase.setDocuments(List.of(lrDefence, lrCounterClaim));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID))
             .thenReturn(List.of(sent(postalCoDefendant, lrDefence)));
 
@@ -490,7 +375,6 @@ class DefencePackSelectorTest {
             .languageUsed(LanguageUsed.ENGLISH)
             .hwfReferenceNumber("HWF-123")
             .build()));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -510,7 +394,6 @@ class DefencePackSelectorTest {
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
         pcsCase.setDocuments(List.of(lrDefence));
         pcsCase.setDefendantResponses(List.of(submittedDefence(representedDefendant, LanguageUsed.ENGLISH)));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         assertThat(underTest.findDefencePackCandidates(pcsCase)).isEmpty();
@@ -525,7 +408,6 @@ class DefencePackSelectorTest {
         DocumentEntity citizenDefence = defenceForm(citizenDefendant);
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
         pcsCase.setDocuments(List.of(citizenDefence, lrDefence));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -545,7 +427,6 @@ class DefencePackSelectorTest {
             caseWith(List.of(), claimant, respondingDefendant, representedCoDefendant, citizenCoDefendant);
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, respondingDefendant);
         pcsCase.setDocuments(List.of(lrDefence));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -567,7 +448,6 @@ class DefencePackSelectorTest {
         DocumentEntity secondDefence = legalRepDefenceForm(pcsCase, secondRepresented);
         DocumentEntity citizenDefence = defenceForm(citizen);
         pcsCase.setDocuments(List.of(firstDefence, secondDefence, citizenDefence));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -586,7 +466,6 @@ class DefencePackSelectorTest {
         PcsCaseEntity pcsCase = caseWith(List.of(), claimant, respondingDefendant, formerlyRepresented);
         DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, respondingDefendant);
         pcsCase.setDocuments(List.of(lrDefence));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
@@ -599,7 +478,6 @@ class DefencePackSelectorTest {
     @DisplayName("Puts defence and counterclaim uploads after their own forms")
     void shouldPlaceUploadsAfterTheirForms() {
         enableBulkPrint2();
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         DefendantResponseEntity response = DefendantResponseEntity.builder().id(1).party(defendant).build();
         DocumentEntity form = responseForm(response);
@@ -622,7 +500,6 @@ class DefencePackSelectorTest {
     @DisplayName("Sends defence uploads without a counterclaim when only the defence form is present")
     void shouldSendDefenceUploadsWhenThereIsNoCounterclaim() {
         enableBulkPrint2();
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         DefendantResponseEntity response = DefendantResponseEntity.builder().id(1).party(defendant).build();
         DocumentEntity form = responseForm(response);
@@ -639,7 +516,6 @@ class DefencePackSelectorTest {
     @DisplayName("Sends only the counterclaim and its uploads when the defence form was already sent")
     void shouldSendCounterclaimUploadsWithoutTheDefenceOnceTheDefenceWasSent() {
         enableBulkPrint2();
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         DefendantResponseEntity response = DefendantResponseEntity.builder().id(1).party(defendant).build();
         DocumentEntity form = responseForm(response);
         DocumentEntity defenceUpload = defenceUpload(response, "2026-10-01T10:00:00Z");
@@ -660,7 +536,6 @@ class DefencePackSelectorTest {
     @DisplayName("Leaves out uploads linked to the counterclaim after its form was generated")
     void shouldLeaveOutUploadsLinkedToTheCounterclaimAfterTheFormWasGenerated() {
         enableBulkPrint2();
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         DefendantResponseEntity response = DefendantResponseEntity.builder().id(1).party(defendant).build();
         DocumentEntity form = responseForm(response);
         CounterClaimEntity counterClaimEntity = CounterClaimEntity.builder()
@@ -681,7 +556,6 @@ class DefencePackSelectorTest {
     @Test
     @DisplayName("Leaves defence and counterclaim uploads out when bulk print 2 is off")
     void shouldLeaveUploadsOutWhenBulkPrint2IsOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         DefendantResponseEntity response = DefendantResponseEntity.builder().id(1).party(defendant).build();
         DocumentEntity form = responseForm(response);
@@ -804,7 +678,6 @@ class DefencePackSelectorTest {
             : issuedCounterClaim.getCounterClaim().getParty();
         PartyEntity postalCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity response = defenceForm(respondingDefendant);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(
             List.of(sent(respondingDefendant, response), sent(postalCoDefendant, response)));
 

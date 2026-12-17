@@ -145,6 +145,7 @@ class NotificationServiceTest {
             pcsCaseService
         );
         lenient().when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+        lenient().when(templateConfiguration.usesRelease14(any())).thenReturn(true);
     }
 
     @Nested
@@ -1099,7 +1100,6 @@ class NotificationServiceTest {
 
             when(templateConfiguration.getTemplateId(EmailTemplate.WRIT_OF_POSSESSION))
                 .thenReturn(expectedTemplateId);
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
 
             CaseNotification savedNotification = mock(CaseNotification.class);
             when(notificationRepository.save(any())).thenReturn(savedNotification);
@@ -1138,7 +1138,6 @@ class NotificationServiceTest {
 
             when(templateConfiguration.getTemplateId(EmailTemplate.WARRANT_OF_POSSESSION))
                 .thenReturn(expectedTemplateId);
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
 
             CaseNotification savedNotification = mock(CaseNotification.class);
             when(notificationRepository.save(any())).thenReturn(savedNotification);
@@ -2068,14 +2067,16 @@ class NotificationServiceTest {
         @Test
         @DisplayName("Should include new fields when flag is enabled")
         void shouldIncludeNewFieldsWhenFlagIsEnabled() {
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+            EmailTemplate template = EmailTemplate.RESPONSE_NO_COUNTERCLAIM;
+            when(templateConfiguration.usesRelease14(template)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(template)).thenReturn(TEMPLATE_ID);
             TemplatePersonalisation personalisation = () -> Map.of(
                 "caseNumber", "1234567890", "caseName", "Jane vs John", "nextStepUrl", "https://example.test/claims",
                 "paymentUrl", "https://example.test/payment"
             );
 
             EmailNotificationRequest request = notificationService.buildRequest(
-                TEMPLATE_ID, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
+                template, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
 
             assertThat(request.getPersonalisation()).containsKeys("caseName", "nextStepUrl", "paymentUrl");
         }
@@ -2083,14 +2084,16 @@ class NotificationServiceTest {
         @Test
         @DisplayName("Should only include legacy fields when flag is disabled")
         void shouldOnlyIncludeLegacyFieldsWhenFlagIsDisabled() {
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(false);
+            EmailTemplate template = EmailTemplate.RESPONSE_NO_COUNTERCLAIM;
+            when(templateConfiguration.usesRelease14(template)).thenReturn(false);
+            when(templateConfiguration.getTemplateId(template)).thenReturn(TEMPLATE_ID);
             TemplatePersonalisation personalisation = () -> Map.of(
                 "caseNumber", "1234567890", "caseName", "Jane vs John", "nextStepUrl", "https://example.test/claims",
                 "paymentUrl", "https://example.test/payment"
             );
 
             EmailNotificationRequest request = notificationService.buildRequest(
-                TEMPLATE_ID, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
+                template, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
 
             assertThat(request.getPersonalisation())
                 .containsEntry("caseNumber", "1234567890")
