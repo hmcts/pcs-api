@@ -299,8 +299,9 @@ docker compose -f docker-compose-wiremock.yml up -d
 ### Running with the Service Bus emulator
 
 HMC tells pcs-api about hearing changes through Azure Service Bus: it publishes a message to the `hmc-to-cft-aat`
-topic, pcs-api reads it from its subscription and gets the hearing from HMC's `GET /hearing/{id}`. To run that flow
-locally,
+topic, pcs-api reads it from its subscription and gets the hearing from HMC's `GET /hearing/{id}`. For a message with
+HMC status `LISTED` and listing status `FIXED` (the script's defaults), it schedules a hearing notice task, one per
+hearing and HMC response version. To run that flow locally,
 `docker-compose-servicebus.yml` starts the
 [Azure Service Bus emulator](https://learn.microsoft.com/en-us/azure/service-bus-messaging/overview-emulator) with the
 `hmc-to-cft-aat` topic and a `hmc-to-pcs-subscription-local` subscription that filters on `hmctsServiceId=AAA3`, as
@@ -333,7 +334,7 @@ your local database. Then send a notification as HMC would:
 ```bash
 cd servicebus-emulator
 npm install    # first time only
-node send-hmc-message.mjs <caseRef> [hearingId] [hmcStatus] [deploymentId]
+node send-hmc-message.mjs <caseRef> [hearingId] [hmcStatus] [listingStatus] [deploymentId]
 ```
 
 #### Stop it
