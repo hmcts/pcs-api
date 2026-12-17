@@ -20,6 +20,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -44,7 +45,7 @@ class HearingNoticeSchedulerTest {
     @BeforeEach
     void setUp() {
         scheduler = new HearingNoticeScheduler(schedulerClient, featureToggleService);
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(true);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
     }
 
     @Test
@@ -103,10 +104,31 @@ class HearingNoticeSchedulerTest {
     }
 
     @Test
-    void doesNotScheduleWhenRelease1bDisabled() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(false);
+    void schedulesWhenChosenStaffHaveHearingNoticesEnabled() {
+        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.HEARING_NOTICES)).thenReturn(true);
+        when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
 
         scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, false);
+        scheduler.scheduleNoticeOfHearingFor(CASE_REFERENCE, HEARING, List.of());
+        scheduler.scheduleHearingChangeNotice(CASE_REFERENCE,
+            new HearingChangeNotice(HEARING_ID, HearingChange.ADJOURNED, 2,
+                LocalDateTime.of(2030, 1, 2, 10, 0), List.of()));
+
+        verify(schedulerClient, times(4)).scheduleIfNotExists(any());
+    }
+
+    @Test
+    void doesNotScheduleWhenCaseManagementR2AndHearingNoticesDisabled() {
+        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
+
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, false);
+        scheduler.scheduleNoticeOfHearingFor(CASE_REFERENCE, HEARING, List.of());
+        scheduler.scheduleHearingChangeNotice(CASE_REFERENCE,
+            new HearingChangeNotice(HEARING_ID, HearingChange.ADJOURNED, 2,
+                LocalDateTime.of(2030, 1, 2, 10, 0), List.of()));
 
         verifyNoInteractions(schedulerClient);
     }
