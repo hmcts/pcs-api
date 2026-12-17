@@ -13,7 +13,7 @@ public enum EnforcementEmailTemplate implements PebbleEmailTemplate {
         "enforcement/submitted/warrant-of-possession-submitted"
     ),
     WRIT_OF_POSSESSION_SUBMITTED(
-        "Request for a writ of possession received", "[CY] Request for a writ of possession received",
+        "Request for a writ of possession received", "Cais am writ meddiannu wedi dod i law",
         "enforcement/submitted/writ-of-possession-submitted"
     );
 

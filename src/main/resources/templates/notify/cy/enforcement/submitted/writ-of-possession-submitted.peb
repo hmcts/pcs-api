@@ -18,25 +18,28 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-{# TODO HDPI-9860: replace the [CY] lines below with the Welsh translation #}
-[CY] We've received your application for a writ of possession.
+# Cais am writ meddiannu wedi dod i law
 
-## [CY] What happens next
+Rydym wedi cael eich cais am writ meddiannu.
 
-[CY] You do not need to do anything else. We aim to review your case within 10 working days and we'll contact you again once we have made a decision.
+## Beth fydd yn digwydd nesaf
 
-Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+Nid oes angen i chi wneud unrhyw beth arall.
+
+Ein nod yw adolygu eich achos o fewn 10 diwrnod gwaith a byddwn yn cysylltu â chi eto unwaith y byddwn wedi gwneud penderfyniad.
 
 ---
 
-## Ffôn
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 
-0300 123 7050
-Oriau: 8.30am tan 5pm, dydd Llun tan ddydd Gwener
-Gwybodaeth am gostau galwadau: https://www.gov.uk/costau-galwadau
+## Rhif ffôn
+
+0300 303 5174
+Dydd Llun i ddydd Iau 9am - 5pm, dydd Gwener 9am - 4.30pm.
+[Gwybodaeth am gostau galwadau](https://www.gov.uk/call-charges)
 
 ## E-bost
 
-Defnyddiwch y [gwasanaeth chwilio am lys neu dribiwnlys](https://www.find-court-tribunal.service.gov.uk/?lng=cy) i gael cyfeiriad e-bost eich llys lleol.
+Defnyddiwch y [gwasanaeth chwilio am lys neu dribiwnlys](https://www.gov.uk/find-court-tribunal) i gael cyfeiriad e-bost eich llys lleol.
 
-[CY] If you do not know the name of your local court, select the 'High Court district registries' to find it.
+Os nad ydych yn gwybod enw eich llys lleol, dewiswch y categori Arian ac yna'r categori Tai i ddod o hyd iddo.

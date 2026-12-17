@@ -91,6 +91,25 @@ class EnforcementNotificationServiceTest {
                                        eq(NotificationClaimType.ENFORCEMENT));
     }
 
+    @ParameterizedTest
+    @CsvSource({"ENGLAND, ENGLISH", "WALES, WELSH", "SCOTLAND, ENGLISH", "ISLE_OF_MAN, ENGLISH",
+        "CHANNEL_ISLANDS, ENGLISH", "NORTHERN_IRELAND, ENGLISH"})
+    @DisplayName("Only a case in Wales gets the Welsh email")
+    void givenLegislativeCountry_whenSendApplicationSubmittedEmail_thenSendInExpectedLanguage(
+
+        LegislativeCountry legislativeCountry, EmailTemplateLanguage expectedLanguage) {
+        EnforcementOrderEntity order = order(SelectEnforcementType.WRIT);
+
+        NotificationRecipient recipient = recipientFor(order);
+        when(order.getPcsCase().getLegislativeCountry()).thenReturn(legislativeCountry);
+
+        underTest.sendApplicationSubmittedEmail(order);
+
+        verify(emailService).sendEmail(eq(recipient),
+                                       eq(EnforcementEmailTemplate.WRIT_OF_POSSESSION_SUBMITTED),
+                                       eq(expectedLanguage), any(), eq(NotificationClaimType.ENFORCEMENT));
+    }
+
     @Test
     @DisplayName("No email is sent for an enforcement type that has no submitted email template")
     void givenTypeWithoutTemplate_whenSendApplicationSubmittedEmail_thenDoNotSendEmail() {
