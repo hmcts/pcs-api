@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver.PERSONS_UNKNOWN_WELSH;
+
 /**
  * Renders a defendant access-code letter via Doc Assembly / Docmosis, in English or Welsh.
  */
@@ -44,8 +46,6 @@ public class AccessCodeFormDocumentGenerator {
     private static final String OUTPUT_FILENAME_PREFIX = "Defendant Access Code";
     private static final String WELSH_OUTPUT_FILENAME_PREFIX = OUTPUT_FILENAME_PREFIX + " Welsh";
     private static final String PERSONS_UNKNOWN = "Persons unknown";
-    // Welsh text supplied by WLU via Jira: never edit or translate.
-    private static final String PERSONS_UNKNOWN_WELSH = "Unigolion yn anhysbys";
 
     private final DocAssemblyService docAssemblyService;
     private final LocationReferenceService locationReferenceService;

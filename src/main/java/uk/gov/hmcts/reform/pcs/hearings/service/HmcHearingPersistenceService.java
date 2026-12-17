@@ -36,6 +36,11 @@ import java.util.UUID;
  * scheduled. Each save is a system event on the hearing's case, because the hearing table only accepts changes made
  * inside a CCD case event.
  *
+ * <p>Mandatory data HMC left out is not saved rather than failing the save (HDPI-9890 AC07): a request version
+ * with no hearing type or priority gets no requirements row, because those columns cannot be empty. Days are saved as
+ * HMC sends them, even with no time or venue. The hearing notice task finds the gap, retrieves the hearing from HMC
+ * again and retries.
+ *
  * <p>Each party's attendance per day (planned_hearing_party) is not saved yet: nothing links HMC's party IDs to
  * hearing_party rows.
  */
@@ -74,12 +79,28 @@ public class HmcHearingPersistenceService {
                                            UUID idempotencyKey) {
         long caseReference = Long.parseLong(notification.getCaseRef());
         String hmcHearingId = notification.getHearingID();
+
         // HMC always sends both; checked here so a bad reply fails with a clear message before anything is saved.
         if (hearing.getRequestDetails() == null || hearing.getHearingDetails() == null) {
             throw new IllegalArgumentException("HMC hearing " + hmcHearingId + " has no request or hearing details");
         }
-        String hmcStatus = currentStatus(notification, hearing);
+        
+        return execute(caseReference, notification.getHearingID(), hearing, idempotencyKey,
+                       currentStatus(notification, hearing));
+    }
 
+    /**
+     * Saves a hearing HMC returned again, outside any notification, taking the HMC status from the reply. A reply
+     * without a status keeps the saved one. Call it outside a transaction.
+     */
+    public SystemEventExecutionResult refresh(long caseReference, String hmcHearingId, GetHearingResponse hearing,
+                                              UUID idempotencyKey) {
+        String hmcStatus = hearing.getRequestDetails() == null ? null : hearing.getRequestDetails().getStatus();
+        return execute(caseReference, hmcHearingId, hearing, idempotencyKey, hmcStatus);
+    }
+
+    private SystemEventExecutionResult execute(long caseReference, String hmcHearingId, GetHearingResponse hearing,
+                                               UUID idempotencyKey, String hmcStatus) {
         SystemEventExecutionResult result = systemEventExecutor.execute(caseReference, idempotencyKey, context -> {
             apply(caseReference, hmcHearingId, hmcStatus, hearing);
             return SystemEventResult.withoutStateTransition(EVENT_ID, EVENT_NAME);
@@ -105,7 +126,7 @@ public class HmcHearingPersistenceService {
             throw new IllegalStateException("HMC hearing " + hmcHearingId + " belongs to case "
                 + hearingEntity.getPcsCase().getCaseReference() + ", not " + caseReference);
         }
-        // A notification without a status leaves the one already saved.
+        // No status, from the reply or the message, leaves the one already saved.
         if (hmcStatus != null) {
             hearingEntity.setHmcHearingStatus(hmcStatus);
         }
@@ -154,11 +175,17 @@ public class HmcHearingPersistenceService {
 
     // One row per request version: an amended request gets a new row, and a version already saved is left alone.
     private void saveRequirements(HearingEntity hearingEntity, GetHearingResponse hearing) {
-        Integer version = hearing.getRequestDetails().getVersionNumber();
+        Integer version = hearing.getRequestDetails() == null ? null : hearing.getRequestDetails().getVersionNumber();
+        HearingDetails details = hearing.getHearingDetails();
+        if (version == null || details == null || details.getHearingType() == null
+            || details.getHearingPriorityType() == null) {
+            log.warn("Not saving the request for HMC hearing {}: HMC left out its version, hearing type or priority "
+                         + "(version {})", hearingEntity.getHmcHearingId(), version);
+            return;
+        }
         if (hearingRequirementsRepository.existsByHearingAndHmcHearingRequestVersion(hearingEntity, version)) {
             return;
         }
-        HearingDetails details = hearing.getHearingDetails();
         HearingWindow window = details.getHearingWindow() == null ? new HearingWindow() : details.getHearingWindow();
         hearingRequirementsRepository.save(HearingRequirementsEntity.builder()
             .hearing(hearingEntity)

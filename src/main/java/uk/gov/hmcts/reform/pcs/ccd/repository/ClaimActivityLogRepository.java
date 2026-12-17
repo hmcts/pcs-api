@@ -32,5 +32,12 @@ public interface ClaimActivityLogRepository extends JpaRepository<ClaimActivityL
                                                               @Param("status") ClaimActivityStatus status,
                                                               @Param("createdAfter") LocalDateTime createdAfter);
 
+    // AC08: a notice was issued for this HMC hearing request version when its audit row (HearingNoticeIssuedDetails)
+    // is on the case.
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM claim_activity_log WHERE case_id = :caseId "
+        + "AND activity_type = 'DOCUMENTS_CREATED' AND status = 'SUCCESS' "
+        + "AND details ->> 'hmcHearingId' = :hmcHearingId "
+        + "AND details ->> 'requestVersion' = CAST(:requestVersion AS varchar))", nativeQuery = true)
+    boolean existsHearingNoticeIssued(@Param("caseId") UUID caseId, @Param("hmcHearingId") String hmcHearingId,
+                                      @Param("requestVersion") int requestVersion);
 }
-

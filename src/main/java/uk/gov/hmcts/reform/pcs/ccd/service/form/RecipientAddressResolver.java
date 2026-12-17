@@ -16,6 +16,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.isPopu
 @Service
 public class RecipientAddressResolver {
 
+    // Welsh text supplied by WLU via Jira: never edit or translate.
+    public static final String PERSONS_UNKNOWN_WELSH = "Unigolion yn anhysbys";
     private static final String PERSONS_UNKNOWN = "Persons unknown";
 
     public AddressEntity resolvePostalAddress(PartyEntity party, PartyRole role, AddressEntity propertyAddress) {
@@ -26,14 +28,25 @@ public class RecipientAddressResolver {
     }
 
     public String resolveDisplayName(PartyEntity party) {
+        return resolveDisplayName(party, false);
+    }
+
+    public String resolveDisplayName(PartyEntity party, boolean welsh) {
         if (isPopulated(party.getOrgName())) {
             return party.getOrgName();
         }
-        if (party.getNameKnown() == VerticalYesNo.NO) {
-            return PERSONS_UNKNOWN;
+        if (isPersonsUnknown(party)) {
+            return welsh ? PERSONS_UNKNOWN_WELSH : PERSONS_UNKNOWN;
         }
-        String name = PersonNames.joinName(party.getFirstName(), party.getLastName());
-        return name.isBlank() ? PERSONS_UNKNOWN : name;
+        return PersonNames.joinName(party.getFirstName(), party.getLastName());
+    }
+
+    public boolean isPersonsUnknown(PartyEntity party) {
+        if (isPopulated(party.getOrgName())) {
+            return false;
+        }
+        return party.getNameKnown() == VerticalYesNo.NO
+            || PersonNames.joinName(party.getFirstName(), party.getLastName()).isBlank();
     }
 
     private boolean confirmedOwnAddress(PartyEntity party) {
