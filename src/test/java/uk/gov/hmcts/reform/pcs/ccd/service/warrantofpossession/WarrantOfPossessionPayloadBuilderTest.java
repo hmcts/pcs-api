@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
@@ -87,7 +87,7 @@ class WarrantOfPossessionPayloadBuilderTest {
         warrant.setIsSuspendedOrder(VerticalYesNo.YES);
         warrant.setDefendantInBreathingSpace(YesNoNotSure.NO);
         warrant.setDefendantMissedPayments(VerticalYesNo.YES);
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(warrant);
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(warrant);
         enforcementOrder.setStatementOfTruth(StatementOfTruthEntity.builder()
             .completedBy(StatementOfTruthCompletedBy.LEGAL_REPRESENTATIVE)
             .fullName("Sam Solicitor")
@@ -95,7 +95,7 @@ class WarrantOfPossessionPayloadBuilderTest {
             .firmName("Solicitors LLP")
             .completedDate(LocalDateTime.of(2026, 11, 10, 9, 30))
             .build());
-        EnforcementOrderEntity application = enforcementOrder;
+        EnforcementApplicationEntity application = enforcementOrder;
 
         WarrantOfPossessionPayload payload = underTest.build(application);
 
@@ -119,7 +119,7 @@ class WarrantOfPossessionPayloadBuilderTest {
     void shouldShowOtherWhenTheOrderIsNotSuspended() {
         WarrantEntity warrant = new WarrantEntity();
         warrant.setIsSuspendedOrder(VerticalYesNo.NO);
-        EnforcementOrderEntity application = enforcementOrder(warrant);
+        EnforcementApplicationEntity application = enforcementOrder(warrant);
 
         WarrantOfPossessionPayload payload = underTest.build(application);
 
@@ -130,7 +130,7 @@ class WarrantOfPossessionPayloadBuilderTest {
     void shouldListEveryDefendantWhenEvictingEveryone() {
         WarrantEntity warrant = new WarrantEntity();
         warrant.setEvictEveryone(VerticalYesNo.YES);
-        EnforcementOrderEntity application = enforcementOrder(warrant);
+        EnforcementApplicationEntity application = enforcementOrder(warrant);
 
         WarrantOfPossessionPayload payload = underTest.build(application);
 
@@ -141,17 +141,17 @@ class WarrantOfPossessionPayloadBuilderTest {
     void shouldListOnlyTheSelectedDefendantsWhenNotEvictingEveryone() {
         WarrantEntity warrant = new WarrantEntity();
         warrant.setEvictEveryone(VerticalYesNo.NO);
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(warrant);
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(warrant);
         enforcementOrder.addSelectedDefendants(List.of(SelectedDefendantEntity.builder().party(defendant2).build()));
-        EnforcementOrderEntity application = enforcementOrder;
+        EnforcementApplicationEntity application = enforcementOrder;
 
         WarrantOfPossessionPayload payload = underTest.build(application);
 
         assertThat(payload.getDefendantNames()).isEqualTo("Jo Tenant");
     }
 
-    private EnforcementOrderEntity enforcementOrder(WarrantEntity warrant) {
-        return EnforcementOrderEntity.builder()
+    private EnforcementApplicationEntity enforcementOrder(WarrantEntity warrant) {
+        return EnforcementApplicationEntity.builder()
             .id(ENFORCEMENT_ORDER_ID)
             .pcsCase(pcsCase)
             .warrantDetails(warrant)
