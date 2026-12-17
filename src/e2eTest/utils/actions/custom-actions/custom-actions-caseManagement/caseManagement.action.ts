@@ -1006,7 +1006,7 @@ private formatDisplayDate(entered: string): string {
       await this.enterOutcomeDateTime(page, question, warrantReturn.evictionDateTime as string);
     }
     if (warrantReturn.returnDateTime) {
-      await this.enterOutcomeDateTime(page, recordWarrantReturn.returnDateTimeQuestion, warrantReturn.returnDateTime as string);
+      await this.enterOutcomeDateTime(page, recordWarrantReturn.returnDateTimeHiddenQuestion, warrantReturn.returnDateTime as string);
     }
     if (warrantReturn.additionalDetails) {
       await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
@@ -1021,7 +1021,7 @@ private formatDisplayDate(entered: string): string {
   // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
   // Direct locators: the shared inputDate action expects CCD markup (a <span> question), but pcs-frontend renders a
   // <legend>, and the page keeps a hidden "Return date and time" group per return type (role queries skip hidden ones).
-  private async enterOutcomeDateTime(page: Page, question: string, dateTime: string): Promise<void> {
+  private async enterOutcomeDateTime(page: Page, question: string, dateTime: string, captureForCYA = true): Promise<void> {
     const [day, month, year, hour, minute] = dateTime.split('/');
     const group = page.getByRole('group', { name: question });
     const fields: [string, string][] = [
@@ -1035,7 +1035,10 @@ private formatDisplayDate(entered: string): string {
       await group.getByLabel(label, { exact: true }).fill(value);
     }
     // These fields bypass the controller, so record the answer for the automatic Check your answers validation here.
-    CYAStore.getInstance().updateCapturedAnswer(question, CaseManagementCommonUtils.formatOutcomeDateTimeForDisplay(dateTime));
+    // Error validation types deliberately invalid dates, which must not be recorded.
+    if (captureForCYA) {
+      CYAStore.getInstance().updateCapturedAnswer(question, CaseManagementCommonUtils.formatOutcomeDateTimeForDisplay(dateTime));
+    }
   }
 
   private async validateEvictionDetails(page: Page, evictionDetails: actionRecord): Promise<void> {
@@ -1475,7 +1478,7 @@ private formatDisplayDate(entered: string): string {
                 await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage);
 
               } else if (item.type === 'invalid') {
-                await this.enterOutcomeDateTime(page, String(validationArr.question), String(item.dateTime));
+                await this.enterOutcomeDateTime(page, String(validationArr.question), String(item.dateTime), false);
                 await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
                 await expect(async () => {
                   await performValidation('errorMessage', {header: validationArr.header1 || validationArr.header, message: String(item.errMessage).trim()});

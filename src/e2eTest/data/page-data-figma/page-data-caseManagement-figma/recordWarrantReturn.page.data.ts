@@ -45,7 +45,6 @@ const invalidDateTime =
 
 export const recordWarrantReturn = {
   mainHeader: `Record warrant return`,
-  returnDateTimeQuestion: `Return date and time`,
   selectAValueSelectOptionDynamic: `--Select a value--`,
   // Check your answers: each Change link reads "Change <row label in lower case>"; the label part is visually hidden.
   changeLinkDynamic: `Change`,
