@@ -23,7 +23,6 @@ function applyPlaywrightServiceUrls(): void {
     process.env.CASE_API_URL ||= `http://pcs-api-${e}.service.core-compute-${e}.internal`;
     process.env.DM_STORE ||= `http://dm-store-${e}.service.core-compute-${e}.internal`;
     process.env.CDAM_URL ||= `http://ccd-case-document-am-api-${e}.service.core-compute-${e}.internal`;
-    process.env.S2S_LEASE_URL ||= `http://rpe-service-auth-provider-${e}.service.core-compute-${e}.internal/testing-support/lease`;
   } else {
     // preview, empty ENVIRONMENT, etc.: AAT IdAM/S2S (same as Jenkinsfile_CNP defaults). MANAGE_CASE / data-store from Jenkins or exports.
     process.env.IDAM_WEB_URL ||= 'https://idam-api.aat.platform.hmcts.net';
