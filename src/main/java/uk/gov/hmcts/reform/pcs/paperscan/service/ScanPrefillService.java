@@ -1,0 +1,50 @@
+package uk.gov.hmcts.reform.pcs.paperscan.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
+import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
+
+/**
+ * Puts what was read from a scan into the case data the review event shows.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ScanPrefillService {
+
+    private final EligibilityService eligibilityService;
+
+    public void prefill(PCSCase caseData, PaperScanSnapshot scan) {
+        caseData.setPaperScanDocument(scan.toDocument());
+
+        scan.fields().stream()
+            .filter(field -> field.outcome().hasUsableValue())
+            .forEach(field -> applyField(caseData, field));
+
+        resolveLegislativeCountry(caseData);
+    }
+
+    private void applyField(PCSCase caseData, ExtractedField field) {
+        if (!field.field().applyTo(caseData, field.text())) {
+            log.warn("Scan field {} could not be applied to the review pages", field.field().getKey());
+        }
+    }
+
+    private void resolveLegislativeCountry(PCSCase caseData) {
+        if (caseData.getPropertyAddress() == null || StringUtils.isBlank(caseData.getPropertyAddress().getPostCode())) {
+            return;
+        }
+        try {
+            EligibilityResult result = eligibilityService.checkEligibility(
+                caseData.getPropertyAddress().getPostCode(), null);
+            caseData.setLegislativeCountry(result.getLegislativeCountry());
+        } catch (RuntimeException e) {
+            log.debug("Could not work out the legislative country from the scanned postcode", e);
+        }
+    }
+}

@@ -1,0 +1,124 @@
+package uk.gov.hmcts.reform.pcs.paperscan.service;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
+import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+import uk.gov.hmcts.reform.pcs.paperscan.client.AnalysisOutcome;
+import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceClient;
+import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceProperties;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
+
+import java.util.List;
+import java.util.UUID;
+
+import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.scanExtractionCompleted;
+
+/**
+ * Reads a scanned paper claim in steps, so that waiting for Document Intelligence never holds a scheduler thread:
+ * the first step sends the scan, each later step polls once. A step that finishes the extraction, successfully or
+ * not, moves the case to review, where the caseworker can carry on whatever was read.
+ */
+@Slf4j
+@Service
+public class ScanExtractionService {
+
+    public static final String EVENT_NAME = "Scan extraction completed";
+
+    public enum Progress { POLL_AGAIN, COMPLETE }
+
+    private final PaperScanService paperScanService;
+    private final LetterDocumentFetcher documentFetcher;
+    private final DocumentIntelligenceClient client;
+    private final DocumentIntelligenceProperties properties;
+    private final ScanFieldMapper mapper;
+    private final SystemEventExecutor systemEventExecutor;
+    private final int maxPolls;
+
+    public ScanExtractionService(PaperScanService paperScanService,
+                                 LetterDocumentFetcher documentFetcher,
+                                 DocumentIntelligenceClient client,
+                                 DocumentIntelligenceProperties properties,
+                                 ScanFieldMapper mapper,
+                                 SystemEventExecutor systemEventExecutor,
+                                 @Value("${document-intelligence.extraction.max-polls}") int maxPolls) {
+        this.paperScanService = paperScanService;
+        this.documentFetcher = documentFetcher;
+        this.client = client;
+        this.properties = properties;
+        this.mapper = mapper;
+        this.systemEventExecutor = systemEventExecutor;
+        this.maxPolls = maxPolls;
+    }
+
+    public Progress advance(long caseReference, int pollCount) {
+        PaperScanSnapshot scan = paperScanService.findSnapshot(caseReference)
+            .orElseThrow(() -> new CaseNotFoundException(caseReference));
+
+        if (scan.status().isExtractionFinished()) {
+            return Progress.COMPLETE;
+        }
+
+        if (scan.operationLocation() == null) {
+            startAnalysis(caseReference, scan);
+            return Progress.POLL_AGAIN;
+        }
+
+        AnalysisOutcome outcome = client.getResult(scan.operationLocation());
+        switch (outcome.state()) {
+            case SUCCEEDED -> {
+                completeWithFields(caseReference, mapper.map(outcome.result()));
+                return Progress.COMPLETE;
+            }
+            case FAILED -> {
+                completeWithFailure(caseReference, outcome.failureReason());
+                return Progress.COMPLETE;
+            }
+            default -> {
+                if (pollCount + 1 >= maxPolls) {
+                    completeWithFailure(caseReference, "Document Intelligence did not finish reading the scan in time");
+                    return Progress.COMPLETE;
+                }
+                return Progress.POLL_AGAIN;
+            }
+        }
+    }
+
+    public void completeWithFailure(long caseReference, String reason) {
+        log.warn("Reading the scan for case {} failed: {}", caseReference, reason);
+        completeExtraction(caseReference, "Scan could not be read: " + reason,
+                           () -> paperScanService.recordFailure(caseReference, reason));
+    }
+
+    private void startAnalysis(long caseReference, PaperScanSnapshot scan) {
+        byte[] content = documentFetcher.fetchBytes(scan.documentId());
+        String operationLocation = client.startAnalysis(content);
+        paperScanService.recordSubmitted(caseReference, operationLocation, properties.getModelId());
+    }
+
+    private void completeWithFields(long caseReference, List<ExtractedField> fields) {
+        long needsAttention = fields.stream()
+            .filter(field -> field.outcome() != FieldOutcome.EXTRACTED)
+            .count();
+        String summary = "Read %d of %d fields, %d to check".formatted(
+            fields.stream().filter(field -> field.outcome().hasUsableValue()).count(), fields.size(), needsAttention);
+        completeExtraction(caseReference, summary, () -> paperScanService.recordExtraction(caseReference, fields));
+    }
+
+    private void completeExtraction(long caseReference, String summary, Runnable recordOutcome) {
+        systemEventExecutor.execute(caseReference, UUID.randomUUID(), context -> {
+            recordOutcome.run();
+            if (State.AWAITING_SCAN_EXTRACTION.name().equals(context.currentState())) {
+                return SystemEventResult.withStateTransition(scanExtractionCompleted.name(), EVENT_NAME, summary,
+                                                             State.AWAITING_SCAN_REVIEW);
+            }
+            return SystemEventResult.withoutStateTransition(scanExtractionCompleted.name(), EVENT_NAME, summary);
+        });
+    }
+}

@@ -35,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.CaseLinkView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.PaperScanView;
 import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseTabView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimFeeView;
@@ -182,6 +183,8 @@ class PCSCaseViewTest {
 
     @Mock
     private EnforcementEventShowConditionsView enforcementEventShowConditionsView;
+    @Mock
+    private PaperScanView paperScanView;
 
     private PCSCaseView underTest;
 
@@ -202,7 +205,8 @@ class PCSCaseViewTest {
                                     caseFileDocumentDeduplicationService,
                                     hearingView, legalRepresentativeSummaryService, organisationService,
                                     messagesView, notificationsView, judicialNoteView, enforcementOrderView,
-                                    claimFeeView, breathingSpaceSummaryView, enforcementEventShowConditionsView
+                                    claimFeeView, breathingSpaceSummaryView, enforcementEventShowConditionsView,
+                                    paperScanView
         );
     }
 
@@ -441,6 +445,7 @@ class PCSCaseViewTest {
         verify(draftResponseView).setCaseFields(pcsCase, pcsCaseEntity, DEFAULT_STATE, orgId);
         verify(breathingSpaceSummaryView).setCaseFields(pcsCase, CASE_REFERENCE);
         verify(enforcementEventShowConditionsView).setCaseFields(pcsCaseEntity, pcsCase);
+        verify(paperScanView).setCaseFields(pcsCase, pcsCaseEntity);
     }
 
     @Test

@@ -1,0 +1,105 @@
+package uk.gov.hmcts.reform.pcs.ccd.event.paperscan;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.Permission;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ReviewScanExtractionTest extends BaseEventTest {
+
+    @Mock
+    private PaperScanService paperScanService;
+    @Mock
+    private ScanPrefillService scanPrefillService;
+    @Mock
+    private ScanReviewService scanReviewService;
+
+    @BeforeEach
+    void setUp() {
+        setEventUnderTest(new ReviewScanExtraction(paperScanService, scanPrefillService, scanReviewService));
+    }
+
+    @Test
+    void shouldBeAvailableOnlyWhileAwaitingScanReview() {
+        assertConfiguredForStates(State.AWAITING_SCAN_REVIEW);
+        assertThat(configuredEvent.getId()).isEqualTo("reviewScanExtraction");
+    }
+
+    @Test
+    void shouldHaveANameThatCcdWillAccept() {
+        assertThat(configuredEvent.getName()).isEqualTo("Review scan extraction").hasSizeLessThanOrEqualTo(30);
+    }
+
+    @Test
+    void shouldLetCaseworkersReviewTheScan() {
+        assertGrants(UserRole.HEARING_CENTRE_ADMIN, Set.of(Permission.C, Permission.R, Permission.U));
+        assertGrants(UserRole.HEARING_CENTRE_TEAM_LEADER, Set.of(Permission.C, Permission.R, Permission.U));
+    }
+
+    @Test
+    void shouldPrefillThePagesFromTheExtractedValuesOnStart() {
+        // Given
+        PCSCase caseData = PCSCase.builder().build();
+        PaperScanSnapshot scan = snapshot();
+        when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        PCSCase result = callStartHandler(caseData);
+
+        // Then
+        assertThat(result).isSameAs(caseData);
+        verify(scanPrefillService).prefill(caseData, scan);
+    }
+
+    @Test
+    void shouldStartWithEmptyPagesWhenThereIsNoScanRecord() {
+        // Given
+        PCSCase caseData = PCSCase.builder().build();
+        when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.empty());
+
+        // When
+        callStartHandler(caseData);
+
+        // Then
+        verifyNoInteractions(scanPrefillService);
+    }
+
+    @Test
+    void shouldSaveTheReviewedClaimAndMoveToPendingCaseIssued() {
+        // Given
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(caseData);
+
+        // Then
+        verify(scanReviewService).applyReviewedClaim(TEST_CASE_REFERENCE, caseData);
+        assertThat(response.getState()).isEqualTo(State.PENDING_CASE_ISSUED);
+    }
+
+    private static PaperScanSnapshot snapshot() {
+        return new PaperScanSnapshot(null, null, null, UUID.randomUUID(), "url", "binaryUrl", "scan.pdf", List.of());
+    }
+}

@@ -49,6 +49,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.NotificationsTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaperScanAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
@@ -67,6 +68,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.documentamend.DocumentAmendDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentremoval.DocumentRemovalDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.paperscan.ScanExtractedField;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageAction;
@@ -585,6 +587,29 @@ public class PCSCase {
     @CCD(searchable = false)
     @JsonUnwrapped()
     private CaseworkerDocument caseworkerDocument;
+
+    @CCD(
+        label = "Upload the scanned paper claim",
+        hint = "Upload the scanned N5 claim form and N119 particulars of claim as one PDF",
+        searchable = false,
+        access = {PaperScanAccess.class}
+    )
+    private Document paperScanDocument;
+
+    @CCD(label = "Extraction status", searchable = false, access = {PaperScanAccess.class})
+    private String paperScanExtractionStatus;
+
+    @CCD(label = "Why extraction failed", searchable = false, access = {PaperScanAccess.class})
+    private String paperScanFailureReason;
+
+    @CCD(
+        label = "Extracted from scan",
+        typeOverride = Collection,
+        typeParameterOverride = "ScanExtractedField",
+        searchable = false,
+        access = {PaperScanAccess.class}
+    )
+    private List<ListValue<ScanExtractedField>> paperScanExtractedFields;
 
     @CCD
     @JsonUnwrapped(prefix = "walesDocs_")

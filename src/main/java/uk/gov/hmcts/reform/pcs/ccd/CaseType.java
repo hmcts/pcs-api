@@ -151,6 +151,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         buildCaseNotesTab(builder);
 
+        buildExtractedFromScanTab(builder);
+
         builder.tab("caseLinks", "Linked Cases")
             .field(PCSCase::getLinkedCasesComponentLauncher, null, "#ARGUMENT(LinkedCases)")
             .field(PCSCase::getCaseLinks, "LinkedCasesComponentLauncher!=\"\"", "#ARGUMENT(LinkedCases)");
@@ -221,6 +223,15 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("caseReviewDatesMarkdownLabel")
             .field("caseReviewDatesMarkdown", NEVER_SHOW)
             .field(PCSCase::getCaseNotes);
+    }
+
+    private void buildExtractedFromScanTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
+        builder.tab("extractedFromScan", "Extracted from scan")
+            .showCondition("paperScanExtractionStatus!=\"\"")
+            .field(PCSCase::getPaperScanDocument)
+            .field(PCSCase::getPaperScanExtractionStatus)
+            .field(PCSCase::getPaperScanFailureReason, "paperScanFailureReason!=\"\"")
+            .field(PCSCase::getPaperScanExtractedFields);
     }
 
     private void buildCasePartiesTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {

@@ -296,6 +296,25 @@ It can be run as follows:
 docker compose -f docker-compose-wiremock.yml up -d
 ```
 
+### Creating a case from a scanned paper claim
+
+The "Create case from paper" event takes a scanned N5 and N119, reads it with Azure Document Intelligence through the
+HMCTS AI Gateway, and moves the case to "Awaiting Scan Review", where "Review scan extraction" shows the values read
+for a caseworker to correct and submit. What was read, with its confidence and page, is on the "Extracted from scan"
+tab.
+
+By default pcs-api calls the WireMock stub in `wiremock/mappings/ai-gateway` (start it as above) and sends no
+credentials. To use the sandbox gateway set these before starting pcs-api, and run `az login` (or use an identity
+onboarded to the gateway):
+
+```
+DOCUMENT_INTELLIGENCE_BASE_URL=https://ai-gateway.sandbox.platform.hmcts.net/ai/platform/v1/document-intelligence
+DOCUMENT_INTELLIGENCE_AUTH_ENABLED=true
+DOCUMENT_INTELLIGENCE_SUBSCRIPTION_KEY=<APIM subscription key>
+```
+
+The other settings (`api-version`, model, polling and retries) are under `document-intelligence` in `application.yaml`.
+
 ### Running with Wiremock in Preview environment
 
 To enable a Wiremock pod in the Preview environment for a PR, add the label `pr-values:wiremock` to the PR. This

@@ -94,6 +94,17 @@ public class PcsCaseService {
         return pcsCaseRepository.save(pcsCaseEntity);
     }
 
+    /**
+     * Creates a case from a scanned paper claim. The property address, legislative country and parties are not known
+     * until a caseworker has reviewed the scan, so the case starts with only a claimant placeholder.
+     */
+    public PcsCaseEntity createCaseFromPaperScan(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
+        pcsCaseEntity.setCaseReference(caseReference);
+        pcsCaseEntity.addParty(partyService.createUnaffiliatedClaimantStub());
+        return pcsCaseRepository.save(pcsCaseEntity);
+    }
+
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
         if (pcsCase.isPrivateLandlordCase()) {

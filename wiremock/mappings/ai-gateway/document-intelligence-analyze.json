@@ -1,0 +1,15 @@
+{
+  "name": "AI Gateway Document Intelligence - start analysis",
+  "scenarioName": "document-intelligence-analysis",
+  "newScenarioState": "Started",
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/ai/platform/v1/document-intelligence/documentModels/[A-Za-z0-9._-]+:analyze"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Operation-Location": "{{request.baseUrl}}/ai/platform/v1/document-intelligence/documentModels/prebuilt-layout/analyzeResults/stub-n5-n119?api-version=2024-11-30"
+    }
+  }
+}
