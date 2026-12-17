@@ -84,7 +84,7 @@ class GeneratedDefinitionTest {
             .distinct()
             .toList()));
 
-        assertThat(roleByTab).hasSize(20);
+        assertThat(roleByTab).hasSize(21);
         roleByTab.forEach((tabId, roles) -> {
             if (tabId.startsWith("support")) {
                 assertThat(roles).as(tabId).hasSize(1);
@@ -197,7 +197,8 @@ class GeneratedDefinitionTest {
         assertThat(everyoneReadable).containsExactlyInAnyOrder(
             "nextSteps/nextStepsMarkdown", "nextSteps/nextStepsMarkdownLabel",
             "hidden/caseTitleMarkdown", "hidden/featureFlags",
-            "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress"
+            "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress",
+            "riskAssessment/riskAssessmentMarkdownLabel"
         );
     }
 

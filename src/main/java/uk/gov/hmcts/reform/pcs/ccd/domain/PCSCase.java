@@ -1196,6 +1196,14 @@ public class PCSCase {
     private String riskAssessmentMarkdown;
 
     @CCD(
+        label = "${riskAssessmentMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class}
+    )
+    private String riskAssessmentMarkdownLabel;
+
+    @CCD(
         label = "Draft order",
         hint = "Set out the order you want the judge to make, as the numbered paragraphs that follow "
             + "“It is ordered that”. You can paste it from a Word document.",
