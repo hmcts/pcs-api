@@ -25,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppService;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
@@ -53,7 +54,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.genapp.SubmitEventHandler.NOT_RE
 
 /**
  * A legal representative may name, as a general application's applicant, only a party their organisation
- * represents (HDPI-10621). A claimant solicitor's organisation is held on the claimant party itself; a defendant
+ * represents. A claimant solicitor's organisation is held on the claimant party itself; a defendant
  * solicitor is linked to the defendant through claim_party_organisation, by notice of change.
  */
 @ExtendWith(MockitoExtension.class)
@@ -107,7 +108,8 @@ class SubmitEventHandlerApplicantPartyTest {
                                            genAppRepository, genAppDocumentGenerator, genAppFeeCalculator,
                                            organisationRepository, confirmationScreenFactory,
                                            paymentService, schedulerClient, notificationService,
-                                           genAppWaTaskService, objectMapper, organisationService
+                                           genAppWaTaskService, objectMapper, organisationService,
+                                           new GenAppVisibilityService(organisationRepository)
         );
 
         claimant = PartyEntity.builder().id(UUID.randomUUID()).organisationId(CLAIMANT_ORG).build();
@@ -226,6 +228,25 @@ class SubmitEventHandlerApplicantPartyTest {
 
         // When
         Throwable thrown = catchThrowable(() -> underTest.submit(eventPayload(applicationNaming(claimant))));
+
+        // Then
+        assertThat(thrown).isSameAs(outage);
+        verifyNoInteractions(genAppService);
+    }
+
+    @Test
+    void shouldRaiseAnOrganisationLookupFailureForTheRepresentedPartyRouteToo() {
+        // Given
+        OrganisationDetailsException outage = new OrganisationDetailsException("rd-professional unavailable",
+                                                                               new RuntimeException("timeout"));
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenThrow(outage);
+        PCSCase caseData = PCSCase.builder()
+            .currentRepresentedPartyId(defendant.getId().toString())
+            .xuiGenAppRequest(XuiGenAppRequest.builder().applicationType(GenAppType.ADJOURN).build())
+            .build();
+
+        // When
+        Throwable thrown = catchThrowable(() -> underTest.submit(new EventPayload<>(CASE_REFERENCE, caseData, null)));
 
         // Then
         assertThat(thrown).isSameAs(outage);

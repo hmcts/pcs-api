@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -33,6 +35,12 @@ public class AddPartyService {
 
         PartyType partyType = addPartyDetails.getAddPartyType();
         PartyEntity partyToAdd = buildParty(partyType, addPartyDetails);
+        if (partyType == PartyType.CLAIMANT) {
+            mainClaimant(claimEntity).ifPresent(mainClaimant -> {
+                partyToAdd.setOrganisationId(mainClaimant.getOrganisationId());
+                partyToAdd.setOrganisationProfileId(mainClaimant.getOrganisationProfileId());
+            });
+        }
         PartyEntity actingForParty = partyType == PartyType.LITIGATION_FRIEND
             ? resolveActingForParty(actingForPartyId)
             : null;
@@ -42,6 +50,15 @@ public class AddPartyService {
 
         claimEntity.addParty(partyToAdd, toPartyRole(partyType), actingForParty);
         claimRepository.save(claimEntity);
+    }
+
+    // The claimant's solicitor firm represents every claimant on the claim, as for claimants added when the claim
+    // is made. The main claimant keeps the firm's organisation even after a caseworker removes them.
+    private static Optional<PartyEntity> mainClaimant(ClaimEntity claimEntity) {
+        return claimEntity.getClaimParties().stream()
+            .filter(claimParty -> claimParty.getRole() == PartyRole.CLAIMANT)
+            .findFirst()
+            .map(ClaimPartyEntity::getParty);
     }
 
     private PartyRole toPartyRole(PartyType partyType) {

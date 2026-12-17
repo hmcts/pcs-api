@@ -17,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementDefendantLegalRep;
@@ -28,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.OrganisationRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.caseworker.manageparty.AddPartyService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
@@ -50,8 +53,8 @@ import static org.mockito.Mockito.doReturn;
 import static uk.gov.hmcts.reform.pcs.ccd.event.genapp.SubmitEventHandler.NOT_REPRESENTING_APPLICANT;
 
 /**
- * A legal representative may name, as a general application's applicant, only a party their organisation represents
- * (HDPI-10621). A claimant solicitor's organisation is the claimant party's own; a defendant's solicitors are linked
+ * A legal representative may name, as a general application's applicant, only a party their organisation represents.
+ * A claimant solicitor's organisation is the claimant party's own; a defendant's solicitors are linked
  * to the defendant. The solicitor's organisation comes from Professional Reference Data, which the test answers.
  */
 @PcsCcdEventTest
@@ -79,6 +82,8 @@ class LegalRepApplicantPartyIT extends AbstractPostgresContainerIT {
     private GenAppDocumentGenerator genAppDocumentGenerator;
     @Autowired
     private GenAppWaTaskService genAppWaTaskService;
+    @Autowired
+    private AddPartyService addPartyService;
 
     private long caseReference;
     private UUID claimant;
@@ -124,8 +129,32 @@ class LegalRepApplicantPartyIT extends AbstractPostgresContainerIT {
         assertThat(applicants()).isEmpty();
     }
 
+    @Test
+    @DisplayName("a claimant's solicitor applies for a claimant a caseworker added, once the first claimant is removed")
+    void claimantSolicitorAppliesForAClaimantACaseworkerAdded() {
+        solicitorOf(claimantOrganisation());
+        cases.update(caseReference, pcsCase -> {
+            AddPartyDetails addedClaimant = AddPartyDetails.builder()
+                .addPartyType(PartyType.CLAIMANT)
+                .claimantFirstName("Added")
+                .claimantLastName("Claimant")
+                .build();
+            addPartyService.addParty(addedClaimant, pcsCase, pcsCase.getClaims().getFirst(), null);
+            pcsCase.getParties().stream()
+                .filter(party -> claimant.equals(party.getId()))
+                .forEach(party -> party.setRemoved(true));
+        });
+        UUID addedClaimant = partyWithFirstName("Added");
+
+        SubmitResponse<State> response = submit(claimantMakeAnApplication, EventId.claimantMakeAnApplication,
+                                                addedClaimant);
+
+        assertThat(response.getErrors()).isNullOrEmpty();
+        assertThat(applicants()).containsExactly(addedClaimant);
+    }
+
     // Manage Case's makeAnApplication journey never sets applicantPartyId (it uses currentRepresentedPartyId),
-    // so the defendant cases here stand for an edited request, which is the hole HDPI-10621 closes
+    // so the defendant cases here stand for a request sent outside that journey
     @Test
     @DisplayName("a defendant's solicitor makes an application for the defendant they represent")
     void defendantSolicitorAppliesForTheDefendant() {
@@ -210,6 +239,15 @@ class LegalRepApplicantPartyIT extends AbstractPostgresContainerIT {
         entityManager.flush();
         entityManager.clear();
         return response;
+    }
+
+    private UUID partyWithFirstName(String firstName) {
+        PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+        return pcsCase.getParties().stream()
+            .filter(party -> firstName.equals(party.getFirstName()))
+            .map(PartyEntity::getId)
+            .findFirst()
+            .orElseThrow();
     }
 
     private List<UUID> applicants() {

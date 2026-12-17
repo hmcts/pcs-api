@@ -72,12 +72,16 @@ public class GenAppVisibilityService {
             return false;
         }
 
-        if (organisationId.equals(party.getOrganisationId())) {
-            return true;
-        }
+        return isPartyRepresentedByOrganisation(organisationId, party);
+    }
 
-        return organisationRepository
-            .isOrganisationLinkedToPartyAndActive(organisationId, party.getId());
+    /**
+     * Whether a legal representative's organisation represents a party: a claimant carries their solicitor's
+     * organisation, and a defendant's solicitor is linked to them by notice of change.
+     */
+    public boolean isPartyRepresentedByOrganisation(String organisationId, PartyEntity party) {
+        return organisationId.equals(party.getOrganisationId())
+            || organisationRepository.isOrganisationLinkedToPartyAndActive(organisationId, party.getId());
     }
 
     public boolean isGenAppDocumentVisibleToUser(GenAppEntity genAppEntity,

@@ -37,6 +37,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppService;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
@@ -120,7 +121,8 @@ class SubmitEventHandlerTest {
                                            genAppRepository, genAppDocumentGenerator, genAppFeeCalculator,
                                            organisationRepository, confirmationScreenFactory,
                                            paymentService, schedulerClient, notificationService,
-                                           genAppWaTaskService, objectMapper, organisationService
+                                           genAppWaTaskService, objectMapper, organisationService,
+                                           new GenAppVisibilityService(organisationRepository)
         );
     }
 
@@ -155,9 +157,6 @@ class SubmitEventHandlerTest {
                 .applicantPartyId(claimantPartyId.toString())
                 .draftOrderWording(wording)
                 .build();
-
-            when(partyService.getPartyEntityById(claimantPartyId, TEST_CASE_REFERENCE))
-                .thenReturn(claimantParty);
 
             stubCreateGenAppEntity(genAppRequest, pcsCaseEntity, claimantParty);
 
@@ -317,7 +316,7 @@ class SubmitEventHandlerTest {
                 .build();
 
             String organisationId = "Org";
-            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
+            when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(organisationId);
 
             when(organisationRepository
                      .isOrganisationLinkedToPartyAndActive(organisationId, representedPartyUuid))
@@ -334,7 +333,7 @@ class SubmitEventHandlerTest {
             String currentUserId = UUID.randomUUID().toString();
             String orgId = "org";
             when(securityContextService.getCurrentUserId()).thenReturn(currentUserId);
-            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(orgId);
+            when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(orgId);
             when(organisationRepository
                      .isOrganisationLinkedToPartyAndActive(orgId, representedPartyUuid))
                 .thenReturn(true);

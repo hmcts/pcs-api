@@ -82,8 +82,7 @@ public class StatementOfTruth implements CcdPageConfiguration {
             .build();
     }
 
-    // A caseworker can remove the first claimant while another remains, so the applicant is the first claimant
-    // still on the case, not the first ever added
+    // A caseworker can remove the first claimant while another remains
     private PartyEntity firstClaimantNotRemoved(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getClaims().getFirst().getClaimParties().stream()
             .filter(claimParty -> claimParty.getRole() == PartyRole.CLAIMANT)
