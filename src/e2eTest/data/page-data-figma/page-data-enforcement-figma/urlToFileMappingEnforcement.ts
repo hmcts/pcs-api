@@ -66,4 +66,5 @@ export default {
     'enforceTheOrder/submit': 'checkYourAnswersEnforcement',
     'enforceTheOrder/confirm': 'payTheClaimFeeConfirm',
     'enforceTheOrderenconfirm': 'confirm',
+    'enforceTheOrderbreathingSpaceNotSure': 'breathingSpaceNotSure',
 };
