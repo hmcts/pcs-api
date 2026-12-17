@@ -29,7 +29,7 @@ class HmcServiceBusConfigurationTest {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
         .withUserConfiguration(
             HmcServiceBusConfiguration.class,
-            HmcHearingNotificationListener.class,
+            HmcHearingMessageListener.class,
             HmcHearingRetrievalHandler.class,
             HmcServiceBusActivation.class)
         .withBean(ObjectMapper.class, ObjectMapper::new)
@@ -46,8 +46,8 @@ class HmcServiceBusConfigurationTest {
         contextRunner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).doesNotHaveBean(ServiceBusProcessorClient.class);
-            assertThat(context).doesNotHaveBean(HmcHearingNotificationListener.class);
-            assertThat(context).doesNotHaveBean(HmcHearingNotificationHandler.class);
+            assertThat(context).doesNotHaveBean(HmcHearingMessageListener.class);
+            assertThat(context).doesNotHaveBean(HmcHearingMessageHandler.class);
             assertThat(context).doesNotHaveBean(HmcServiceBusActivation.class);
         });
     }
@@ -72,7 +72,7 @@ class HmcServiceBusConfigurationTest {
         contextRunner.withPropertyValues(validProperties()).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(ServiceBusProcessorClient.class);
-            assertThat(context).hasSingleBean(HmcHearingNotificationListener.class);
+            assertThat(context).hasSingleBean(HmcHearingMessageListener.class);
             assertThat(context).hasSingleBean(HmcHearingRetrievalHandler.class);
             assertThat(context).hasSingleBean(HmcServiceBusActivation.class);
             ServiceBusProcessorClient client = context.getBean(ServiceBusProcessorClient.class);
@@ -164,7 +164,7 @@ class HmcServiceBusConfigurationTest {
     @Test
     void shouldBuildProcessorForConfiguredTopicAndSubscriptionWithoutStartingIt() {
         // given
-        HmcHearingNotificationListener listener = mock(HmcHearingNotificationListener.class);
+        HmcHearingMessageListener listener = mock(HmcHearingMessageListener.class);
 
         // when
         ServiceBusProcessorClient client = new HmcServiceBusConfiguration().hmcHearingsProcessorClient(
@@ -182,7 +182,7 @@ class HmcServiceBusConfigurationTest {
     @Test
     void shouldBuildProcessorWithAutoCompleteDisabledSoThatListenerControlsSettlement() {
         // given
-        HmcHearingNotificationListener listener = mock(HmcHearingNotificationListener.class);
+        HmcHearingMessageListener listener = mock(HmcHearingMessageListener.class);
 
         // when
         ServiceBusProcessorClient client = new HmcServiceBusConfiguration().hmcHearingsProcessorClient(

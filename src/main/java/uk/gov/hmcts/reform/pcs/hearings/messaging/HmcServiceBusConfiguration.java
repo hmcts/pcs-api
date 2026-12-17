@@ -42,7 +42,7 @@ public class HmcServiceBusConfiguration {
         @Value("${hmc.service-bus.max-concurrent-calls}") int maxConcurrentCalls,
         @Value("${hmc.service-bus.max-delivery-count}") int maxDeliveryCount,
         @Value("${hmc.deployment-id}") String deploymentId,
-        HmcHearingNotificationListener listener) {
+        HmcHearingMessageListener listener) {
 
         validate(topic, subscription, maxConcurrentCalls, maxDeliveryCount);
         log.info("HMC Service Bus consumer configured for {}/{} with deployment validation {}", topic, subscription,

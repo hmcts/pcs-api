@@ -8,7 +8,8 @@ import { expect, test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { waitForSpinner } from '@utils/common/locator.utils';
-import { VERY_LONG_TIMEOUT } from 'playwright.config';
+import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
+import { paymentStatus, unpaidServiceRequestReferences } from '@utils/common/feePayment.utils';
 import {
   cancelPayment,
   caseSummary,
@@ -23,6 +24,8 @@ import {BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+
+const CALLBACK_TIMEOUT = 5 * 60 * 1000;
 
 test.use({ storageState: undefined });
 
@@ -90,6 +93,11 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
   });
 
   test('Fee And Pay - Pay by Card', async ({ page, context, browser }) => {
+    let unpaidReferences: string[] = [];
+    await expect(async () => {
+      unpaidReferences = await unpaidServiceRequestReferences();
+      expect(unpaidReferences, 'the case has exactly one unpaid fee service request before paying').toHaveLength(1);
+    }).toPass({ timeout: VERY_LONG_TIMEOUT });
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
@@ -118,6 +126,12 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await performValidation('mainHeader', confirmYourPayment.mainHeader);
     await performAction('clickButton', confirmYourPayment.confirmButton);
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
+    await expect.poll(() => paymentStatus(unpaidReferences[0]), {
+      message: 'pcs-api never received the /payment-update callback from ccpay: check the service request callback ' +
+        'URL, the ccpay-service-callback-topic subscription and the callback function URL allow-list and S2S',
+      timeout: CALLBACK_TIMEOUT,
+      intervals: [SHORT_TIMEOUT],
+    }).toBe('PAID');
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
     await waitForSpinner(page);

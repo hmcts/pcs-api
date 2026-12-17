@@ -28,8 +28,8 @@ public class WalesSecureClaimGroundService {
 
         Set<SecureContractMandatoryGroundsWales> mandatoryGrounds
             = Objects.requireNonNullElse(possessionGrounds.getMandatoryGrounds(), Set.of());
-        Set<SecureContractDiscretionaryGroundsWales> discretionaryGrounds
-            = Objects.requireNonNullElse(possessionGrounds.getDiscretionaryGrounds(), Set.of());
+        Set<SecureContractDiscretionaryGroundsWales> discretionaryGrounds =
+            possessionGrounds.chosenDiscretionaryGrounds();
         Set<EstateManagementGroundsWales> estateGrounds
             = Objects.requireNonNullElse(possessionGrounds.getEstateManagementGrounds(), Set.of());
 
@@ -41,6 +41,11 @@ public class WalesSecureClaimGroundService {
 
         if (discretionaryGrounds.contains(ESTATE_MANAGEMENT_GROUNDS_S160)) {
             addSecureEstateManagementGroundEntities(claimGroundEntities, estateGrounds, reasons);
+        }
+
+        if (possessionGrounds.hasPrivateLandlordOthers()) {
+            claimGroundEntities.add(PrivateLandlordClaimGroundService.othersGround(
+                possessionGrounds.getPrivateLandlordOtherGroundsDetails()));
         }
 
         return claimGroundEntities;
@@ -74,7 +79,8 @@ public class WalesSecureClaimGroundService {
 
         for (SecureContractDiscretionaryGroundsWales ground : discretionaryGrounds) {
             String reasonText = switch (ground) {
-                case RENT_ARREARS_S157, ANTISOCIAL_BEHAVIOUR_S157, ESTATE_MANAGEMENT_GROUNDS_S160 -> null;
+                case RENT_ARREARS_S157, ESTATE_MANAGEMENT_GROUNDS_S160 -> null;
+                case ANTISOCIAL_BEHAVIOUR_S157 -> reasons.getSecureAntisocialBehaviourSection157Reason();
                 case OTHER_BREACH_OF_CONTRACT_S157 -> reasons.getSecureOtherBreachOfContractReason();
             };
 

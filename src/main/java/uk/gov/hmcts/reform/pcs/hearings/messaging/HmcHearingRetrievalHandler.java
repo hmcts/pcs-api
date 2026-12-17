@@ -15,7 +15,7 @@ import java.util.UUID;
 @Slf4j
 @Component
 @Conditional(HmcServiceBusConfiguration.Configured.class)
-public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler {
+public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
 
     private final HmcHearingService hmcHearingService;
     private final HmcHearingPersistenceService hmcHearingPersistenceService;

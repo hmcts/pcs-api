@@ -7,20 +7,24 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -40,6 +44,7 @@ import java.util.Objects;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD;
 
 @Service
 @Slf4j
@@ -48,12 +53,15 @@ public class PcsCaseService {
 
     private static final String SOCIAL_LANDLORD_RENT_ARREARS_KEY = "AAA3-RA-SL";
     private static final String SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY = "AAA3-RNA-SL";
+    private static final String PRIVATE_LANDLORD_RENT_ARREARS_KEY = "AAA3-RA-PL";
+    private static final String PRIVATE_LANDLORD_NON_RENT_ARREARS_KEY = "AAA3-RNA-PL";
 
     private final PcsCaseRepository pcsCaseRepository;
     private final PcsCaseHardDeleteRepository pcsCaseHardDeleteRepository;
     private final NotificationRepository notificationRepository;
     private final ClaimPartyOrganisationRepository claimPartyOrganisationRepository;
     private final ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
+    private final CitizenClaimSubmissionRepository citizenClaimSubmissionRepository;
     private final ClaimService claimService;
     private final PartyService partyService;
     private final DocumentService documentService;
@@ -67,6 +75,8 @@ public class PcsCaseService {
     private final SecurityContextService securityContextService;
     private final DefendantSupportEligibilityResolver defendantSupportEligibilityResolver;
     private final FeatureToggleService featureToggleService;
+    private final PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
+    private final RentSectionRoutingService rentSectionRoutingService;
 
     public PcsCaseEntity createCase(long caseReference, AddressUK propertyAddress,
                                     LegislativeCountry legislativeCountry) {
@@ -86,9 +96,13 @@ public class PcsCaseService {
 
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
+        if (pcsCase.isPrivateLandlordCase()) {
+            privateLandlordTenancyAnswersCleaner.clearStaleAnswers(pcsCase, rentSectionRoutingService);
+            recordNoUnderlesseeOrMortgagee(pcsCase);
+        }
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
         ClaimEntity claimEntity = claimService.createMainClaimEntity(pcsCase);
-        List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase);
+        List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase, pcsCaseEntity);
         documentEntities.forEach(doc -> doc.setClaim(claimEntity));
         pcsCaseEntity.addDocuments(documentEntities);
         claimEntity.addClaimDocuments(documentEntities);
@@ -108,6 +122,14 @@ public class PcsCaseService {
         pcsCaseRepository.save(pcsCaseEntity);
     }
     
+    // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
+    private void recordNoUnderlesseeOrMortgagee(PCSCase pcsCase) {
+        pcsCase.setHasUnderlesseeOrMortgagee(VerticalYesNo.NO);
+        pcsCase.setUnderlesseeOrMortgagee1(null);
+        pcsCase.setAddAdditionalUnderlesseeOrMortgagee(null);
+        pcsCase.setAdditionalUnderlesseeOrMortgagee(null);
+    }
+
     public void patchCaseFlags(long caseReference, PCSCase pcsCase) {
         if (pcsCase == null) {
             throw new IllegalArgumentException("PCSCase cannot be null");
@@ -199,6 +221,7 @@ public class PcsCaseService {
         notificationRepository.deleteByPcsCase_Id(caseId);
         claimPartyOrganisationRepository.deleteByParty_PcsCase_Id(caseId);
         claimPartyContactDetailsRepository.deleteByPcsCase_Id(caseId);
+        citizenClaimSubmissionRepository.deleteByClaim_PcsCase_Id(caseId);
         pcsCaseHardDeleteRepository.deleteBlockingDependencies(caseId);
         pcsCaseRepository.delete(pcsCaseEntity);
         log.debug("Deleted case with reference: {}", caseReference);
@@ -275,15 +298,23 @@ public class PcsCaseService {
         return pcsCaseEntity.getClaims().getFirst();
     }
 
+    /**
+     * The HMC case type for the claim, from the AAA3 "caseType" list in Common Reference Data. Each case type
+     * there has one sub type with the same key, so the caller uses it for both.
+     */
     private String caseTypeKey(ClaimEntity claimEntity) {
-        if (claimEntity.getClaimantType() != PROVIDER_OF_SOCIAL_HOUSING
-            && claimEntity.getClaimantType() != COMMUNITY_LANDLORD) {
-            return null;
+        ClaimantType claimantType = claimEntity.getClaimantType();
+        if (claimantType == PROVIDER_OF_SOCIAL_HOUSING || claimantType == COMMUNITY_LANDLORD) {
+            return isRentArrearsClaim(claimEntity)
+                ? SOCIAL_LANDLORD_RENT_ARREARS_KEY
+                : SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY;
         }
-
-        return isRentArrearsClaim(claimEntity)
-            ? SOCIAL_LANDLORD_RENT_ARREARS_KEY
-            : SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY;
+        if (claimantType == PRIVATE_LANDLORD) {
+            return isRentArrearsClaim(claimEntity)
+                ? PRIVATE_LANDLORD_RENT_ARREARS_KEY
+                : PRIVATE_LANDLORD_NON_RENT_ARREARS_KEY;
+        }
+        return null;
     }
 
     private static boolean isRentArrearsClaim(ClaimEntity claim) {

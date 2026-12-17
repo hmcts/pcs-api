@@ -65,8 +65,8 @@ ccd-case-disposer:
       SIMULATED_CASE_TYPES:
       CASE_COLLECTOR_VERSION: 2
       DEFINITION_STORE_HOST: http://${SERVICE_NAME}-ccd-definition-store
-      DOCUMENT_STORE_HOST: http://dm-store-aat.service.core-compute-aat.internal
-      ROLE_ASSIGNMENT_HOST: http://am-role-assignment-service-aat.service.core-compute-aat.internal
-      LOG_AND_AUDIT_HOST: http://lau-case-backend-aat.service.core-compute-aat.internal
+      DOCUMENT_STORE_HOST: ${AAT_DM_STORE_URL}
+      ROLE_ASSIGNMENT_HOST: ${AAT_ROLE_ASSIGNMENT_URL}
+      LOG_AND_AUDIT_HOST: ${AAT_LAU_CASE_BACKEND_URL}
       IDAM_API_URL: https://idam-api.aat.platform.hmcts.net
-      IDAM_S2S_URL: http://rpe-service-auth-provider-aat.service.core-compute-aat.internal
+      IDAM_S2S_URL: ${AAT_S2S_URL}
