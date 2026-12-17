@@ -90,7 +90,8 @@ class RentSectionRoutingFromAnswersTest {
         // When: the user continues the page, emptying the optional reasons
         PCSCase payload = PCSCase.builder().build();
         service.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, PAGE, payload);
-        service.saveAnswers(CASE_REFERENCE, resumePossessionClaim, PAGE, true, payload, service.snapshot(payload));
+        service.saveAnswers(CASE_REFERENCE, resumePossessionClaim, PAGE, true, payload, service.snapshot(payload),
+                            null);
 
         // Then: the rent section applies, whatever the draft's flag says
         assertThat(payload.getShowRentSectionPage()).isEqualTo(YesOrNo.YES);

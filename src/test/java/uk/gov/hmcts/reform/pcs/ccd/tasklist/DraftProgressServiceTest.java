@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
@@ -26,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -315,6 +317,28 @@ class DraftProgressServiceTest {
         verify(draftCaseDataService).patchUnsubmittedEventData(
             CASE_REFERENCE, caseData, resumePossessionClaim,
             new DraftChanges(Set.of("aboutPage"), Set.of(), Set.of(), Set.of("noticeServed")));
+    }
+
+    @Test
+    void shouldNotTreatTheSameSetInAnotherOrderAsAChange() {
+        // Given
+        TaskList<PCSCase> taskList = givenSectionsWithAnswerOnFirstPage();
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("aboutPage", Set.of("alternativesToPossession")), Map.of(), Map.of(), Map.of(), Map.of()));
+        givenDraft("{\"alternativesToPossession\":[\"SUSPENSION_OF_RIGHT_TO_BUY\",\"DEMOTION_OF_TENANCY\"],"
+                   + "\"savedPageIds\":[\"aboutPage\",\"tenancyLast\"]}");
+        Set<AlternativesToPossession> reordered = new LinkedHashSet<>(List.of(
+            AlternativesToPossession.DEMOTION_OF_TENANCY, AlternativesToPossession.SUSPENSION_OF_RIGHT_TO_BUY));
+        PCSCase caseData = PCSCase.builder().alternativesToPossession(reordered).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("aboutPage"), Set.of(), Set.of(), Set.of("alternativesToPossession")));
     }
 
     @Test

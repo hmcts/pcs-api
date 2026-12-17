@@ -201,8 +201,8 @@ public class DraftProgressService {
      * saved. When the page changes the value of one of its keys, its own section is no longer confirmed unless the page
      * completes it: that section's terminal pages are no longer recorded as saved. No other section is touched.
      */
-    public void saveAnswers(long caseReference, EventId eventId, String pageId, boolean pageAccepted,
-                            PCSCase caseData, JsonNode before) {
+    void saveAnswers(long caseReference, EventId eventId, String pageId, boolean pageAccepted,
+                     PCSCase caseData, JsonNode before) {
         saveAnswers(caseReference, eventId, pageId, pageAccepted, caseData, before, null);
     }
 
@@ -277,9 +277,9 @@ public class DraftProgressService {
     }
 
     /**
-     * For a draft written before pages were recorded, every task list page that has answers in it, and the terminal
-     * pages of each section whose shown questions are all answered, so that recording the first page does not lose
-     * what the draft already shows is done. Empty for any other draft.
+     * For a draft with answers but no {@code savedPageIds} key, every task list page that has answers in it, and
+     * the terminal pages of each section whose shown questions are all answered, so that recording the first page
+     * does not lose what the draft already shows is done. Empty for any other draft.
      */
     private Set<String> legacyPagesWithAnswers(EventId eventId, JsonNode draft, PCSCase caseData) {
         Set<String> pages = new HashSet<>();
@@ -323,7 +323,7 @@ public class DraftProgressService {
         return now != null ? now.isArray() : saved != null && saved.isArray();
     }
 
-    public Set<String> savedPageIds(long caseReference, EventId eventId) {
+    Set<String> savedPageIds(long caseReference, EventId eventId) {
         return draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
             .map(json -> readPageIds(json, DraftChanges.SAVED_PAGE_IDS_KEY))
             .orElse(Set.of());
@@ -377,7 +377,8 @@ public class DraftProgressService {
      * Citizens are not held to the task list, and neither is a submit with no draft for this event and the current
      * user or organisation. Every Manage Case page has a saving mid-event, so a submit made through the UI, even by
      * a deep link to the final section, has a draft and is checked. Only direct API callers, such as testing support
-     * and functional tests, submit with none. A draft written before pages were recorded is a complete claim.
+     * and functional tests, submit with none. A draft with answers but no
+     * {@code savedPageIds} key is not checked.
      */
     public boolean isReadyToSubmit(long caseReference, EventId eventId, PCSCase answers) {
         if (securityContextService.isCitizen()
@@ -392,8 +393,7 @@ public class DraftProgressService {
     }
 
     /**
-     * A draft with answers but no record of saved pages was written before pages were recorded, when every page
-     * was walked in order, so it is a complete claim. A draft with no answers is not one.
+     * Whether the draft has answers but no {@code savedPageIds} key. A draft with no answers is not one.
      */
     private static boolean isLegacyDraft(JsonNode draft) {
         if (!(draft instanceof ObjectNode answers) || draft.has(DraftChanges.SAVED_PAGE_IDS_KEY)) {
@@ -468,7 +468,42 @@ public class DraftProgressService {
 
     /** A change is an answer the draft held being replaced or cleared; a first answer is not one. */
     private static boolean replacesAnAnswer(JsonNode saved, JsonNode now) {
-        return !AnswerValues.isEmpty(saved) && (AnswerValues.isEmpty(now) || !saved.equals(now));
+        return !AnswerValues.isEmpty(saved) && (AnswerValues.isEmpty(now) || !sameAnswer(saved, now));
+    }
+
+    /** Equal as JSON, except that an array of scalars is a set, whose order does not matter. */
+    private static boolean sameAnswer(JsonNode saved, JsonNode now) {
+        if (saved.isArray() && now.isArray() && isScalarArray(saved) && isScalarArray(now)) {
+            return saved.size() == now.size() && toSet(saved).equals(toSet(now));
+        }
+        if (saved.isObject() && now.isObject() && saved.size() == now.size()) {
+            return saved.properties().stream().allMatch(entry -> now.has(entry.getKey())
+                && sameAnswer(entry.getValue(), now.get(entry.getKey())));
+        }
+        if (saved.isArray() && now.isArray() && saved.size() == now.size()) {
+            for (int i = 0; i < saved.size(); i++) {
+                if (!sameAnswer(saved.get(i), now.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return saved.equals(now);
+    }
+
+    private static boolean isScalarArray(JsonNode array) {
+        for (JsonNode element : array) {
+            if (!element.isValueNode()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Set<JsonNode> toSet(JsonNode array) {
+        Set<JsonNode> elements = new HashSet<>();
+        array.forEach(elements::add);
+        return elements;
     }
 
     private Set<String> terminalPagesOfOwnSection(EventId eventId, String pageId, PCSCase caseData) {

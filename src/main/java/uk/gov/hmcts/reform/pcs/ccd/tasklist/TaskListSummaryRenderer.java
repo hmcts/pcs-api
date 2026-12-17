@@ -171,7 +171,7 @@ public class TaskListSummaryRenderer {
         for (AnswerField member : members) {
             Slot slot = memberSlots.get(member.id());
             JsonNode value = complex.get(member.id());
-            if (slot == null || AnswerValues.isEmpty(value)) {
+            if (slot == null || !isShown(member, answers) || AnswerValues.isEmpty(value)) {
                 continue;
             }
             String label = labelHtml(member.label(), answers);

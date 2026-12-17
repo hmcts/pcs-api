@@ -103,12 +103,12 @@ public class ClaimRoutingFlags {
      * is left as it is.
      */
     public void applyTo(PCSCase caseData) {
-        caseData.setShowRentSectionPage(showRentSectionPage(caseData));
         applyClaimantTypeFlags(caseData);
         applyClaimTypeFlags(caseData);
         applyEnglandGroundsFlags(caseData);
         applyPrivateLandlordGroundsFlags(caseData);
         applyWalesFlags(caseData);
+        caseData.setShowRentSectionPage(showRentSectionPage(caseData));
     }
 
     private static void applyClaimantTypeFlags(PCSCase caseData) {

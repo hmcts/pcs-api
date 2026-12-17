@@ -12,7 +12,10 @@ import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskStatus;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -173,6 +176,7 @@ class ClaimTaskListSectionsTest {
             ClaimTaskListSections.uploadDocuments(), ClaimTaskListSections.checkYourAnswersAndSubmit());
         FeatureFlags liveFlags = FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.YES).build();
 
+        Map<String, Set<Set<String>>> declared = new HashMap<>();
         for (LegislativeCountry country : List.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES)) {
             for (YesOrNo privateLandlord : java.util.Arrays.asList(YesOrNo.YES, null)) {
                 for (YesOrNo noticeServed : java.util.Arrays.asList(YesOrNo.YES, YesOrNo.NO, null)) {
@@ -185,15 +189,16 @@ class ClaimTaskListSectionsTest {
                                                             .build())
                                     .hasUnderlesseeOrMortgagee(underlessee).wantToUploadDocuments(upload)
                                     .featureFlags(flags).build();
-                                sections.forEach(section -> assertThat(section.getPossibleTerminalPages())
-                                    .as("section %s", section.getId())
-                                    .containsAll(section.terminalPagesFor(data)));
+                                sections.forEach(section -> declared
+                                    .computeIfAbsent(section.getId(), id -> new HashSet<>())
+                                    .add(section.allTerminalPagesFor(data)));
                             }
                         }
                     }
                 }
             }
         }
+        declared.forEach((sectionId, pages) -> assertThat(pages).as("section %s", sectionId).hasSize(1));
     }
 
     private static final TaskList.QuestionProgress ANSWERED = new TaskList.QuestionProgress(1, 1);

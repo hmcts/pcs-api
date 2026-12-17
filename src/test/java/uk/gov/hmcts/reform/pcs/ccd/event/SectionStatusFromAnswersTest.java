@@ -287,7 +287,7 @@ class SectionStatusFromAnswersTest {
     private void continueFrom(String pageId, PCSCase payload) {
         underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, pageId, payload);
         JsonNode before = underTest.snapshot(payload);
-        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, pageId, true, payload, before);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, pageId, true, payload, before, null);
     }
 
     private PCSCase answers() {

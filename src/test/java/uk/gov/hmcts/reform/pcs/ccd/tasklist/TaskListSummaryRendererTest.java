@@ -186,6 +186,25 @@ class TaskListSummaryRendererTest {
     }
 
     @Test
+    void shouldLeaveOutMembersOfAComplexAnswerWhoseShowConditionIsFalse() {
+        // Given
+        section("one", "Section", "page");
+        pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField(
+            "additionalReasonsForPossession", "", null,
+            List.of(new AnswerField("hasReasons", "Any other information?", null, List.of()),
+                    new AnswerField("reasons", "Additional reasons", "claimDueToRentArrears=\"Yes\"",
+                                    List.of()))));
+        answers.putObject("additionalReasonsForPossession").put("hasReasons", "NO").put("reasons", "Because");
+        answers.put("claimDueToRentArrears", "No");
+
+        // When
+        String html = render();
+
+        // Then
+        assertThat(html).contains(row("Any other information?", "No")).doesNotContain("Additional reasons");
+    }
+
+    @Test
     void shouldNestMembersOfAComplexAnswerThatHasALabel() {
         // Given
         section("one", "Section", "page");

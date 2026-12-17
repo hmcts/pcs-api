@@ -48,11 +48,11 @@ class ClaimTaskListPageIdsTest {
 
         List<String> named = new ArrayList<>();
         for (TaskListSection<PCSCase> section : sections) {
-            named.addAll(section.getPossibleTerminalPages());
             for (LegislativeCountry country : LegislativeCountry.values()) {
                 PCSCase data = PCSCase.builder().legislativeCountry(country).featureFlags(flags)
                     .noticeServed(YesOrNo.YES).build();
                 named.addAll(entryPage(section, data));
+                named.addAll(section.allTerminalPagesFor(data));
                 named.addAll(section.terminalPagesFor(data));
                 named.addAll(section.terminalPagesFor(data.toBuilder().noticeServed(YesOrNo.NO).build()));
             }

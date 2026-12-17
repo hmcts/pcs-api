@@ -5,12 +5,16 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags.WalesGroundsRouting;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
@@ -124,6 +128,26 @@ class ClaimRoutingFlagsTest {
             Set.of(MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181,
                    MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178)))
             .isEqualTo(new WalesGroundsRouting(YesOrNo.NO, YesOrNo.YES));
+    }
+
+    @Test
+    void shouldDeriveTheRentSectionFromTheOtherContractFlagAppliedFromTheAnswers() {
+        PCSCase caseData = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT).build())
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .showPrivateLandlordOtherContractGroundsWales(YesOrNo.YES)
+                .privateLandlordOtherContractGroundsWales(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS))
+                .build())
+            .build();
+
+        underTest.applyTo(caseData);
+
+        assertThat(caseData.getPrivateLandlordClaim().getShowPrivateLandlordOtherContractGroundsWales())
+            .isEqualTo(YesOrNo.NO);
+        assertThat(caseData.getShowRentSectionPage()).isEqualTo(YesOrNo.NO);
     }
 
     private static PCSCase.PCSCaseBuilder assuredTenancy() {

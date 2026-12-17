@@ -106,10 +106,6 @@ public final class TaskListSection<T> {
         return pages;
     }
 
-    public Set<String> getPossibleTerminalPages() {
-        return possibleTerminalPages;
-    }
-
     /**
      * Whether the user has confirmed the section: one of its terminal pages for {@code data} is saved.
      */
