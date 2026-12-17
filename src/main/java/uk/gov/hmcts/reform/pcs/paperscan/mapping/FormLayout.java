@@ -1,0 +1,220 @@
+package uk.gov.hmcts.reform.pcs.paperscan.mapping;
+
+import org.apache.commons.lang3.StringUtils;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Paragraph;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The key-value pairs of a scan in reading order, each placed in the form it is on and the section of that form it
+ * follows. A section starts at the nearest preceding heading or paragraph that names it: "First claimant" and
+ * "Second defendant (if applicable)" on the N5, a numbered question such as "3.2 The current rent is" on the N119.
+ * Document Intelligence tags those headings inconsistently, as section headings, plain paragraphs or keys without a
+ * value, so all three are read.
+ */
+final class FormLayout {
+
+    static final String PARTY_SECTION = "%s#%d";
+
+    private static final Pattern PARTY_HEADING = Pattern.compile(
+        "^(first|second|third)\\s+(claimant|defendant)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern QUESTION = Pattern.compile(
+        "^(?:\\d{1,2}\\.\\d{1,2}|\\d{1,2}\\s*\\.)(?:\\s*\\.)*\\s+[A-Za-z].{12,}",
+        Pattern.DOTALL);
+    private static final Pattern QUESTION_ID = Pattern.compile("^(\\d{1,2}(?:\\.\\d{1,2})?)");
+    private static final Map<String, Integer> ORDINALS = Map.of("first", 1, "second", 2, "third", 3);
+    private static final double SAME_LINE = 0.04;
+
+    record Item(int page, double top, double left, Form form, String section, KeyValuePair pair) {
+
+        String label() {
+            return pair.key().content();
+        }
+
+        String value() {
+            return pair.value() == null ? null : StringUtils.trimToNull(pair.value().content());
+        }
+    }
+
+    private final List<Item> items;
+
+    private FormLayout(List<Item> items) {
+        this.items = items;
+    }
+
+    List<Item> items() {
+        return items;
+    }
+
+    static FormLayout of(AnalyzeResult result) {
+        if (result == null) {
+            return new FormLayout(List.of());
+        }
+        List<Paragraph> paragraphs = result.paragraphs() == null ? List.of() : result.paragraphs();
+        List<KeyValuePair> pairs = result.keyValuePairs() == null ? List.of() : result.keyValuePairs();
+        Map<Integer, Form> formByPage = formsByPage(paragraphs);
+
+        List<Entry> entries = new ArrayList<>();
+        for (Paragraph paragraph : paragraphs) {
+            if (!isPageFurniture(paragraph) && StringUtils.isNotBlank(paragraph.content())) {
+                entries.add(Entry.of(paragraph, formByPage));
+            }
+        }
+        for (KeyValuePair pair : pairs) {
+            if (pair.key() != null && StringUtils.isNotBlank(pair.key().content())) {
+                entries.add(Entry.of(pair, formByPage));
+            }
+        }
+        return new FormLayout(placeInSections(inReadingOrder(entries)));
+    }
+
+    /**
+     * Orders entries by page and height, then groups those within {@link #SAME_LINE} of the first entry of a line as
+     * one line, where a paragraph comes before a key-value pair and the leftmost comes first.
+     */
+    private static List<Entry> inReadingOrder(List<Entry> entries) {
+        List<Entry> byHeight = new ArrayList<>(entries);
+        byHeight.sort(Comparator.comparingInt(Entry::page).thenComparingDouble(Entry::top));
+
+        List<Entry> ordered = new ArrayList<>();
+        List<Entry> line = new ArrayList<>();
+        for (Entry entry : byHeight) {
+            if (!line.isEmpty() && (entry.page() != line.getFirst().page()
+                || entry.top() - line.getFirst().top() > SAME_LINE)) {
+                ordered.addAll(sortLine(line));
+                line.clear();
+            }
+            line.add(entry);
+        }
+        ordered.addAll(sortLine(line));
+        return ordered;
+    }
+
+    private static List<Entry> sortLine(List<Entry> line) {
+        return line.stream()
+            .sorted(Comparator.comparingInt((Entry entry) -> entry.pair() == null ? 0 : 1)
+                        .thenComparingDouble(Entry::left))
+            .toList();
+    }
+
+    private static List<Item> placeInSections(List<Entry> entries) {
+        List<Item> items = new ArrayList<>();
+        Form currentForm = null;
+        String section = null;
+        for (Entry entry : entries) {
+            if (entry.form() != currentForm) {
+                currentForm = entry.form();
+                section = null;
+            }
+            Optional<String> marker = marker(entry);
+            if (marker.isPresent()) {
+                section = marker.get();
+            } else if (entry.pair() != null) {
+                items.add(new Item(entry.page(), entry.top(), entry.left(), entry.form(), section, entry.pair()));
+            }
+        }
+        return items;
+    }
+
+    private static Optional<String> marker(Entry entry) {
+        String text = entry.pair() == null ? entry.paragraph().content() : entry.pair().key().content();
+        if (entry.pair() != null && hasValue(entry.pair())) {
+            return Optional.empty();
+        }
+        String line = text.trim().replaceAll("\\s+", " ");
+        Matcher party = PARTY_HEADING.matcher(line);
+        if (party.matches()) {
+            return Optional.of(PARTY_SECTION.formatted(party.group(2).toLowerCase(Locale.UK),
+                                                       ORDINALS.get(party.group(1).toLowerCase(Locale.UK))));
+        }
+        if (entry.pair() == null) {
+            Matcher question = QUESTION.matcher(line);
+            if (question.matches()) {
+                Matcher id = QUESTION_ID.matcher(line);
+                return id.find() ? Optional.of(id.group(1)) : Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean hasValue(KeyValuePair pair) {
+        return pair.value() != null && StringUtils.isNotBlank(pair.value().content());
+    }
+
+    private static Map<Integer, Form> formsByPage(List<Paragraph> paragraphs) {
+        Map<Integer, Form> forms = new HashMap<>();
+        for (Paragraph paragraph : paragraphs) {
+            Form form = formOf(paragraph.content());
+            if (form != Form.OTHER && paragraph.boundingRegions() != null && !paragraph.boundingRegions().isEmpty()) {
+                int page = paragraph.boundingRegions().getFirst().pageNumber();
+                if (isPageFurniture(paragraph) || !forms.containsKey(page)) {
+                    forms.put(page, form);
+                }
+            }
+        }
+        return forms;
+    }
+
+    private static Form formOf(String content) {
+        if (content == null) {
+            return Form.OTHER;
+        }
+        String text = content.trim();
+        if (text.startsWith("N119 ")) {
+            return Form.N119;
+        }
+        if (text.startsWith("N5 ")) {
+            return Form.N5;
+        }
+        return Form.OTHER;
+    }
+
+    private static boolean isPageFurniture(Paragraph paragraph) {
+        return "pageFooter".equals(paragraph.role()) || "pageNumber".equals(paragraph.role())
+            || "pageHeader".equals(paragraph.role());
+    }
+
+    private record Entry(int page, double top, double left, Form form, Paragraph paragraph, KeyValuePair pair) {
+
+        static Entry of(Paragraph paragraph, Map<Integer, Form> formByPage) {
+            BoundingRegion region = paragraph.boundingRegions().getFirst();
+            return new Entry(region.pageNumber(), top(region), left(region),
+                             formByPage.getOrDefault(region.pageNumber(), Form.OTHER), paragraph, null);
+        }
+
+        static Entry of(KeyValuePair pair, Map<Integer, Form> formByPage) {
+            BoundingRegion region = pair.key().boundingRegions() == null || pair.key().boundingRegions().isEmpty()
+                ? new BoundingRegion(0, List.of()) : pair.key().boundingRegions().getFirst();
+            return new Entry(region.pageNumber() == null ? 0 : region.pageNumber(), top(region), left(region),
+                             formByPage.getOrDefault(region.pageNumber(), Form.OTHER), null, pair);
+        }
+
+        private static double top(BoundingRegion region) {
+            return coordinate(region, 1);
+        }
+
+        private static double left(BoundingRegion region) {
+            return coordinate(region, 0);
+        }
+
+        private static double coordinate(BoundingRegion region, int offset) {
+            List<Double> polygon = region.polygon();
+            double min = Double.MAX_VALUE;
+            for (int i = offset; polygon != null && i < polygon.size(); i += 2) {
+                min = Math.min(min, polygon.get(i));
+            }
+            return min == Double.MAX_VALUE ? 0 : min;
+        }
+    }
+}

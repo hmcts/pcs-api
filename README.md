@@ -296,6 +296,31 @@ It can be run as follows:
 docker compose -f docker-compose-wiremock.yml up -d
 ```
 
+### Creating a case from a scanned paper claim
+
+The "Create case from paper" event takes a scanned N5 and N119, reads it with Azure Document Intelligence, and moves the
+case to "Awaiting Scan Review", where "Review scan extraction" shows the values read for a caseworker to correct and
+submit. What was read, with its confidence and page, is on the "Extracted from scan" tab.
+
+pcs-api calls the PCS-owned Document Intelligence resource directly, with an Entra token for
+`https://cognitiveservices.azure.com/.default` acquired through `DefaultAzureCredential`. There are no keys. The
+resource is only configured in AAT and in previews, where pcs-api reaches it as `pcs-aat-mi`; the endpoint is
+`https://pcs-document-intelligence-aat.cognitiveservices.azure.com`. Other environments have no endpoint and fail the
+extraction with "Document Intelligence is not configured in this environment".
+
+Local runs use the WireMock stub in `wiremock/mappings/document-intelligence` (start it as above), which is the
+default and needs no credentials. Developers have no role on the AAT account and its public access is off, so it
+cannot be called from a local machine.
+
+The other settings (`api-version`, model, polling and retries) are under `document-intelligence` in `application.yaml`.
+
+Uploading the scan needs the local document services described under [Document Management](#document-management). Set
+`LOCAL_DOC_SERVICES=true` before running `bootWithCCD`: `docker-compose-documents.yml` maps `host.docker.internal` to the
+host in the dm-store container, which dm-store needs to validate CDAM's service-to-service calls, and `build.gradle` sets
+`CCD_DOCUMENT_URL_PATTERN=http://localhost:4506/documents/[A-Za-z0-9-]+.*` and `DM_STORE_APP_URL=http://localhost:4506`.
+If a dm-store container created before that mapping existed is still running, remove it with
+`docker rm -f dm-store` so it is recreated.
+
 ### Running with Wiremock in Preview environment
 
 To enable a Wiremock pod in the Preview environment for a PR, add the label `pr-values:wiremock` to the PR. This

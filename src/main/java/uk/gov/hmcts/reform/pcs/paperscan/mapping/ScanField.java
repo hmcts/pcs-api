@@ -1,0 +1,259 @@
+package uk.gov.hmcts.reform.pcs.paperscan.mapping;
+
+import lombok.Getter;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser.PersonName;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.N119;
+import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.N5;
+import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.OTHER;
+
+/**
+ * Every value read off the scanned forms, where it is printed, and where it goes on the case. This is the one place
+ * to change to read another value: add a constant with the {@link Source}s to try in order, and the applier that
+ * writes the parsed value into the case data the review event shows.
+ *
+ * <p>A source names the form, the section of that form (a numbered question of the N119, or the claimant or
+ * defendant block of the N5) and the printed labels, which are matched as normalised text, never by page position.
+ * The first source that has a value wins.</p>
+ */
+@Getter
+public enum ScanField {
+
+    PROPERTY_ADDRESS("propertyAddress", "Property address", ScanField::applyPropertyAddress,
+        Source.addressBoxes(N119, "1"),
+        Source.value(N5, null, "the claimant is claiming possession of", "claiming possession of")),
+
+    CLAIMANT_NAME("claimantName", "Claimant name(s)", ScanField::applyClaimantNames,
+        Source.parties(N5, Role.CLAIMANT),
+        Source.value(N119, null, "name of claimant")),
+
+    DEFENDANT_NAMES("defendantNames", "Defendant name(s)", ScanField::applyDefendantNames,
+        Source.parties(N5, Role.DEFENDANT),
+        Source.value(N119, null, "name of defendant"),
+        Source.value(N5, null, "defendants name")),
+
+    TENANCY_START_DATE("tenancyStartDate", "Tenancy start date", ScanField::applyTenancyStartDate,
+        Source.date(N119, "3.1", "date tenancy started")),
+
+    RENT_AMOUNT("rentAmount", "Rent amount", ScanField::applyRentAmount,
+        Source.money(N119, "3.2", "the current rent is")),
+
+    RENT_FREQUENCY("rentFrequency", "Rent frequency", ScanField::applyRentFrequency,
+        Source.selection(N119, "3.2")),
+
+    DAILY_RENT("dailyRent", "Daily rate for unpaid rent", ScanField::applyDailyRent,
+        Source.money(N119, "3.3", "any unpaid rent or charge for use and occupation should be calculated at")),
+
+    TOTAL_ARREARS("totalArrears", "Total arrears", ScanField::applyTotalArrears,
+        Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears"));
+
+    public enum Role {
+        CLAIMANT, DEFENDANT
+    }
+
+    /**
+     * The boxes of the name and address block that the N5 repeats for each party, and the N119 has once for the
+     * property.
+     */
+    public enum Box {
+        FIRST_NAME("first name"),
+        LAST_NAME("last name"),
+        FIRST_LINE("first line of address", "building and street"),
+        SECOND_LINE("second line of address"),
+        TOWN("town or city"),
+        COUNTY("county", "county optional"),
+        POSTCODE("postcode");
+
+        @Getter
+        private final List<String> labels;
+
+        Box(String... labels) {
+            this.labels = List.of(labels);
+        }
+    }
+
+    public enum Kind {
+        VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION
+    }
+
+    /**
+     * Where to look for a value. A null section means anywhere on the form.
+     */
+    public record Source(Kind kind, Form form, String section, Role role, List<String> labels) {
+
+        static Source value(Form form, String section, String... labels) {
+            return new Source(Kind.VALUE, form, section, null, List.of(labels));
+        }
+
+        static Source money(Form form, String section, String... labels) {
+            return new Source(Kind.MONEY, form, section, null, List.of(labels));
+        }
+
+        static Source date(Form form, String section, String... labels) {
+            return new Source(Kind.DATE, form, section, null, List.of(labels));
+        }
+
+        static Source addressBoxes(Form form, String section) {
+            return new Source(Kind.ADDRESS_BOXES, form, section, null, List.of());
+        }
+
+        static Source parties(Form form, Role role) {
+            return new Source(Kind.PARTIES, form, null, role, List.of());
+        }
+
+        static Source selection(Form form, String section) {
+            return new Source(Kind.SELECTION, form, section, null, List.of());
+        }
+    }
+
+    @FunctionalInterface
+    interface Applier {
+        boolean apply(PCSCase caseData, String text);
+    }
+
+    private final String key;
+    private final String displayName;
+    private final Applier applier;
+    private final List<Source> sources;
+
+    ScanField(String key, String displayName, Applier applier, Source... sources) {
+        this.key = key;
+        this.displayName = displayName;
+        this.applier = applier;
+        this.sources = List.of(sources);
+    }
+
+    /**
+     * Writes the value into the case data. Returns false when the text cannot be understood as this field's value.
+     */
+    public boolean applyTo(PCSCase caseData, String text) {
+        return applier.apply(caseData, text);
+    }
+
+    public static ScanField fromKey(String key) {
+        for (ScanField field : values()) {
+            if (field.key.equals(key)) {
+                return field;
+            }
+        }
+        throw new IllegalArgumentException("Unknown scan field: " + key);
+    }
+
+    private static boolean applyPropertyAddress(PCSCase caseData, String text) {
+        return ScanValueParser.address(text).map(address -> {
+            caseData.setPropertyAddress(address);
+            return true;
+        }).orElse(false);
+    }
+
+    private static boolean applyClaimantNames(PCSCase caseData, String text) {
+        String name = text == null ? "" : Arrays.stream(text.split("\\R"))
+            .map(line -> line.replace('\t', ' ').trim())
+            .filter(line -> !line.isEmpty())
+            .collect(Collectors.joining(" and "));
+        if (name.isEmpty()) {
+            return false;
+        }
+        ClaimantInformation info = caseData.getClaimantInformation() != null
+            ? caseData.getClaimantInformation() : new ClaimantInformation();
+        info.setFallbackClaimantName(name);
+        caseData.setClaimantInformation(info);
+        return true;
+    }
+
+    private static boolean applyDefendantNames(PCSCase caseData, String text) {
+        List<PersonName> names = ScanValueParser.partyNames(text);
+        if (names.isEmpty()) {
+            return false;
+        }
+        caseData.setDefendant1(defendant(names.getFirst()));
+        List<ListValue<DefendantDetails>> additional = names.stream()
+            .skip(1)
+            .map(name -> ListValue.<DefendantDetails>builder()
+                .id(UUID.randomUUID().toString())
+                .value(defendant(name))
+                .build())
+            .toList();
+        caseData.setAddAnotherDefendant(VerticalYesNo.from(!additional.isEmpty()));
+        caseData.setAdditionalDefendants(additional.isEmpty() ? null : additional);
+        return true;
+    }
+
+    private static DefendantDetails defendant(PersonName name) {
+        return DefendantDetails.builder()
+            .nameKnown(VerticalYesNo.YES)
+            .firstName(name.firstName())
+            .lastName(name.lastName())
+            .addressKnown(VerticalYesNo.YES)
+            .addressSameAsPossession(VerticalYesNo.YES)
+            .build();
+    }
+
+    private static boolean applyTenancyStartDate(PCSCase caseData, String text) {
+        return ScanValueParser.date(text).map(date -> {
+            TenancyLicenceDetails details = caseData.getTenancyLicenceDetails() != null
+                ? caseData.getTenancyLicenceDetails() : new TenancyLicenceDetails();
+            details.setTenancyLicenceDate(date);
+            caseData.setTenancyLicenceDetails(details);
+            return true;
+        }).orElse(false);
+    }
+
+    private static boolean applyRentAmount(PCSCase caseData, String text) {
+        return ScanValueParser.money(text).map(amount -> {
+            rentDetails(caseData).setCurrentRent(amount);
+            return true;
+        }).orElse(false);
+    }
+
+    private static boolean applyRentFrequency(PCSCase caseData, String text) {
+        return ScanValueParser.frequency(text).map(frequency -> {
+            RentDetails rent = rentDetails(caseData);
+            rent.setFrequency(frequency.frequency());
+            if (frequency.frequency() == RentPaymentFrequency.OTHER) {
+                rent.setOtherFrequency(frequency.otherDescription());
+            }
+            return true;
+        }).orElse(false);
+    }
+
+    private static boolean applyDailyRent(PCSCase caseData, String text) {
+        return ScanValueParser.money(text).map(amount -> {
+            RentDetails rent = rentDetails(caseData);
+            rent.setDailyCharge(amount);
+            rent.setAmendedDailyCharge(amount);
+            return true;
+        }).orElse(false);
+    }
+
+    private static boolean applyTotalArrears(PCSCase caseData, String text) {
+        return ScanValueParser.money(text).map(total -> {
+            RentArrearsSection arrears = caseData.getRentArrears() != null
+                ? caseData.getRentArrears() : new RentArrearsSection();
+            arrears.setTotal(total);
+            caseData.setRentArrears(arrears);
+            return true;
+        }).orElse(false);
+    }
+
+    private static RentDetails rentDetails(PCSCase caseData) {
+        if (caseData.getRentDetails() == null) {
+            caseData.setRentDetails(new RentDetails());
+        }
+        return caseData.getRentDetails();
+    }
+}

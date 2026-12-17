@@ -54,6 +54,7 @@ public class CaseFileDocumentDeduplicationService {
         );
         addDocumentReferencesFromGenApps(pcsCase.getGenApps(), documentReferences);
         addDocumentReferencesFromCaseDetailsTab(pcsCase.getCaseDetailsTab(), documentReferences);
+        addDocumentReferences(pcsCase.getPaperScanDocument(), documentReferences);
         return documentReferences;
     }
 

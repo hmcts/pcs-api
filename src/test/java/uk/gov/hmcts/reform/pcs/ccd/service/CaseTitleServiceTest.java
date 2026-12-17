@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -15,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +45,8 @@ class CaseTitleServiceTest {
     @Test
     void shouldGenerateCaseTitleWithCaseNameForInternalUsers() {
         // Given
+        when(pcsCase.getAllClaimants()).thenReturn(List.of(ListValue.<Party>builder()
+            .value(Party.builder().orgName("Treetops Housing").build()).build()));
         stubUserRole(UserRole.JUDGE);
         stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
 
@@ -54,12 +59,26 @@ class CaseTitleServiceTest {
                   Case number: ${[CASE_REFERENCE]}
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-1">
-                  Property address: null
+                  Property address: not yet known
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                   ${caseNameHmctsInternal}
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
+    }
+
+    @Test
+    void shouldLeaveTheCaseNameOutOfTheInternalTitleWhenTheCaseHasNoParties() {
+        // Given
+        stubUserRole(UserRole.JUDGE);
+        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).doesNotContain("caseNameHmctsInternal")
+            .contains("Case number: ${[CASE_REFERENCE]}");
     }
 
     @Test
@@ -77,7 +96,7 @@ class CaseTitleServiceTest {
                   Case number: ${[CASE_REFERENCE]}
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
-                  Property address: null
+                  Property address: not yet known
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
     }
@@ -96,9 +115,36 @@ class CaseTitleServiceTest {
                   Case number: ${[CASE_REFERENCE]}
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
-                  Property address: null
+                  Property address: not yet known
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
+    }
+
+    @Test
+    void shouldShowThePropertyAddressWhenTheCaseHasOne() {
+        // Given
+        stubUserRole(UserRole.CLAIMANT);
+        when(addressFormatter.formatShortAddress(any(), any())).thenReturn("1 High Street, Leeds, LS1 4AB");
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).contains("Property address: 1 High Street, Leeds, LS1 4AB")
+            .doesNotContain("not yet known");
+    }
+
+    @Test
+    void shouldSayThePropertyAddressIsNotYetKnownWhenThereIsNoneToShow() {
+        // Given
+        stubUserRole(UserRole.CLAIMANT);
+        when(addressFormatter.formatShortAddress(any(), any())).thenReturn("");
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).contains("Property address: not yet known").doesNotContain("null");
     }
 
     private void stubUserRole(UserRole userRole) {

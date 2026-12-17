@@ -40,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.List;
 import java.util.UUID;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.Objects;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
@@ -94,6 +95,17 @@ public class PcsCaseService {
         return pcsCaseRepository.save(pcsCaseEntity);
     }
 
+    /**
+     * Creates a case from a scanned paper claim. The property address, legislative country and parties are not known
+     * until a caseworker has reviewed the scan, so the case starts with only a claimant placeholder.
+     */
+    public PcsCaseEntity createCaseFromPaperScan(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
+        pcsCaseEntity.setCaseReference(caseReference);
+        pcsCaseEntity.addParty(partyService.createUnaffiliatedClaimantStub());
+        return pcsCaseRepository.save(pcsCaseEntity);
+    }
+
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
         if (pcsCase.isPrivateLandlordCase()) {
@@ -113,13 +125,31 @@ public class PcsCaseService {
         pcsCaseEntity.setBaseLocation(pcsCase.getCaseManagementLocationNumber());
         pcsCaseEntity.setCaseManagementLocation(pcsCase.getCaseManagementLocationNumber());
 
-        if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
-            String caseTypeKey = caseTypeKey(claimEntity);
-            pcsCaseEntity.setCaseTypeKey(caseTypeKey);
-            pcsCaseEntity.setCaseSubtypeKey(caseTypeKey);
-        }
+        applyCaseTypeKeys(pcsCaseEntity, claimEntity);
 
         pcsCaseRepository.save(pcsCaseEntity);
+    }
+
+    public void applyCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimEntity claimEntity) {
+        if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
+            setCaseTypeKeys(pcsCaseEntity, claimEntity.getClaimantType(), () -> isRentArrearsClaim(claimEntity));
+        }
+    }
+
+    /**
+     * For a claim that has no claim grounds to say whether it is for rent arrears, such as one made from a paper form.
+     */
+    public void applyCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimantType claimantType, boolean rentArrears) {
+        if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
+            setCaseTypeKeys(pcsCaseEntity, claimantType, () -> rentArrears);
+        }
+    }
+
+    private void setCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimantType claimantType,
+                                BooleanSupplier rentArrears) {
+        String caseTypeKey = caseTypeKey(claimantType, rentArrears);
+        pcsCaseEntity.setCaseTypeKey(caseTypeKey);
+        pcsCaseEntity.setCaseSubtypeKey(caseTypeKey);
     }
     
     // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
@@ -302,15 +332,14 @@ public class PcsCaseService {
      * The HMC case type for the claim, from the AAA3 "caseType" list in Common Reference Data. Each case type
      * there has one sub type with the same key, so the caller uses it for both.
      */
-    private String caseTypeKey(ClaimEntity claimEntity) {
-        ClaimantType claimantType = claimEntity.getClaimantType();
+    private String caseTypeKey(ClaimantType claimantType, BooleanSupplier rentArrears) {
         if (claimantType == PROVIDER_OF_SOCIAL_HOUSING || claimantType == COMMUNITY_LANDLORD) {
-            return isRentArrearsClaim(claimEntity)
+            return rentArrears.getAsBoolean()
                 ? SOCIAL_LANDLORD_RENT_ARREARS_KEY
                 : SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY;
         }
         if (claimantType == PRIVATE_LANDLORD) {
-            return isRentArrearsClaim(claimEntity)
+            return rentArrears.getAsBoolean()
                 ? PRIVATE_LANDLORD_RENT_ARREARS_KEY
                 : PRIVATE_LANDLORD_NON_RENT_ARREARS_KEY;
         }

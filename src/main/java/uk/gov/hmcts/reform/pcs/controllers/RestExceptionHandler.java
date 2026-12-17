@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAuthTokenException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidPartyForAccessCodeException;
+import uk.gov.hmcts.reform.pcs.exception.ScanStillBeingReadException;
 
 @Slf4j
 @ControllerAdvice
@@ -38,6 +39,12 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(new Error("Case not found"));
+    }
+
+    @ExceptionHandler(ScanStillBeingReadException.class)
+    public ResponseEntity<Error> handleScanStillBeingRead(ScanStillBeingReadException ex) {
+        log.info("The scan of a case is still being read");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new Error(ex.getMessage()));
     }
 
     @ExceptionHandler(FeePaymentNotFoundException.class)

@@ -584,3 +584,17 @@ service-hearing-values:
   hearing-priority: ${HEARINGS_HEARING_PRIORITY:Standard}
   case-type-category: ${HEARINGS_CASE_TYPE_CATEGORY:caseType}
   case-sub-type-category: ${HEARINGS_CASE_SUB_TYPE_CATEGORY:caseSubType}
+
+document-intelligence:
+  endpoint: ${DOCUMENT_INTELLIGENCE_ENDPOINT:http://localhost:8083}
+  api-version: ${DOCUMENT_INTELLIGENCE_API_VERSION:2024-11-30}
+  model-id: ${DOCUMENT_INTELLIGENCE_MODEL_ID:prebuilt-layout}
+  features: ${DOCUMENT_INTELLIGENCE_FEATURES:keyValuePairs}
+  environment: ${PCS_API_ENV:default}
+  authentication-enabled: ${DOCUMENT_INTELLIGENCE_AUTH_ENABLED:false}
+  extraction:
+    initial-delay: ${DOCUMENT_INTELLIGENCE_INITIAL_DELAY:5s}
+    poll-interval: ${DOCUMENT_INTELLIGENCE_POLL_INTERVAL:3s}
+    poll-timeout: ${DOCUMENT_INTELLIGENCE_POLL_TIMEOUT:5m}
+    max-retries: ${DOCUMENT_INTELLIGENCE_MAX_RETRIES:5}
+    backoff-delay: ${DOCUMENT_INTELLIGENCE_BACKOFF_DELAY:30s}

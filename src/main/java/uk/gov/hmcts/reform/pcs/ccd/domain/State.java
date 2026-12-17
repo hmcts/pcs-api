@@ -130,4 +130,18 @@ public enum State {
     )
     CLOSED,
 
+    @CCD(
+        label = "Awaiting Scan Extraction",
+        access = {CaseworkerReadAccess.class, RasValidationAccess.class},
+        hint = "${caseTitleMarkdown}"
+    )
+    AWAITING_SCAN_EXTRACTION,
+
+    @CCD(
+        label = "Awaiting Scan Review",
+        access = {CaseworkerReadAccess.class, RasValidationAccess.class},
+        hint = "${caseTitleMarkdown}"
+    )
+    AWAITING_SCAN_REVIEW,
+
 }

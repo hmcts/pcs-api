@@ -279,6 +279,16 @@ public class PartyService {
     }
 
     /**
+     * A claimant party for a case created by a caseworker, so it belongs to no organisation.
+     */
+    public PartyEntity createUnaffiliatedClaimantStub() {
+        PartyEntity claimantParty = new PartyEntity();
+        claimantParty.setRemoved(false);
+        claimantParty.setClaimCreator(true);
+        return claimantParty;
+    }
+
+    /**
      * The firm's name, stored on the claim because later emails are not sent as a user of the firm. It is the name
      * My HMCTS holds for the current user's organisation, or failing that the one the claim was started with.
      */
@@ -292,7 +302,7 @@ public class PartyService {
             : null;
     }
 
-    private Optional<PartyEntity> findClaimantStub(PcsCaseEntity pcsCaseEntity) {
+    public Optional<PartyEntity> findClaimantStub(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getParties().stream()
             .filter(PartyEntity::isClaimCreator)
             .findFirst();
@@ -440,7 +450,7 @@ public class PartyService {
             .build();
     }
 
-    private List<PartyEntity> createDefendants(PCSCase pcsCase) {
+    public List<PartyEntity> createDefendants(PCSCase pcsCase) {
         requireNonNull(pcsCase.getDefendant1(), "Defendant 1 must be provided");
 
         List<PartyEntity> allDefendants = new ArrayList<>();

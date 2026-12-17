@@ -47,6 +47,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.JudicialNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.MessagesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NotificationsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
+import uk.gov.hmcts.reform.pcs.ccd.view.PaperScanView;
 import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PartiesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
@@ -118,6 +119,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final ClaimFeeView claimFeeView;
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
     private final EnforcementEventShowConditionsView enforcementEventShowConditionsView;
+    private final PaperScanView paperScanView;
 
     /**
      * Invoked by CCD to load PCS cases by reference.
@@ -223,6 +225,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             .handleLegalRepresentativeSummary(pcsCase, pcsCaseEntity, state, organisationIdForCurrentUser);
         draftResponseView.setCaseFields(pcsCase, pcsCaseEntity, state, organisationIdForCurrentUser);
         claimFeeView.setCaseFields(pcsCase, pcsCaseEntity);
+        paperScanView.setCaseFields(pcsCase, pcsCaseEntity);
         return new SubmittedCase(pcsCase, pcsCaseEntity);
     }
 

@@ -1,0 +1,19 @@
+{
+  "name": "Document Intelligence - first poll is still running",
+  "scenarioName": "document-intelligence-analysis",
+  "requiredScenarioState": "Started",
+  "newScenarioState": "Succeeded",
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/documentintelligence/documentModels/[A-Za-z0-9._-]+/analyzeResults/stub-n5-n119"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "status": "running",
+      "createdDateTime": "2026-12-17T10:00:00Z",
+      "lastUpdatedDateTime": "2026-12-17T10:00:01Z"
+    }
+  }
+}

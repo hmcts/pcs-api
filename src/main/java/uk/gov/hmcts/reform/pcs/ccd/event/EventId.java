@@ -50,5 +50,9 @@ public enum EventId {
     enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal,
-    deleteThisCase
+    deleteThisCase,
+    createCaseFromPaper,
+    deletePaperCase,
+    reviewScanExtraction,
+    scanExtractionCompleted
 }

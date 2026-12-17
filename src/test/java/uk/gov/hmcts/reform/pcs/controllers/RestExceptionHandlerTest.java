@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAuthTokenException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidPartyForAccessCodeException;
+import uk.gov.hmcts.reform.pcs.exception.ScanStillBeingReadException;
 
 
 import java.util.List;
@@ -60,6 +61,18 @@ class RestExceptionHandlerTest {
         assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(responseEntity.getBody()).isNotNull();
         assertThat(responseEntity.getBody().message()).isEqualTo("Case not found");
+    }
+
+    @Test
+    void shouldHandleScanStillBeingReadException() {
+        // When
+        ResponseEntity<RestExceptionHandler.Error> responseEntity =
+            underTest.handleScanStillBeingRead(new ScanStillBeingReadException());
+
+        // Then
+        assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(responseEntity.getBody().message())
+            .isEqualTo("The scan is still being read. Try again in a minute.");
     }
 
     @Test

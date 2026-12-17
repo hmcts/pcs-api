@@ -44,6 +44,7 @@ public class PcsCaseHardDeleteRepository {
             DELETE FROM claim_document
             WHERE document_id IN (SELECT id FROM document WHERE case_id = ?)
             """, caseId);
+        jdbcTemplate.update("DELETE FROM paper_scan WHERE case_id = ?", caseId);
         // Native delete bypasses @SoftDelete so party/case FKs are actually removed.
         jdbcTemplate.update("DELETE FROM document WHERE case_id = ?", caseId);
     }
