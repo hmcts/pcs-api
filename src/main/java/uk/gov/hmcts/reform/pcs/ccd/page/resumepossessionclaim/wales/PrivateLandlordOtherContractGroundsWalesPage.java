@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.Set;
 
@@ -63,10 +64,8 @@ public class PrivateLandlordOtherContractGroundsWalesPage implements CcdPageConf
                 .build();
         }
 
-        boolean groundNeedingReason = grounds.stream()
-            .anyMatch(ground -> ground != IntroductoryDemotedOrOtherGrounds.RENT_ARREARS);
-        caseData.privateLandlordClaim()
-            .setShowPrivateLandlordOtherContractReasonsWales(YesOrNo.from(groundNeedingReason));
+        caseData.privateLandlordClaim().setShowPrivateLandlordOtherContractReasonsWales(
+            YesOrNo.from(ClaimRoutingFlags.showsOtherContractReasonsPageWales(grounds)));
         // The standard contract reasons and antisocial behaviour pages are not asked on this route.
         caseData.setShowReasonsForGroundsPageWales(YesOrNo.NO);
         caseData.setShowASBQuestionsPageWales(YesOrNo.NO);

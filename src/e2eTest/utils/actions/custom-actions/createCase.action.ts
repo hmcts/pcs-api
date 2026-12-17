@@ -8,7 +8,6 @@ import {
   createCase,
   addressDetails,
   housingPossessionClaim,
-  resumeClaimOptions,
   reasonsForPossession,
   borderPostcode,
   whatAreYourGroundsForPossession,
@@ -17,7 +16,6 @@ import {
   addressCheckYourAnswers,
   home,
   checkYourAnswers,
-  resumeClaim,
   user,
   caseSummary
 } from '@data/page-data';
@@ -43,6 +41,7 @@ import {
   provideMoreDetailsOfClaim,
   checkingNotice,
   additionalReasonsForPossession,
+  claimSummary,
   generalApplication,
   completingYourClaim,
   rentArrears,
@@ -96,7 +95,8 @@ export class CreateCaseAction implements IAction {
       ['selectAddress', () => this.selectAddress(page, fieldName)],
       ['submitAddressCheckYourAnswers', () => this.submitAddressCheckYourAnswers()],
       ['provideMoreDetailsOfClaim', () => this.provideMoreDetailsOfClaim(page)],
-      ['selectResumeClaimOption', () => this.selectResumeClaimOption(fieldName)],
+      ['openAboutYouTask', () => this.openAboutYouTask(page)],
+      ['resumeAboutYouTask', () => this.resumeAboutYouTask(page)],
       ['extractCaseIdFromAlert', () => this.extractCaseIdFromAlert(page)],
       ['selectClaimantType', () => this.selectClaimantType(fieldName)],
       ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName)],
@@ -160,7 +160,7 @@ export class CreateCaseAction implements IAction {
       ['validateErrorPage', () => this.validateErrorPage(fieldName as actionRecord)],
       ['noticeOfChangeSuccessful', () => this.noticeOfChangeSuccessful( page, fieldName as actionRecord)],
       ['createPartialClaimDetails', () => this.createPartialClaimDetails()],
-      ['resumePartialClaim', () => this.resumePartialClaim()],
+      ['resumePartialClaim', () => this.resumePartialClaim(page)],
       ['selectAnEvent', () => this.selectAnEvent(fieldName as actionRecord)],
       ['getAllPartyDetails', () => this.getAllPartyDetails(fieldName as actionRecord)],
 
@@ -229,13 +229,6 @@ export class CreateCaseAction implements IAction {
     if (!caseNumber) {
       throw new Error(`Case ID not found in alert message: "${text}"`);
     }
-  }
-
-  private async selectResumeClaimOption(caseData: actionData) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
-    await performAction('clickRadioButton', { question: resumeClaimOptions.resumeClaimQuestion, option: caseData });
-    await performAction('clickButtonAndVerifyPageNavigation', resumeClaimOptions.continue, claimantInformation.mainHeader);
   }
 
   private async selectClaimantType(caseData: actionData) {
@@ -745,6 +738,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectApplications(option: actionData) {
+    await performValidation('mainHeader', claimSummary.mainHeader);
+    await performAction('clickButton', claimSummary.continueButton);
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: generalApplication.areYouPlanningToMakeQuestion, option: option});
@@ -837,6 +832,23 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', addressDetails.continueButton);
   }
 
+  private async openAboutYouTask(page: Page) {
+    await performAction('clickLink', provideMoreDetailsOfClaim.aboutYouLink);
+    const headings = [provideMoreDetailsOfClaim.claimMadeForHeader, claimantInformation.mainHeader];
+    const anyHeading = new RegExp(headings.map(heading => heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+    await expect(page.locator('h1').first()).toHaveText(anyHeading, { timeout: LONG_TIMEOUT });
+  }
+
+  // On resume the saved answers are pre-filled. With the private landlord journey on, the first page of About you is
+  // who the claim is for, which is passed over to reach the claimant name page the resume steps check.
+  private async resumeAboutYouTask(page: Page) {
+    await this.openAboutYouTask(page);
+    const heading = (await page.locator('h1').first().innerText()).trim();
+    if (heading.includes(provideMoreDetailsOfClaim.claimMadeForHeader)) {
+      await performAction('clickButtonAndVerifyPageNavigation', 'Continue', claimantInformation.mainHeader);
+    }
+  }
+
   private async provideMoreDetailsOfClaim(page: Page) {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
@@ -845,7 +857,7 @@ export class CreateCaseAction implements IAction {
       }).toPass({
         timeout: VERY_LONG_TIMEOUT,
       });
-    await performAction('clickButtonAndVerifyPageNavigation', provideMoreDetailsOfClaim.continueButton, claimantInformation.mainHeader);
+    await this.openAboutYouTask(page);
   }
 
   private async selectAdditionalReasonsForPossession(reasons: actionData) {
@@ -2067,9 +2079,8 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, contactPreferences.mainHeader);
   }
 
-  private async resumePartialClaim() {
-    await performAction('clickButtonAndVerifyPageNavigation', resumeClaim.continue, resumeClaimOptions.mainHeader);
-    await performAction('selectResumeClaimOption', resumeClaimOptions.yes);
+  private async resumePartialClaim(page: Page) {
+    await this.resumeAboutYouTask(page);
     await performValidation('radioButtonChecked', claimantInformation.yesRadioOption, true);
     await performAction('clickButtonAndVerifyPageNavigation', claimantInformation.continueButton, claimantType.mainHeader);
     await performValidation('radioButtonChecked', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption, true);

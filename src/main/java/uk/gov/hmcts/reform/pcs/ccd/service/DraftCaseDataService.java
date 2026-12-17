@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
@@ -21,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -69,7 +67,7 @@ public class DraftCaseDataService {
      * so another organisation can never read it.
      */
     private Optional<String> currentUserOrganisationId() {
-        if (currentUserIsCitizen()) {
+        if (securityContextService.isCitizen()) {
             return Optional.empty();
         }
         try {
@@ -78,14 +76,6 @@ public class DraftCaseDataService {
             throw new UnsubmittedDataException(
                 "Could not determine the organisation this draft belongs to", ex);
         }
-    }
-
-    /** Citizens are not held in rd-professional, so the lookup could only ever answer "none". */
-    private boolean currentUserIsCitizen() {
-        UserInfo userInfo = securityContextService.getCurrentUserDetails();
-        return userInfo != null
-            && userInfo.getRoles() != null
-            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
     }
 
     private Optional<DraftCaseDataEntity> findDraft(long caseReference, EventId eventId, String userId,
@@ -180,6 +170,13 @@ public class DraftCaseDataService {
                     partyId
                 )
         );
+    }
+
+    public Optional<String> getUnsubmittedCaseDataJson(long caseReference, EventId eventId) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        return findDraft(caseReference, eventId, userId, organisationId).map(DraftCaseDataEntity::getCaseData);
     }
 
     @Transactional
@@ -413,6 +410,16 @@ public class DraftCaseDataService {
                                               .eventId(eventId).build(), eventData);
     }
 
+    /**
+     * Patches the draft as above, and records {@code changes} with it in the same write.
+     */
+    public <T> void patchUnsubmittedEventData(long caseReference, T eventData, EventId eventId,
+                                              DraftChanges changes) {
+
+        Objects.requireNonNull(eventData, "eventData must not be null");
+        patchUnsubmittedCaseData(caseReference, eventId, writeCaseDataJson(eventData), changes);
+    }
+
     public <T> void patchUnsubmittedEventData(long caseReference, T eventData, EventId eventId, UUID partyId,
                                               String legalRepresentativeOrganisationId) {
 
@@ -428,6 +435,7 @@ public class DraftCaseDataService {
             DraftCaseData.builder().caseReference(caseReference).eventId(eventId).partyId(partyId)
                 .organisationId(legalRepresentativeOrganisationId).build(),
             patchEventDataJson,
+            DraftChanges.NONE,
             () -> draftCaseDataRepository
                 .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyId(
                     caseReference, eventId, legalRepresentativeOrganisationId, partyId
@@ -439,25 +447,62 @@ public class DraftCaseDataService {
     }
 
     public void patchUnsubmittedCaseData(long caseReference, EventId eventId, String patchEventDataJson) {
+        patchUnsubmittedCaseData(caseReference, eventId, patchEventDataJson, DraftChanges.NONE);
+    }
+
+    public void patchUnsubmittedCaseData(long caseReference, EventId eventId, String patchEventDataJson,
+                                         DraftChanges changes) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
         retryingLastWriteWins(() -> patchInternal(
             DraftCaseData.builder().caseReference(caseReference).eventId(eventId).userId(userId).build(),
             patchEventDataJson,
+            changes,
             () -> findDraft(caseReference, eventId, userId, organisationId),
             () -> createNewDraft(
-                caseReference, eventId, userId, patchEventDataJson, organisationId
+                caseReference, eventId, userId, applyChanges(patchEventDataJson, changes), organisationId
             )
         ));
     }
 
-    private String mergeCaseDataJson(String baseCaseDataJson, String patchCaseDataJson) {
+    private String mergeCaseDataJson(String baseCaseDataJson, String patchCaseDataJson, DraftChanges changes) {
         try {
-            return draftCaseJsonMerger.mergeJson(baseCaseDataJson, patchCaseDataJson);
+            String base = changes.replacedKeys().isEmpty()
+                ? baseCaseDataJson
+                : draftCaseJsonMerger.removeKeys(baseCaseDataJson, changes.replacedKeys());
+            return applyChanges(draftCaseJsonMerger.mergeJson(base, patchCaseDataJson), changes);
         } catch (IOException e) {
             log.error("Unable to merge case data patch JSON", e);
             throw new UnsubmittedDataException("Failed to update draft case data", e);
         }
+    }
+
+    private String applyChanges(String caseDataJson, DraftChanges changes) {
+        if (changes.isEmpty()) {
+            return caseDataJson;
+        }
+        try {
+            return draftCaseJsonMerger.applyChanges(caseDataJson, changes);
+        } catch (IOException e) {
+            log.error("Unable to record changes on draft case data JSON", e);
+            throw new UnsubmittedDataException("Failed to update draft case data", e);
+        }
+    }
+
+    /**
+     * Empties the draft, keeping it in place so the claim still has one: a submit made from a stale page is then
+     * refused as having no progress, rather than built from the answers of its last pages.
+     */
+    public void resetUnsubmittedCaseData(long caseReference, EventId eventId) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        retryingLastWriteWins(() -> {
+            DraftCaseDataEntity draft = findDraft(caseReference, eventId, userId, organisationId)
+                .orElseGet(() -> createNewDraft(caseReference, eventId, userId, "{}", organisationId));
+            draft.setCaseData("{}");
+            return draftCaseDataRepository.save(draft);
+        });
     }
 
     @Transactional
@@ -739,6 +784,7 @@ public class DraftCaseDataService {
 
     private DraftCaseDataEntity patchInternal(DraftCaseData draftCaseData,
                                String patchEventDataJson,
+                               DraftChanges changes,
                                Supplier<Optional<DraftCaseDataEntity>> findDraft,
                                Supplier<DraftCaseDataEntity> createDraft) {
 
@@ -749,7 +795,7 @@ public class DraftCaseDataService {
                         ? "Updating existing draft for organisationId=" + draftCaseData.getOrganisationId() :
                         "Updating existing draft for userId=" + draftCaseData.getUserId());
                 existingDraft.setCaseData(
-                    mergeCaseDataJson(existingDraft.getCaseData(), patchEventDataJson)
+                    mergeCaseDataJson(existingDraft.getCaseData(), patchEventDataJson, changes)
                 );
                 return existingDraft;
             })

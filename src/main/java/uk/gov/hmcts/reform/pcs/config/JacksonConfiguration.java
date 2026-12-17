@@ -14,6 +14,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetailsDraftMixIn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DraftCaseDataMixIn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesOrNoMixin;
@@ -51,6 +53,7 @@ public class JacksonConfiguration {
             .defaultPropertyInclusion(JsonInclude.Value.ALL_NON_NULL)
             .addMixIn(YesOrNo.class, YesOrNoMixin.class)
             .addMixIn(PCSCase.class, DraftCaseDataMixIn.class)
+            .addMixIn(ClaimDraftDetails.class, ClaimDraftDetailsDraftMixIn.class)
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .addModules(new Jdk8Module(), new JavaTimeModule(), new ParameterNamesModule())

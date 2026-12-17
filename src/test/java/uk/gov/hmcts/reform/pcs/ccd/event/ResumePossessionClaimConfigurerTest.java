@@ -8,6 +8,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeaclaim.StatementOfTruth;
@@ -31,6 +33,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.DefendantsDetails;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.DemotionOfTenancyHousingActOptions;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.DemotionOfTenancyOrderReason;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ExemptLandlord;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimSummaryPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.GeneralApplication;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.GroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOrOtherGroundsForPossession;
@@ -80,11 +83,14 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ProhibitedCo
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ReasonsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.SecureContractGroundsForPossessionWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.UploadRequiredDocumentsWales;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -99,6 +105,8 @@ class ResumePossessionClaimConfigurerTest {
 
     @Mock
     private ResumeClaim resumeClaim;
+    @Mock
+    private ClaimRoutingFlags claimRoutingFlags;
     @Mock
     private ClaimMadeForPage claimMadeForPage;
     @Mock
@@ -203,11 +211,34 @@ class ResumePossessionClaimConfigurerTest {
     private PrivateLandlordOtherContractReasonsWalesPage privateLandlordOtherContractReasonsWalesPage;
 
     @Test
+    @SuppressWarnings("unchecked")
+    void shouldAddTheSectionsTheNextStepsTabIsDrawnFrom() {
+        // Given
+        SavingPageBuilder pageBuilder = mock(SavingPageBuilder.class);
+        when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
+
+        // When
+        underTest.configurePages(pageBuilder);
+
+        // Then
+        ArgumentCaptor<TaskListSection<PCSCase>> sections = ArgumentCaptor.forClass(TaskListSection.class);
+        Mockito.verify(pageBuilder, Mockito.atLeastOnce()).section(sections.capture());
+        assertThat(sections.getAllValues())
+            .extracting(TaskListSection::getId, TaskListSection::getTitle, TaskListSection::getGroup)
+            .containsExactlyElementsOf(ClaimTaskListSections.taskList().getSections().stream()
+                                           .map(section -> tuple(section.getId(), section.getTitle(),
+                                                                 section.getGroup()))
+                                           .toList());
+    }
+
+    @Test
     @SuppressWarnings("squid:S5961")
     void shouldConfigurePagesInCorrectOrder() {
         // Given
         SavingPageBuilder pageBuilder = mock(SavingPageBuilder.class);
         when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
 
         // When
         underTest.configurePages(pageBuilder);
@@ -219,6 +250,7 @@ class ResumePossessionClaimConfigurerTest {
         AtomicInteger verificationCount = new AtomicInteger(0);
 
         verifyAndCount(inOrder, pageBuilder, resumeClaim, verificationCount);
+        verifySection(inOrder, pageBuilder, "About you and your contact preferences");
         verifyAndCount(inOrder, pageBuilder, claimMadeForPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, LitigationFriendNotEligible.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, claimantInformationPage, verificationCount);
@@ -232,7 +264,9 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, additionalClaimantsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, exemptLandlord, verificationCount);
         verifyAndCount(inOrder, pageBuilder, contactPreferences, verificationCount);
+        verifySection(inOrder, pageBuilder, "About the defendants");
         verifyAndCount(inOrder, pageBuilder, defendantsDetails, verificationCount);
+        verifySection(inOrder, pageBuilder, "About the tenancy and your grounds for possession");
         verifyAndCount(inOrder, pageBuilder, tenancyLicenceDetails, verificationCount);
         verifyAndCount(inOrder, pageBuilder, occupationLicenceDetailsWalesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, groundsForPossessionWales, verificationCount);
@@ -260,12 +294,15 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, privateLandlordRegulatedGroundsReasonsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, preActionProtocol, verificationCount);
         verifyAndCount(inOrder, pageBuilder, mediationAndSettlement, verificationCount);
+        verifySection(inOrder, pageBuilder, "About the notice you served");
         verifyAndCount(inOrder, pageBuilder, checkingNotice, verificationCount);
         verifyAndCount(inOrder, pageBuilder, walesCheckingNotice, verificationCount);
         verifyAndCount(inOrder, pageBuilder, noticeDetails, verificationCount);
+        verifySection(inOrder, pageBuilder, "Proof of rent arrears");
         verifyAndCount(inOrder, pageBuilder, rentDetailsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, rentArrears, verificationCount);
         verifyAndCount(inOrder, pageBuilder, MoneyJudgment.class, verificationCount);
+        verifySection(inOrder, pageBuilder, "Circumstances");
         verifyAndCount(inOrder, pageBuilder, claimantCircumstancesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, defendantCircumstancesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, prohibitedConductWalesPage, verificationCount);
@@ -280,10 +317,13 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, additionalReasonsForPossession, verificationCount);
         verifyAndCount(inOrder, pageBuilder, UnderlesseeOrMortgageeEntitledToClaimRelief.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, underlesseeOrMortgageeDetailsPage, verificationCount);
+        verifySection(inOrder, pageBuilder, "Upload documents");
         verifyAndCount(inOrder, pageBuilder, uploadRequiredDocumentsWales, verificationCount);
         verifyAndCount(inOrder, pageBuilder, wantToUploadDocuments, verificationCount);
         verifyAndCount(inOrder, pageBuilder, uploadAdditionalDocumentsDetails, verificationCount);
         verifyAndCount(inOrder, pageBuilder, documentsYouveUploadedChecklistPage, verificationCount);
+        verifySection(inOrder, pageBuilder, "Check your answers and submit");
+        verifyAndCount(inOrder, pageBuilder, ClaimSummaryPage.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, GeneralApplication.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, LanguageUsed.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, CompletingYourClaim.class, verificationCount);
@@ -293,6 +333,10 @@ class ResumePossessionClaimConfigurerTest {
         assertThat(verificationCount.get()).isEqualTo(numberOfPages);
 
         verifyNoMoreInteractions(pageBuilder);
+    }
+
+    private static void verifySection(InOrder inOrder, SavingPageBuilder pageBuilder, String title) {
+        inOrder.verify(pageBuilder).section(argThat(section -> title.equals(section.getTitle())));
     }
 
 }

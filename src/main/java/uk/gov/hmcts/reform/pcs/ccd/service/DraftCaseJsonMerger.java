@@ -1,8 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
+import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 @Component
 public class DraftCaseJsonMerger {
@@ -41,6 +44,67 @@ public class DraftCaseJsonMerger {
             .readValue(patchJson);
 
         return objectMapper.writeValueAsString(merged);
+    }
+
+    /**
+     * Applies {@code changes} to a draft's JSON: deletes the removed values and adds the saved pages to the
+     * pages already recorded.
+     */
+    public String applyChanges(String draftJson, DraftChanges changes) throws JsonProcessingException {
+        if (changes.isEmpty()) {
+            return draftJson;
+        }
+        JsonNode draft = objectMapper.readTree(draftJson);
+        if (!(draft instanceof ObjectNode draftObject)) {
+            return draftJson;
+        }
+
+        changes.removedPointers().forEach(pointer -> remove(draftObject, JsonPointer.compile(pointer)));
+        recordSavedPages(draftObject, changes);
+
+        return objectMapper.writeValueAsString(draftObject);
+    }
+
+    /**
+     * Deletes the top-level keys from a draft's JSON, so a patch can replace them wholesale.
+     */
+    public String removeKeys(String draftJson, Set<String> keys) throws JsonProcessingException {
+        JsonNode draft = objectMapper.readTree(draftJson);
+        if (draft instanceof ObjectNode draftObject) {
+            draftObject.remove(keys);
+            return objectMapper.writeValueAsString(draftObject);
+        }
+        return draftJson;
+    }
+
+    private void remove(ObjectNode draft, JsonPointer pointer) {
+        JsonNode parent = draft.at(pointer.head());
+        if (parent instanceof ObjectNode parentObject) {
+            parentObject.remove(pointer.last().getMatchingProperty());
+        }
+    }
+
+    private void recordSavedPages(ObjectNode draft, DraftChanges changes) {
+        if (changes.savedPageIds().isEmpty() && changes.unsavedPageIds().isEmpty()) {
+            return;
+        }
+        Set<String> pages = pageIdsAt(draft, DraftChanges.SAVED_PAGE_IDS_KEY);
+        pages.removeAll(changes.unsavedPageIds());
+        pages.addAll(changes.savedPageIds());
+        writePageIds(draft, DraftChanges.SAVED_PAGE_IDS_KEY, pages);
+    }
+
+    private Set<String> pageIdsAt(ObjectNode draft, String key) {
+        Set<String> pages = new TreeSet<>();
+        if (draft.get(key) instanceof ArrayNode existingPages) {
+            existingPages.forEach(page -> pages.add(page.asText()));
+        }
+        return pages;
+    }
+
+    private void writePageIds(ObjectNode draft, String key, Set<String> pages) {
+        ArrayNode written = draft.putArray(key);
+        pages.forEach(written::add);
     }
 
     /**

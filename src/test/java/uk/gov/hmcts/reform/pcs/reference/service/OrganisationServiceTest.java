@@ -20,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.dto.OrganisationDetailsResponse;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -577,8 +576,7 @@ class OrganisationServiceTest {
     @Test
     @DisplayName("Should skip the rd-professional lookup for a citizen user")
     void shouldSkipOrganisationLookupForCitizen() {
-        when(securityContextService.getCurrentUserDetails())
-            .thenReturn(UserInfo.builder().roles(List.of(UserRole.CITIZEN.getRole())).build());
+        when(securityContextService.isCitizen()).thenReturn(true);
 
         String result = organisationService.getOrganisationIdForCurrentUser();
 

@@ -7,18 +7,15 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
@@ -90,22 +87,9 @@ public class IntroductoryDemotedOrOtherGroundsForPossession implements CcdPageCo
             ));
         }
 
-        boolean hasOtherDiscretionaryGrounds =
-            Optional.ofNullable(caseData.getIntroductoryDemotedOrOtherGroundsForPossession()
-                                    .getIntroductoryDemotedOrOtherGrounds())
-                .stream()
-                .flatMap(Collection::stream)
-                .anyMatch(grounds -> grounds
-                    != IntroductoryDemotedOrOtherGrounds.RENT_ARREARS);
-
-        if (hasOtherDiscretionaryGrounds
-            || caseData.getIntroductoryDemotedOrOtherGroundsForPossession()
-                .getHasIntroductoryDemotedOtherGroundsForPossession()
-            == VerticalYesNo.NO) {
-            caseData.setShowIntroductoryDemotedOtherGroundReasonPage(YesOrNo.YES);
-        } else {
-            caseData.setShowIntroductoryDemotedOtherGroundReasonPage(YesOrNo.NO);
-        }
+        caseData.setShowIntroductoryDemotedOtherGroundReasonPage(YesOrNo.from(
+            ClaimRoutingFlags.showsIntroductoryDemotedOtherReasonsPage(
+                caseData.getIntroductoryDemotedOrOtherGroundsForPossession())));
 
         if (!validationErrors.isEmpty()) {
             return textAreaValidationService.createValidationResponse(caseData, validationErrors);

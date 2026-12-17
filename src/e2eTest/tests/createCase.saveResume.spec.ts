@@ -11,8 +11,6 @@ import {
   checkYourAnswers,
   propertyDetails,
   reasonsForPossession,
-  resumeClaim,
-  resumeClaimOptions,
   user,
   whatAreYourGroundsForPossession,
   home
@@ -84,7 +82,7 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe('[Create Case - With resume claim options] @nightly @MAC', async () => {
+test.describe('[Create Case - Resume a saved claim from the task list] @nightly @MAC', async () => {
   test('England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('selectAddress', {
       postcode: addressDetails.englandCourtAssignedPostcodeTextInput,
@@ -102,8 +100,7 @@ test.describe('[Create Case - With resume claim options] @nightly @MAC', async (
     await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, contactPreferences.mainHeader);
     await performAction('signOut');
     await performAction('reloginAndFindTheCase', user.localAuthorityOrg1Usr1);
-    await performAction('clickButtonAndVerifyPageNavigation', resumeClaim.continue, resumeClaimOptions.mainHeader);
-    await performAction('selectResumeClaimOption', resumeClaimOptions.yes);
+    await performAction('resumeAboutYouTask');
     await performValidation('radioButtonChecked', claimantInformation.yesRadioOption, true);
     await performAction('clickButtonAndVerifyPageNavigation', claimantInformation.continueButton, claimantType.mainHeader);
     await performValidation('radioButtonChecked', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption, true);
@@ -196,113 +193,6 @@ test.describe('[Create Case - With resume claim options] @nightly @MAC', async (
     });
     await performAction('clickButton', checkYourAnswers.submitClaim);
     await performAction('payClaimFee');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Make a claim');
-  });
-
-  test('England - Resume without saved options - Secure tenancy - No Rent Arrears @MAC', async () => {
-    await performAction('selectAddress', {
-      postcode: addressDetails.englandCourtAssignedPostcodeTextInput,
-      addressIndex: addressDetails.addressIndex
-    });
-    await performValidation('mainHeader', addressCheckYourAnswers.mainHeader)
-    await performAction('submitAddressCheckYourAnswers');
-    await performValidation('bannerAlert', 'Case #.* has been created.');
-    await performAction('extractCaseIdFromAlert');
-    await performAction('provideMoreDetailsOfClaim');
-    await performAction('selectClaimantName', claimantInformation.yesRadioOption);
-    await performValidation('mainHeader', claimantType.mainHeader);
-    await performAction('selectClaimantType', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption);
-    await performAction('selectClaimType', claimType.noRadioOption);
-    await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, contactPreferences.mainHeader);
-    await performAction('signOut');
-    await performAction('reloginAndFindTheCase', user.localAuthorityOrg1Usr1);
-    await performAction('clickButtonAndVerifyPageNavigation', resumeClaim.continue, resumeClaimOptions.mainHeader);
-    await performAction('selectResumeClaimOption', resumeClaimOptions.no);
-    await performValidation('radioButtonChecked', claimantInformation.yesRadioOption, false);
-    await performAction('selectClaimantName', claimantInformation.yesRadioOption);
-    await performValidation('mainHeader', claimantType.mainHeader);
-    await performValidation('radioButtonChecked', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption, false);
-    await performAction('selectClaimantType', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption);
-    await performValidation('radioButtonChecked', claimType.noRadioOption, false);
-    await performAction('selectClaimType', claimType.noRadioOption);
-    await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, contactPreferences.mainHeader);
-    await performAction('selectContactPreferences', {
-      notifications: contactPreferences.yesRadioOption,
-      correspondenceAddress: contactPreferences.yesRadioOption,
-      phoneNumber: contactPreferences.noRadioOption
-    });
-    await performAction('addDefendantDetails', {
-      nameOption: defendantDetails.yesRadioOption, firstName: defendantDetails.defendantsFirstNameTextInput, lastName: defendantDetails.defendantsLastNameTextInput,
-      correspondenceAddressOption: defendantDetails.yesRadioOption, correspondenceAddressSameOption: defendantDetails.noRadioOption, address: defendantDetails.postcodeTextInput,
-      addAdditionalDefendantsOption: defendantDetails.noRadioOption
-    });
-    await performAction('selectTenancyOrLicenceDetails', {
-      tenancyOrLicenceType: tenancyLicenceDetails.secureTenancyRadioOption,
-      question: tenancyLicenceDetails.doYouHaveACopyOftenancyQuestion,
-      option: tenancyLicenceDetails.noRadioOption,
-      reason: tenancyLicenceDetails.reasonForNoCopyInputText
-    });
-    await performValidation('mainHeader', whatAreYourGroundsForPossession.groundsForPossessionMainHeader);
-    await performAction('selectYourPossessionGrounds', {
-      discretionary: [whatAreYourGroundsForPossession.discretionary.deteriorationOfFurniture4],
-      mandatory: [whatAreYourGroundsForPossession.mandatory.antiSocialBehaviour],
-      mandatoryAbsolute:[whatAreYourGroundsForPossession.mandatoryAbsoluteGrounds.condition1],
-      mandatoryAccommodation: [whatAreYourGroundsForPossession.mandatoryWithAccommodation.charitableLandlords, whatAreYourGroundsForPossession.mandatoryWithAccommodation.landlordsWorks],
-      discretionaryAccommodation: [whatAreYourGroundsForPossession.discretionaryWithAccommodation.adapted, whatAreYourGroundsForPossession.discretionaryWithAccommodation.tied],
-    });
-    await performValidation('mainHeader', reasonsForPossession.mainHeader);
-    await performAction('enterReasonForPossession'
-      , [whatAreYourGroundsForPossession.discretionary.deteriorationOfFurniture4, whatAreYourGroundsForPossession.mandatoryAbsoluteGrounds.condition1,
-        whatAreYourGroundsForPossession.mandatoryWithAccommodation.charitableLandlords, whatAreYourGroundsForPossession.mandatoryWithAccommodation.landlordsWorks,
-        whatAreYourGroundsForPossession.discretionaryWithAccommodation.adapted, whatAreYourGroundsForPossession.discretionaryWithAccommodation.tied
-      ]);
-    await performAction('selectPreActionProtocol', preactionProtocol.yesRadioOption);
-    await performValidation('mainHeader', mediationAndSettlement.mainHeader);
-    await performAction('selectMediationAndSettlement', {
-      attemptedMediationWithDefendantsOption: mediationAndSettlement.yesRadioOption,
-      settlementWithDefendantsOption: mediationAndSettlement.noRadioOption,
-    });
-    await performValidation('mainHeader', checkingNotice.mainHeader);
-    await performAction('selectNoticeOfYourIntention', {
-      question: checkingNotice.haveYouServedNoticeToQuestion,
-      option: checkingNotice.yesRadioOption
-    });
-    await performValidation('mainHeader', noticeDetails.mainHeader);
-    await performAction('selectNoticeDetails', {
-      howDidYouServeNotice: noticeDetails.byFirstClassPostOrRadioOption,
-      day: '16', month: '07', year: '1985', uploadNoticeQuestion: noticeDetails.areYouAbleToUploadQuestion, uploadNoticeOption: noticeDetails.noRadioOption
-    });
-    await performValidation('mainHeader', claimantCircumstances.mainHeader);
-    await performAction('selectClaimantCircumstances', {
-      circumstanceOption: claimantCircumstances.yesRadioOption,
-      claimantInput: claimantCircumstances.giveDetailsAboutCircumstancesIsRequiredTextInput
-    });
-    await performValidation('mainHeader', defendantCircumstances.mainHeader);
-    await performAction('selectDefendantCircumstances', {
-      defendantCircumstance: defendantCircumstances.yesRadioOption,
-      additionalDefendants: false
-    });
-    await performValidation('mainHeader', alternativesToPossession.mainHeader);
-    await performAction('selectAlternativesToPossession');
-    await performValidation('mainHeader', additionalReasonsForPossession.mainHeader);
-    await performAction('selectAdditionalReasonsForPossession', additionalReasonsForPossession.yesRadioOption);
-    await performValidation('mainHeader', underlesseeMortgageeEntitledToClaimRelief.mainHeader);
-    await performAction('selectUnderlesseeOrMortgageeEntitledToClaim', {
-      question: underlesseeMortgageeEntitledToClaimRelief.isThereAnUnderlesseeQuestion,
-      option: underlesseeMortgageeEntitledToClaimRelief.noRadioOption});
-    await performAction('wantToUploadDocuments', {
-      question: wantToUploadDocuments.uploadAnyAdditionalDocumentsQuestion,
-      option: wantToUploadDocuments.noRadioOption
-    });
-    await performAction('selectApplications', generalApplication.yesRadioOption);
-    await performValidation('mainHeader', claimLanguageUsed.mainHeader);
-    await performAction('selectLanguageUsed', {
-      question: claimLanguageUsed.whichLanguageDidYouUseQuestion,
-      option: claimLanguageUsed.englishLRadioOption
-    });
-    await performAction('completingYourClaim', completingYourClaim.saveItForLaterRadioOption);
-    await performAction('clickButton', checkYourAnswers.saveClaim);
-    await performAction('claimSaved');
     await performValidation('bannerAlert', 'Case #.* has been updated with event: Make a claim');
   });
 });

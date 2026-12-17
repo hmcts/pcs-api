@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
@@ -21,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldProblem;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.GroundsRules;
 import uk.gov.hmcts.reform.pcs.ccd.util.StringUtils;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags.WalesGroundsRouting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -140,39 +141,9 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
                 .build();
         }
 
-        // ASB/Reasons routing (from master)
-        boolean hasRentArrears = discretionaryGrounds.contains(DiscretionaryGroundWales.RENT_ARREARS_S157)
-                || mandatoryGrounds.contains(MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181)
-                || mandatoryGrounds.contains(MandatoryGroundWales.SERIOUS_ARREARS_FIXED_TERM_S187);
-        boolean hasASB = hasDiscretionary
-                && discretionaryGrounds.contains(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157);
-        boolean hasOtherBreach = hasDiscretionary
-                && discretionaryGrounds.contains(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157);
-        boolean hasEstateManagement = hasDiscretionary
-                && discretionaryGrounds.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160);
-
-        boolean hasMandatoryWithoutArrears = mandatoryGrounds.stream()
-                .anyMatch(ground -> ground != MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181
-                        && ground != MandatoryGroundWales.SERIOUS_ARREARS_FIXED_TERM_S187);
-
-        // Determine if there are "other options" (anything that's not rent arrears or ASB)
-        boolean hasOtherOptions = hasOtherBreach || hasEstateManagement || hasMandatoryWithoutArrears;
-
-        // Routing rules based on options selected
-        if (hasRentArrears && !hasASB && !hasOtherOptions) {
-            data.setShowASBQuestionsPageWales(YesOrNo.NO);
-            data.setShowReasonsForGroundsPageWales(YesOrNo.NO);
-        } else if (hasASB && !hasOtherOptions) {
-            data.setShowASBQuestionsPageWales(YesOrNo.YES);
-            data.setShowReasonsForGroundsPageWales(YesOrNo.NO);
-        } else if (hasOtherOptions) {
-            data.setShowASBQuestionsPageWales(YesOrNo.NO);
-            data.setShowReasonsForGroundsPageWales(YesOrNo.YES);
-        } else {
-            // Only a private landlord's "Others", which is described on this page
-            data.setShowASBQuestionsPageWales(YesOrNo.NO);
-            data.setShowReasonsForGroundsPageWales(YesOrNo.NO);
-        }
+        WalesGroundsRouting routing = ClaimRoutingFlags.standardWalesRouting(discretionaryGrounds, mandatoryGrounds);
+        data.setShowASBQuestionsPageWales(routing.asbQuestions());
+        data.setShowReasonsForGroundsPageWales(routing.reasons());
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(data)

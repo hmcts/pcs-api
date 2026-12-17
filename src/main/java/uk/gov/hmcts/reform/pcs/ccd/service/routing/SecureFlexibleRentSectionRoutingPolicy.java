@@ -24,6 +24,9 @@ public class SecureFlexibleRentSectionRoutingPolicy implements RentSectionRoutin
 
     @Override
     public YesOrNo shouldShowRentSection(PCSCase caseData) {
+        if (caseData.getSecureOrFlexiblePossessionGrounds() == null) {
+            return YesOrNo.NO;
+        }
         Set<SecureOrFlexibleDiscretionaryGrounds> discretionaryGrounds =
             caseData.getSecureOrFlexiblePossessionGrounds().getSecureOrFlexibleDiscretionaryGrounds();
 

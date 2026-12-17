@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.idam.User;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -265,6 +266,31 @@ class SecurityContextServiceTest {
         assertThat(exception)
             .isInstanceOf(SecurityContextException.class)
             .hasMessage("Authentication principal is null or not of the expected type");
+    }
+
+    @Test
+    @DisplayName("Should report a citizen from the user's roles")
+    void isCitizenWhenRolesIncludeCitizen() {
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getPrincipal()).thenReturn(user);
+        when(user.getUserDetails()).thenReturn(UserInfo.builder().roles(List.of("citizen")).build());
+
+        assertThat(underTest.isCitizen()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should not report a citizen for other roles, or for no roles or details")
+    void isNotCitizenWithoutTheRole() {
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getPrincipal()).thenReturn(user);
+        when(user.getUserDetails())
+            .thenReturn(UserInfo.builder().roles(List.of("caseworker-pcs")).build())
+            .thenReturn(UserInfo.builder().build())
+            .thenReturn(null);
+
+        assertThat(underTest.isCitizen()).isFalse();
+        assertThat(underTest.isCitizen()).isFalse();
+        assertThat(underTest.isCitizen()).isFalse();
     }
 
 }

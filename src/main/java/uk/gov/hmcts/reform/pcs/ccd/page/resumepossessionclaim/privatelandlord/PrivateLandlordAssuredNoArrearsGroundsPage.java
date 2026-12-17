@@ -2,7 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -11,13 +10,11 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundOption;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util.PossessionGroundsValidationUtil;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
-import java.util.Collection;
-import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
@@ -71,20 +68,11 @@ public class PrivateLandlordAssuredNoArrearsGroundsPage implements CcdPageConfig
                 .build();
         }
 
-        boolean groundNeedingReason = Stream.of(grounds.getNoArrearsMandatoryGrounds(),
-                                                grounds.getNoArrearsDiscretionaryGrounds())
-            .flatMap(PrivateLandlordAssuredNoArrearsGroundsPage::stream)
-            .anyMatch(option -> !option.getGround().isRentArrears());
-        boolean otherGround = !CollectionUtils.isEmpty(grounds.getNoArrearsOtherGround());
-        grounds.setShowAssuredReasonsPage(YesOrNo.from(groundNeedingReason || otherGround));
+        grounds.setShowAssuredReasonsPage(
+            YesOrNo.from(ClaimRoutingFlags.showsPrivateLandlordNoArrearsReasonsPage(grounds)));
 
         return possessionGroundsValidationUtil.validateOtherGroundDescription(
             caseData, grounds.getNoArrearsOtherGroundDescription());
-    }
-
-    private static Stream<? extends PrivateLandlordAssuredGroundOption> stream(
-        Collection<? extends PrivateLandlordAssuredGroundOption> options) {
-        return options == null ? Stream.empty() : options.stream();
     }
 
 }
