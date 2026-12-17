@@ -1,6 +1,6 @@
 #!groovy
 
-@Library("Infrastructure@2.17.1")
+@Library("Infrastructure@fix/parallel-track-rebuild-runs-tests")
 
 import uk.gov.hmcts.contino.AppPipelineConfig
 import uk.gov.hmcts.contino.AppPipelineDsl
