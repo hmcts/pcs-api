@@ -79,6 +79,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Timestamp-versioned migrations from parallel branches can merge in any order. Only this app's
+    # Flyway reads spring.flyway.*; the CCD SDK runs its own migrations with their own configuration.
+    out-of-order: true
     postgresql:
       transactional-lock: false # Concurrent index builds need session-level migration locks.
   security:
