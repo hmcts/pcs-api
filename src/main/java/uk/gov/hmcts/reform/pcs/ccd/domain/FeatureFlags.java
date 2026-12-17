@@ -7,12 +7,8 @@ import lombok.Data;
 @Builder
 public class FeatureFlags {
 
-    private VerticalYesNo release1dot2Enabled;
-    private VerticalYesNo release1dot3Enabled;
     private VerticalYesNo release1bEnabled;
     private VerticalYesNo release1dot4Enabled;
-    private VerticalYesNo caseWorkerEventsEnabled;
-    private VerticalYesNo walesMakeAClaimEnabled;
     private VerticalYesNo cuiRespondToClaimLrEnabled;
     private VerticalYesNo makeOrderEnabled;
     private VerticalYesNo enforcementEnabled;
@@ -21,6 +17,7 @@ public class FeatureFlags {
     private VerticalYesNo lrPrivateLandlordMakeAClaimEnabled;
     private VerticalYesNo bailiffManagementEnabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
+    private VerticalYesNo recordWarrantReturnEnabled;
     private VerticalYesNo manageHearingR2Enabled;
     private VerticalYesNo releasePackEnabled;
 

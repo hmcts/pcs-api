@@ -69,12 +69,8 @@ public class ShowConditions {
 
     private static String getCcdFieldName(FeatureFlag featureFlag) {
         return switch (featureFlag) {
-            case RELEASE_1_DOT_2 -> "release1dot2Enabled";
-            case RELEASE_1_DOT_3 -> "release1dot3Enabled";
             case RELEASE_1B -> "release1bEnabled";
             case RELEASE_1_DOT_4 -> "release1dot4Enabled";
-            case CASEWORKER_EVENTS -> "caseWorkerEventsEnabled";
-            case WALES_MAKE_A_CLAIM -> "walesMakeAClaimEnabled";
             case CUI_RESPOND_TO_CLAIM_LR -> "cuiRespondToClaimLrEnabled";
             case MAKE_ORDER -> "makeOrderEnabled";
             case ENFORCEMENT -> "enforcementEnabled";
@@ -83,6 +79,7 @@ public class ShowConditions {
             case LR_PRIVATE_LANDLORD_MAKE_A_CLAIM -> "lrPrivateLandlordMakeAClaimEnabled";
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
+            case RECORD_WARRANT_RETURN -> "recordWarrantReturnEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
             case RELEASE_PACK -> "releasePackEnabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"
