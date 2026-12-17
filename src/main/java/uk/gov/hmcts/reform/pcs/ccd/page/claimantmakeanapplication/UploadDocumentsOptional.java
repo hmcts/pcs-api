@@ -46,7 +46,6 @@ public class UploadDocumentsOptional implements CcdPageConfiguration {
             .label("cma-uploadDocumentsOptional-lineSeparator", "---")
             .label("cma-uploadDocumentsOptional-info", INFO_MARKDOWN)
             .list(PCSCase::getGenAppSupportingDocuments)
-                .readonly(AdditionalDocument::getDocumentType, ShowConditions.NEVER_SHOW, true)
                 .mandatory(AdditionalDocument::getDocumentTypeEngland,
                            ShowConditions.or(ShowConditions.ENGLAND, "documentTypeEngland=\"*\""))
                 .mandatory(AdditionalDocument::getDocumentTypeWales,
