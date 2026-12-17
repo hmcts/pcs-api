@@ -1990,7 +1990,7 @@ class NotificationServiceTest {
         @DisplayName("Should persist the enforcement application and template into notification")
         void shouldPersistEnforcementApplicationAndTemplateIntoNotification() {
             EmailNotificationRequest request = createValidEmailRequest();
-            request.setTemplateKey(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT.getTemplateKey());
+            request.setTemplateKey("cy/enforcement/draft-reminder/warrant");
             EnforcementApplicationEntity enfApplication = new EnforcementApplicationEntity();
 
             when(notificationRepository.save(any())).thenReturn(createCaseNotification());
@@ -2009,30 +2009,32 @@ class NotificationServiceTest {
 
             CaseNotification saved = captor.getAllValues().getFirst();
             assertThat(saved.getEnfApplication()).isSameAs(enfApplication);
-            assertThat(saved.getTemplate()).isEqualTo("enforcement-draft-reminder-warrant");
+            assertThat(saved.getTemplate()).isEqualTo("cy/enforcement/draft-reminder/warrant");
         }
     }
 
     @Nested
-    @DisplayName("Enforcement draft reminder")
-    class EnforcementDraftReminderTests {
+    @DisplayName("Send email recording its template and enforcement application")
+    class SendEmailWithTemplateKeyTests {
 
         @Test
-        void shouldEmailWhoeverLastSavedTheApplicationAndLinkTheNotificationToIt() {
+        void shouldRecordTheGivenTemplateKeyAndEnforcementApplication() {
             PcsCaseEntity pcsCase = createCase();
             EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
-                .lastSavedByEmail("saver@example.com")
                 .build();
-            when(templateConfiguration.getTemplateId(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT))
+            when(templateConfiguration.getTemplateId(EmailTemplate.GENERIC_PRE_RENDERED_CONTENT))
                 .thenReturn(TEMPLATE_ID);
             when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
             when(notificationRepository.save(any())).thenReturn(createCaseNotification());
 
-            EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
-                enfApplication,
-                EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT,
-                () -> Map.of("caseNumber", "1234")
+            EmailNotificationResponse response = notificationService.sendEmail(
+                new NotificationRecipient("saver@example.com", null, pcsCase, null, null),
+                EmailTemplate.GENERIC_PRE_RENDERED_CONTENT,
+                NotificationClaimType.ENFORCEMENT,
+                () -> Map.of("subject", "Subject", "emailContent", "Content"),
+                "en/enforcement/draft-reminder/writ",
+                enfApplication
             );
 
             assertThat(response).isNotNull();
@@ -2042,20 +2044,19 @@ class NotificationServiceTest {
             assertThat(saved.getRecipient()).isEqualTo("saver@example.com");
             assertThat(saved.getEnfApplication()).isSameAs(enfApplication);
             assertThat(saved.getPcsCase()).isSameAs(pcsCase);
-            assertThat(saved.getTemplate()).isEqualTo("enforcement-draft-reminder-writ");
+            assertThat(saved.getTemplate()).isEqualTo("en/enforcement/draft-reminder/writ");
             assertThat(saved.getClaimType()).isEqualTo(NotificationClaimType.ENFORCEMENT);
         }
 
         @Test
-        void shouldSkipWhenNobodyIsRecordedAsHavingSavedTheApplication() {
-            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
-                .pcsCase(createCase())
-                .build();
-
-            EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
-                enfApplication,
-                EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT,
-                mock(TemplatePersonalisation.class)
+        void shouldSkipWhenThereIsNoRecipientEmail() {
+            EmailNotificationResponse response = notificationService.sendEmail(
+                new NotificationRecipient(null, null, createCase(), null, null),
+                EmailTemplate.GENERIC_PRE_RENDERED_CONTENT,
+                NotificationClaimType.ENFORCEMENT,
+                mock(TemplatePersonalisation.class),
+                "en/enforcement/draft-reminder/writ",
+                EnforcementApplicationEntity.builder().build()
             );
 
             assertThat(response).isNull();

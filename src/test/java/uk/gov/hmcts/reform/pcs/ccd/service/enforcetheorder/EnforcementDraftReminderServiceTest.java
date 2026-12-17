@@ -3,9 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionCallback;
@@ -25,11 +22,8 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRe
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
-import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationResponse;
-import uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory;
-import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
-import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
-import uk.gov.hmcts.reform.pcs.notify.template.personalisation.EnforcementDraftReminderPersonalisation;
+import uk.gov.hmcts.reform.pcs.notify.service.EnforcementDraftReminderNotificationService;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -41,25 +35,17 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT_OF_RESTITUTION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WRIT;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WRIT_OF_RESTITUTION;
 import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildEnforcementTypes;
-import static uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT;
-import static uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH;
-import static uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT;
-import static uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH;
 
 @ExtendWith(MockitoExtension.class)
 class EnforcementDraftReminderServiceTest {
@@ -80,9 +66,7 @@ class EnforcementDraftReminderServiceTest {
     @Mock
     private CaseFlagService caseFlagService;
     @Mock
-    private NotificationService notificationService;
-    @Mock
-    private NotificationPersonalisationFactory personalisationFactory;
+    private EnforcementDraftReminderNotificationService reminderNotificationService;
     @Mock
     private TransactionTemplate transactionTemplate;
 
@@ -96,8 +80,7 @@ class EnforcementDraftReminderServiceTest {
             draftCaseDataService,
             partyService,
             caseFlagService,
-            notificationService,
-            personalisationFactory,
+            reminderNotificationService,
             transactionTemplate,
             Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -135,16 +118,15 @@ class EnforcementDraftReminderServiceTest {
         application.setLastModifiedAt(NOW);
         linkDraft(application, WRIT, LAST_SAVED);
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
-        emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WRIT, personalisation);
+        emailScheduled(application, WRIT, EmailTemplateLanguage.ENGLISH);
 
         // When
         int sent = underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
 
         // Then
         assertThat(sent).isEqualTo(1);
-        verify(notificationService).sendEnforcementDraftReminderEmailNotification(
-            application, ENFORCEMENT_DRAFT_REMINDER_WRIT, personalisation);
+        verify(reminderNotificationService).sendDraftReminder(
+            application, WRIT, EmailTemplateLanguage.ENGLISH, DELETION_DATE);
         verify(enforcementOrderRepository).markDraftReminderSent(application.getId(), NOW);
     }
 
@@ -153,15 +135,14 @@ class EnforcementDraftReminderServiceTest {
         // Given
         EnforcementApplicationEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
-        emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WARRANT, personalisation);
+        emailScheduled(application, WARRANT, EmailTemplateLanguage.ENGLISH);
 
         // When
         underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
 
         // Then
-        verify(notificationService).sendEnforcementDraftReminderEmailNotification(
-            application, ENFORCEMENT_DRAFT_REMINDER_WARRANT, personalisation);
+        verify(reminderNotificationService).sendDraftReminder(
+            application, WARRANT, EmailTemplateLanguage.ENGLISH, DELETION_DATE);
         verify(draftCaseDataService, never()).parseCaseDataJson(any());
     }
 
@@ -171,15 +152,14 @@ class EnforcementDraftReminderServiceTest {
         EnforcementApplicationEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, enforcementOrder(WARRANT));
         linkDraft(application, WRIT, LAST_SAVED);
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
-        emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WRIT, personalisation);
+        emailScheduled(application, WRIT, EmailTemplateLanguage.ENGLISH);
 
         // When
         underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
 
         // Then
-        verify(notificationService).sendEnforcementDraftReminderEmailNotification(
-            application, ENFORCEMENT_DRAFT_REMINDER_WRIT, personalisation);
+        verify(reminderNotificationService).sendDraftReminder(
+            application, WRIT, EmailTemplateLanguage.ENGLISH, DELETION_DATE);
     }
 
     @Test
@@ -190,15 +170,14 @@ class EnforcementDraftReminderServiceTest {
         application.getPcsCase().setCaseFlags(List.of(welshFlag));
         when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
-        emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH, personalisation);
+        emailScheduled(application, WARRANT, EmailTemplateLanguage.WELSH);
 
         // When
         underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
 
         // Then
-        verify(notificationService).sendEnforcementDraftReminderEmailNotification(
-            application, ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH, personalisation);
+        verify(reminderNotificationService).sendDraftReminder(
+            application, WARRANT, EmailTemplateLanguage.WELSH, DELETION_DATE);
     }
 
     @Test
@@ -211,15 +190,14 @@ class EnforcementDraftReminderServiceTest {
         when(partyService.getPrimaryClaimantPartyEntity(application.getPcsCase())).thenReturn(claimant);
         when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
-        emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH, personalisation);
+        emailScheduled(application, WRIT, EmailTemplateLanguage.WELSH);
 
         // When
         underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
 
         // Then
-        verify(notificationService).sendEnforcementDraftReminderEmailNotification(
-            application, ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH, personalisation);
+        verify(reminderNotificationService).sendDraftReminder(
+            application, WRIT, EmailTemplateLanguage.WELSH, DELETION_DATE);
     }
 
     @Test
@@ -233,7 +211,7 @@ class EnforcementDraftReminderServiceTest {
 
         // Then
         assertThat(sent).isZero();
-        verify(notificationService, never()).sendEnforcementDraftReminderEmailNotification(any(), any(), any());
+        verify(reminderNotificationService, never()).sendDraftReminder(any(), any(), any(), any());
         verify(enforcementOrderRepository, never()).markDraftReminderSent(any(), any());
     }
 
@@ -242,8 +220,7 @@ class EnforcementDraftReminderServiceTest {
         // Given: as the deletion job does, no draft means counting from the application's own last change
         EnforcementApplicationEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, enforcementOrder(WARRANT));
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
-        emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WARRANT, personalisation);
+        emailScheduled(application, WARRANT, EmailTemplateLanguage.ENGLISH);
 
         // When
         int sent = underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
@@ -258,10 +235,7 @@ class EnforcementDraftReminderServiceTest {
         // Given
         EnforcementApplicationEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         dueApplications(application);
-        when(personalisationFactory.enforcementDraftReminder(any(), any()))
-            .thenReturn(EnforcementDraftReminderPersonalisation.builder().build());
-        when(notificationService.sendEnforcementDraftReminderEmailNotification(any(), any(), any()))
-            .thenReturn(null);
+        when(reminderNotificationService.sendDraftReminder(any(), any(), any(), any())).thenReturn(false);
 
         // When
         int sent = underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
@@ -277,12 +251,9 @@ class EnforcementDraftReminderServiceTest {
         EnforcementApplicationEntity failing = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         EnforcementApplicationEntity succeeding = application(PENDING_CASE_ISSUED, enforcementOrder(WRIT));
         dueApplications(failing, succeeding);
-        when(personalisationFactory.enforcementDraftReminder(any(), any()))
-            .thenReturn(EnforcementDraftReminderPersonalisation.builder().build());
-        when(notificationService.sendEnforcementDraftReminderEmailNotification(eq(failing), any(), any()))
-            .thenThrow(new IllegalArgumentException("Missing release 1.4 template"));
-        when(notificationService.sendEnforcementDraftReminderEmailNotification(eq(succeeding), any(), any()))
-            .thenReturn(new EmailNotificationResponse());
+        when(reminderNotificationService.sendDraftReminder(eq(failing), any(), any(), any()))
+            .thenThrow(new IllegalStateException("Notify unavailable"));
+        when(reminderNotificationService.sendDraftReminder(eq(succeeding), any(), any(), any())).thenReturn(true);
 
         // When
         int sent = underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
@@ -308,27 +279,7 @@ class EnforcementDraftReminderServiceTest {
 
         // Then
         assertThat(sent).isZero();
-        verify(notificationService, never()).sendEnforcementDraftReminderEmailNotification(any(), any(), any());
-    }
-
-    @ParameterizedTest
-    @MethodSource("templates")
-    void shouldUseWarrantOrWritTemplateInTheRightLanguage(SelectEnforcementType type, boolean welsh,
-                                                          EmailTemplate expected) {
-        assertThat(EnforcementDraftReminderService.selectTemplate(type, welsh)).isEqualTo(expected);
-    }
-
-    private static Stream<Arguments> templates() {
-        return Stream.of(
-            arguments(WARRANT, false, ENFORCEMENT_DRAFT_REMINDER_WARRANT),
-            arguments(WARRANT, true, ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH),
-            arguments(WARRANT_OF_RESTITUTION, false, ENFORCEMENT_DRAFT_REMINDER_WARRANT),
-            arguments(WARRANT_OF_RESTITUTION, true, ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH),
-            arguments(WRIT, false, ENFORCEMENT_DRAFT_REMINDER_WRIT),
-            arguments(WRIT, true, ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH),
-            arguments(WRIT_OF_RESTITUTION, false, ENFORCEMENT_DRAFT_REMINDER_WRIT),
-            arguments(WRIT_OF_RESTITUTION, true, ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH)
-        );
+        verify(reminderNotificationService, never()).sendDraftReminder(any(), any(), any(), any());
     }
 
     private static EnforcementApplicationEntity application(EnforcementState state, EnforcementOrder enforcementOrder) {
@@ -390,16 +341,9 @@ class EnforcementDraftReminderServiceTest {
         when(draftCaseDataService.parseCaseDataJson("{draft json}")).thenReturn(draftCase);
     }
 
-    private EnforcementDraftReminderPersonalisation personalisationFor(EnforcementApplicationEntity application) {
-        EnforcementDraftReminderPersonalisation personalisation = mock(EnforcementDraftReminderPersonalisation.class);
-        when(personalisationFactory.enforcementDraftReminder(application, DELETION_DATE))
-            .thenReturn(personalisation);
-        return personalisation;
-    }
-
-    private void emailScheduled(EnforcementApplicationEntity application, EmailTemplate template,
-                                EnforcementDraftReminderPersonalisation personalisation) {
-        when(notificationService.sendEnforcementDraftReminderEmailNotification(application, template, personalisation))
-            .thenReturn(new EmailNotificationResponse());
+    private void emailScheduled(EnforcementApplicationEntity application, SelectEnforcementType type,
+                                EmailTemplateLanguage language) {
+        when(reminderNotificationService.sendDraftReminder(application, type, language, DELETION_DATE))
+            .thenReturn(true);
     }
 }

@@ -257,31 +257,6 @@ public class NotificationService {
         return user != null ? user.getSub() : null;
     }
 
-    /**
-     * Emails whoever last saved a draft enforcement application that it will be deleted soon, recording the
-     * email against the application.
-     */
-    public EmailNotificationResponse sendEnforcementDraftReminderEmailNotification(
-        EnforcementApplicationEntity enfApplication,
-        EmailTemplate template,
-        TemplatePersonalisation personalisation
-    ) {
-        String email = enfApplication.getLastSavedByEmail();
-        if (isBlank(email)) {
-            log.info("Skipping enforcement draft reminder for application {}: no saver email",
-                     enfApplication.getId());
-            return null;
-        }
-
-        return scheduleEmailNotification(
-            buildRequest(template, email, NotificationClaimType.ENFORCEMENT, personalisation),
-            enfApplication.getPcsCase(),
-            null,
-            null,
-            enfApplication
-        );
-    }
-
     public EmailNotificationResponse sendClaimantDefendantHasMadeCounterclaimEmailNotification(ClaimEntity claim) {
         return sendEmail(
             claimantRecipient(claim),
@@ -789,6 +764,24 @@ public class NotificationService {
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
     ) {
+        return sendEmail(recipient, template, claimType, personalisation, template.getTemplateKey(), null);
+    }
+
+    /**
+     * As {@link #sendEmail(NotificationRecipient, EmailTemplate, NotificationClaimType, TemplatePersonalisation)},
+     * recording {@code templateKey} as the notification's template (for an email rendered in pcs-api, the template
+     * it was rendered from rather than the generic Notify one) and the enforcement application it is about.
+     *
+     * @param enfApplication the enforcement application the email is about, or null
+     */
+    public EmailNotificationResponse sendEmail(
+        NotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType,
+        TemplatePersonalisation personalisation,
+        String templateKey,
+        EnforcementApplicationEntity enfApplication
+    ) {
         if (recipient.email() == null || recipient.email().isBlank()) {
             log.info("Skipping email notification because recipient email is blank");
             return null;
@@ -802,16 +795,20 @@ public class NotificationService {
             return null;
         }
 
+        EmailNotificationRequest request = buildRequest(
+            template,
+            recipient.email(),
+            claimType,
+            personalisation
+        );
+        request.setTemplateKey(templateKey);
+
         return scheduleEmailNotification(
-            buildRequest(
-                template,
-                recipient.email(),
-                claimType,
-                personalisation
-            ),
+            request,
             recipient.pcsCase(),
             recipient.claim(),
-            recipient.party()
+            recipient.party(),
+            enfApplication
         );
     }
 

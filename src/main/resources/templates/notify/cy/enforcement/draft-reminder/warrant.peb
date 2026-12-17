@@ -1,0 +1,12 @@
+{% include "notify/en/enforcement/draft-reminder/warrant" %}
+---
+
+Annwyl {{ firstName }} {{ lastName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Mae eich cais wedi'i gadw fel drafft a bydd yn cael ei ddileu ar {{ deletionDateCy }}.
+
+I barhau gyda'ch cais, mewngofnodwch i'ch cyfrif yn: {{ nextStepUrl }}
+
+{% include "notify/cy/includes/footer" %}

@@ -1,0 +1,9 @@
+Dear {{ firstName }} {{ lastName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+Your application has been saved as a draft and will be deleted on {{ deletionDate }}.
+
+To continue your application, sign in to your account at: {{ nextStepUrl }}
+
+{% include "notify/en/includes/footer" %}

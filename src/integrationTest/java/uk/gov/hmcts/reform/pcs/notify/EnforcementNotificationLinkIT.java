@@ -19,7 +19,6 @@ import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationStatus;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationType;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
-import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,7 +50,7 @@ class EnforcementNotificationLinkIT extends AbstractPostgresContainerIT {
 
         CaseNotification saved = notificationRepository.findById(id).orElseThrow();
         assertThat(saved.getTemplate())
-            .isEqualTo(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT.getTemplateKey());
+            .isEqualTo("en/enforcement/draft-reminder/warrant");
         assertThat(saved.getEnfApplication().getId()).isEqualTo(enfApplication.getId());
     }
 
@@ -85,7 +84,7 @@ class EnforcementNotificationLinkIT extends AbstractPostgresContainerIT {
         CaseNotification notification = new CaseNotification();
         notification.setPcsCase(enfApplication.getPcsCase());
         notification.setEnfApplication(enfApplication);
-        notification.setTemplate(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT.getTemplateKey());
+        notification.setTemplate("en/enforcement/draft-reminder/warrant");
         notification.setStatus(NotificationStatus.SCHEDULED);
         notification.setType(NotificationType.EMAIL);
         notification.setClaimType(NotificationClaimType.ENFORCEMENT);

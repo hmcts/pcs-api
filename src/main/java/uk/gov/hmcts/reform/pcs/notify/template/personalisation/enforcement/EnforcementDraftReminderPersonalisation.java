@@ -1,6 +1,7 @@
-package uk.gov.hmcts.reform.pcs.notify.template.personalisation;
+package uk.gov.hmcts.reform.pcs.notify.template.personalisation.enforcement;
 
 import lombok.Builder;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
 
 import java.util.Map;
 

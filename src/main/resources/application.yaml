@@ -205,10 +205,6 @@ notify:
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     hearing-change-notice-cy: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE_CY:e060669f-4c39-4af0-983e-7bef07528407}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
-    enforcement-draft-reminder-warrant: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT:3eef1fa5-beae-466b-a348-d9fe430d1f78}
-    enforcement-draft-reminder-warrant-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH:099b2ef4-0da8-40d4-9173-e2d40feb252a}
-    enforcement-draft-reminder-writ: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT:eaadcb7c-3ceb-4f13-98cb-8a9a92e25f05}
-    enforcement-draft-reminder-writ-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH:e29c32d6-666e-4741-8a93-f518e31bde7f}
   legacy-templates:
     generic-pre-rendered-content: e27d1d5d-0e5c-4db3-934f-220789d1c309
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
@@ -230,10 +226,6 @@ notify:
     notice-of-change-no-longer-representing: dd033fbc-e0a2-4d13-b591-33d71c66c868
     notice-of-change-other-party-represented: 726a86a9-8f1d-4ca0-aaf9-846fd4d10342
     order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
-    enforcement-draft-reminder-warrant: 3eef1fa5-beae-466b-a348-d9fe430d1f78
-    enforcement-draft-reminder-warrant-welsh: 099b2ef4-0da8-40d4-9173-e2d40feb252a
-    enforcement-draft-reminder-writ: eaadcb7c-3ceb-4f13-98cb-8a9a92e25f05
-    enforcement-draft-reminder-writ-welsh: e29c32d6-666e-4741-8a93-f518e31bde7f
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}

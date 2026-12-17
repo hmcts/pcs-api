@@ -21,7 +21,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -41,7 +40,6 @@ import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonal
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -210,50 +208,6 @@ class NotificationPersonalisationFactoryTest {
                 .containsEntry("caseNumber", "1234-5678-90")
                 .containsEntry("caseName", "Jane Smith vs John Doe")
                 .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
-        }
-    }
-
-    @Nested
-    @DisplayName("enforcementDraftReminder")
-    class EnforcementDraftReminderTests {
-
-        @Test
-        void shouldAddressWhoeverLastSavedTheApplicationWithTheDeletionDateAndLink() {
-            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
-                .pcsCase(pcsCaseEntity)
-                .lastSavedByFirstName("Sam")
-                .lastSavedByLastName("Saver")
-                .build();
-
-            Map<String, Object> map = factory
-                .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 12, 17))
-                .toMap();
-
-            assertThat(map)
-                .containsEntry("firstName", "Sam")
-                .containsEntry("lastName", "Saver")
-                .containsEntry("caseNumber", "1234-5678-90")
-                .containsEntry("caseName", "Jane Smith vs John Doe")
-                .containsEntry("deletionDate", "17 December 2026")
-                .containsEntry("deletionDateCy", "17 Rhagfyr 2026")
-                .containsEntry("nextStepUrl", "manageCaseUrl/cases/case-details/PCS/PCS/1234567890");
-        }
-
-        @Test
-        void shouldSendTheDeletionDateInEnglishAndWelshAndBlankNamesWhenUnknown() {
-            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
-                .pcsCase(pcsCaseEntity)
-                .build();
-
-            Map<String, Object> map = factory
-                .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 1, 5))
-                .toMap();
-
-            assertThat(map)
-                .containsEntry("deletionDate", "5 January 2026")
-                .containsEntry("deletionDateCy", "5 Ionawr 2026")
-                .containsEntry("firstName", "")
-                .containsEntry("lastName", "");
         }
     }
 

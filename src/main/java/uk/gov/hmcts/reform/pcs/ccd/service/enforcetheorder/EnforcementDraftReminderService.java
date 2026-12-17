@@ -17,9 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRe
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
-import uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory;
-import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
-import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.service.EnforcementDraftReminderNotificationService;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 
 import java.time.Clock;
@@ -59,8 +58,7 @@ public class EnforcementDraftReminderService {
     private final DraftCaseDataService draftCaseDataService;
     private final PartyService partyService;
     private final CaseFlagService caseFlagService;
-    private final NotificationService notificationService;
-    private final NotificationPersonalisationFactory personalisationFactory;
+    private final EnforcementDraftReminderNotificationService reminderNotificationService;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -68,16 +66,14 @@ public class EnforcementDraftReminderService {
                                            DraftCaseDataService draftCaseDataService,
                                            PartyService partyService,
                                            CaseFlagService caseFlagService,
-                                           NotificationService notificationService,
-                                           NotificationPersonalisationFactory personalisationFactory,
+                                           EnforcementDraftReminderNotificationService reminderNotificationService,
                                            TransactionTemplate transactionTemplate,
                                            @Qualifier("utcClock") Clock clock) {
         this.enforcementOrderRepository = enforcementOrderRepository;
         this.draftCaseDataService = draftCaseDataService;
         this.partyService = partyService;
         this.caseFlagService = caseFlagService;
-        this.notificationService = notificationService;
-        this.personalisationFactory = personalisationFactory;
+        this.reminderNotificationService = reminderNotificationService;
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
     }
@@ -137,16 +133,14 @@ public class EnforcementDraftReminderService {
             return false;
         }
 
-        boolean welsh = isWelsh(enfApplication.getPcsCase());
-        EmailTemplate template = selectTemplate(enforcementType.get(), welsh);
+        EmailTemplateLanguage language = isWelsh(enfApplication.getPcsCase())
+            ? EmailTemplateLanguage.WELSH
+            : EmailTemplateLanguage.ENGLISH;
         LocalDate deletionDate = LocalDate.ofInstant(
             lastSaved.get().plus(Duration.ofDays(discardAfterDays)), UK_ZONE_ID);
 
-        if (notificationService.sendEnforcementDraftReminderEmailNotification(
-            enfApplication,
-            template,
-            personalisationFactory.enforcementDraftReminder(enfApplication, deletionDate)
-        ) == null) {
+        if (!reminderNotificationService.sendDraftReminder(
+            enfApplication, enforcementType.get(), language, deletionDate)) {
             return false;
         }
 
@@ -213,16 +207,5 @@ public class EnforcementDraftReminderService {
 
     private boolean hasWelshFlag(Collection<? extends BaseCaseFlag> flags) {
         return flags != null && flags.stream().anyMatch(caseFlagService::isWelshCommunicationsPreference);
-    }
-
-    static EmailTemplate selectTemplate(SelectEnforcementType enforcementType, boolean welsh) {
-        boolean warrant = enforcementType == SelectEnforcementType.WARRANT
-            || enforcementType == SelectEnforcementType.WARRANT_OF_RESTITUTION;
-        if (warrant) {
-            return welsh ? EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH
-                : EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT;
-        }
-        return welsh ? EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH
-            : EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT;
     }
 }
