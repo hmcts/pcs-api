@@ -7,7 +7,13 @@ import lombok.Data;
 @Builder
 public class FeatureFlags {
 
+    /**
+     * No longer set. Kept in the definition while pcs-api releases still send it: the master pipeline imports this
+     * definition into AAT before the release that stops sending it is deployed there, and CCD rejects callback data
+     * with a field its definition lacks. Remove once every environment runs a release without it.
+     */
     private VerticalYesNo release1bEnabled;
+    private VerticalYesNo defendantGeneralApplicationsR2Enabled;
     private VerticalYesNo release1dot4Enabled;
     private VerticalYesNo cuiRespondToClaimLrEnabled;
     private VerticalYesNo makeOrderEnabled;

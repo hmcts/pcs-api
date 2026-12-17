@@ -16,7 +16,8 @@ public class FeatureFlagView {
 
     public void setCaseFields(PCSCase pcsCase) {
         pcsCase.setFeatureFlags(FeatureFlags.builder()
-                                    .release1bEnabled(getFlag(FeatureFlag.RELEASE_1B))
+                                    .defendantGeneralApplicationsR2Enabled(getFlag(
+                                        FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2))
                                     .release1dot4Enabled(getFlag(FeatureFlag.RELEASE_1_DOT_4))
                                     .cuiRespondToClaimLrEnabled(getFlag(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR))
                                     .makeOrderEnabled(getFlag(FeatureFlag.MAKE_ORDER))
