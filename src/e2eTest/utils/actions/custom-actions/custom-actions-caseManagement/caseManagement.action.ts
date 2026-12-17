@@ -994,21 +994,17 @@ private formatDisplayDate(entered: string): string {
     // await this.validateCaseDetails(warrantReturn.submitPayload);
     await performAction('select', warrantReturn.question, warrantReturn.option);
     if (warrantReturn.outcome) {
-      await performAction('select', recordWarrantReturn.outcomeSelectLabel, warrantReturn.outcome);
+      await performAction('select', recordWarrantReturn.outcomeSelectHiddenLabel, warrantReturn.outcome);
     }
-    if (warrantReturn.outcome === recordWarrantReturn.outcomeEvictionUnsuccessfulOption) {
-      // Eviction unsuccessful: pick a reason from Return name and give a Return date and time instead of an Eviction date and time.
-      const returnName = (warrantReturn.returnName as string) ?? recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
-      await performAction('select', recordWarrantReturn.returnNameSelectLabel, returnName);
-    } else {
-      if (warrantReturn.returnName) {
-        await performAction('select', recordWarrantReturn.returnNameSelectLabel, warrantReturn.returnName);
-      }
-      if (warrantReturn.evictionDateTime) {
-        await this.enterOutcomeDateTime(page, recordWarrantReturn.evictionDateTimeQuestion, warrantReturn.evictionDateTime as string);
-      }
+    if (warrantReturn.returnName) {
+      await performAction('select', recordWarrantReturn.returnNameSelectHiddenLabel, warrantReturn.returnName);
     }
-    // Eviction unsuccessful and Interim returns ask for a Return date and time.
+    // Eviction successful asks for an Eviction date and time; Eviction unsuccessful, Eviction cancelled and Interim ask
+    // for a Return date and time. evictionDateTime goes into dateAndTimeQuestion (default: Eviction date and time).
+    if (warrantReturn.evictionDateTime) {
+      const question = (warrantReturn.dateAndTimeQuestion as string) ?? recordWarrantReturn.evictionDateTimeHiddenQuestion;
+      await this.enterOutcomeDateTime(page, question, warrantReturn.evictionDateTime as string);
+    }
     if (warrantReturn.returnDateTime) {
       await this.enterOutcomeDateTime(page, recordWarrantReturn.returnDateTimeQuestion, warrantReturn.returnDateTime as string);
     }
@@ -1479,7 +1475,7 @@ private formatDisplayDate(entered: string): string {
                 await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage);
 
               } else if (item.type === 'invalid') {
-                await this.enterEvictionDateTime(page, String(item.dateTime), String(validationArr.question));
+                await this.enterOutcomeDateTime(page, String(validationArr.question), String(item.dateTime));
                 await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
                 await expect(async () => {
                   await performValidation('errorMessage', {header: validationArr.header1 || validationArr.header, message: String(item.errMessage).trim()});

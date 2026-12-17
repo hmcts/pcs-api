@@ -14,8 +14,6 @@ import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
-import { checkYourAnswersRecordWarrantOutcome, recordWarrantReturn } from "@data/page-data-figma/page-data-caseManagement-figma";
-
 test.use({ storageState: undefined })
 
 test.beforeEach(async ({ page, context }) => {
@@ -96,7 +94,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
-          returnName: recordWarrantReturn.returnNameEvictionSuccessfulOption,
+          returnName: recordWarrantReturn.returnNameEvictionSuccessfulHiddenOption,
         });
       });
     });
@@ -134,16 +132,16 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
-          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
+          nextPage: cya.mainHeader
         });
       });
       await test.step('Then the warrant return is submitted successfully from the Check your answers screen', async () => {
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
-          returnName: recordWarrantReturn.returnNameEvictionUnsuccessfulOption,
+          returnName: recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption,
         });
-      });          
+      });
     });
 
   test('Bailiff management - Bailiff records Final - cancelled eviction warrant outcome',
@@ -168,7 +166,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption}" and additional details`, async () => {
+      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionCancelHiddenOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
           option: recordWarrantReturn.returnFinalHiddenOption,
@@ -179,9 +177,16 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
-          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
+          nextPage: cya.mainHeader
         });
-      });         
+      });
+      await test.step('Then the warrant return is submitted successfully from the Check your answers screen', async () => {
+        await performAction('clickButton', cya.submitButton);
+        await performAction('confirmRecordWarrantOutcome', {
+          submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
+          returnName: recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption,
+        });
+      });
     });
 
   test('Bailiff management - Bailiff records interim warrant return',
@@ -216,14 +221,14 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
-          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
+          nextPage: cya.mainHeader
         });
       });
       await test.step('Then the warrant return is submitted successfully from the Check your answers screen', async () => {
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
-          returnName: recordWarrantReturn.returnNameInterimOption,
+          returnName: recordWarrantReturn.returnNameInterimHiddenOption,
         });
       });
     });
@@ -240,19 +245,19 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       const cancelledAdditionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
       const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
       const amendedAdditionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
-      const returnName = recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
+      const returnName = recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption;
       const changedReturnName = CaseManagementCommonUtils.getRandomElementForAnArray(
-        recordWarrantReturn.returnNameEvictionUnsuccessfulOptions.filter(name => name !== returnName))!;
+        recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOptions.filter(name => name !== returnName))!;
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-      await test.step(`And the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionSuccessfulOption}"`, async () => {
+      await test.step(`And the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionSuccessfulHiddenOption}"`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
-          option: recordWarrantReturn.returnFinalOption,
-          outcome: recordWarrantReturn.outcomeEvictionSuccessfulOption,
-          returnName: recordWarrantReturn.returnNameEvictionSuccessfulOption,
+          option: recordWarrantReturn.returnFinalHiddenOption,
+          outcome: recordWarrantReturn.outcomeEvictionSuccessfulHiddenOption,
+          returnName: recordWarrantReturn.returnNameEvictionSuccessfulHiddenOption,
           evictionDateTime: CaseManagementCommonUtils.getPastOutcomeDateTime(),
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: cancelledAdditionalDetailsText,
@@ -273,11 +278,11 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           { label: recordWarrantReturn.additionalDetailsTextLabel },
           { expected: '' });
       });
-      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulOption}" and return name "${returnName}"`, async () => {
+      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption}" and return name "${returnName}"`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
-          option: recordWarrantReturn.returnFinalOption,
-          outcome: recordWarrantReturn.outcomeEvictionUnsuccessfulOption,
+          option: recordWarrantReturn.returnFinalHiddenOption,
+          outcome: recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption,
           returnName: returnName,
           returnDateTime: CaseManagementCommonUtils.getPastOutcomeDateTime(),
           label: recordWarrantReturn.additionalDetailsTextLabel,
@@ -288,23 +293,23 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       });
       await test.step(`And the user selects "${recordWarrantReturn.changeLinkDynamic}" for the return name and changes it to "${changedReturnName}"`, async () => {
         await performAction('changeRecordWarrantOutcome', {
-          cyaLabel: recordWarrantReturn.returnNameSelectLabel,
+          cyaLabel: recordWarrantReturn.returnNameSelectHiddenLabel,
           retainedAnswers: {
-            [recordWarrantReturn.returnSelectLabel]: recordWarrantReturn.returnFinalOption,
-            [recordWarrantReturn.outcomeSelectLabel]: recordWarrantReturn.outcomeEvictionUnsuccessfulOption,
-            [recordWarrantReturn.returnNameSelectLabel]: returnName,
+            [recordWarrantReturn.returnSelectLabel]: recordWarrantReturn.returnFinalHiddenOption,
+            [recordWarrantReturn.outcomeSelectHiddenLabel]: recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption,
+            [recordWarrantReturn.returnNameSelectHiddenLabel]: returnName,
             [recordWarrantReturn.additionalDetailsTextLabel]: additionalDetailsText,
           },
-          question: recordWarrantReturn.returnNameSelectLabel,
+          question: recordWarrantReturn.returnNameSelectHiddenLabel,
           option: changedReturnName,
         });
       });
       await test.step(`And the user selects "${cya.previousButton}" and amends the additional details`, async () => {
         await performAction('previousRecordWarrantOutcome', {
           retainedAnswers: {
-            [recordWarrantReturn.returnSelectLabel]: recordWarrantReturn.returnFinalOption,
-            [recordWarrantReturn.outcomeSelectLabel]: recordWarrantReturn.outcomeEvictionUnsuccessfulOption,
-            [recordWarrantReturn.returnNameSelectLabel]: changedReturnName,
+            [recordWarrantReturn.returnSelectLabel]: recordWarrantReturn.returnFinalHiddenOption,
+            [recordWarrantReturn.outcomeSelectHiddenLabel]: recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption,
+            [recordWarrantReturn.returnNameSelectHiddenLabel]: changedReturnName,
             [recordWarrantReturn.additionalDetailsTextLabel]: additionalDetailsText,
           },
           additionalDetails: amendedAdditionalDetailsText,
