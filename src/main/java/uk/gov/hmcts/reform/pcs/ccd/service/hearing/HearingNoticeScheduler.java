@@ -36,7 +36,7 @@ public class HearingNoticeScheduler {
      */
     public void scheduleHearingNoticeGeneration(long caseReference, HearingEntity hearing,
                                                 boolean changeNoticesEnabled) {
-        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
+        if (!noticesEnabled()) {
             return;
         }
         if (!changeNoticesEnabled) {
@@ -56,7 +56,7 @@ public class HearingNoticeScheduler {
      * adjournment adds to a without-notice hearing, who are told of the new listing but not the one it replaced.
      */
     public void scheduleNoticeOfHearingFor(long caseReference, HearingEntity hearing, List<UUID> recipientPartyIds) {
-        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
+        if (!noticesEnabled()) {
             return;
         }
         scheduleNumberedNoticeOfHearing(HearingNoticeTaskData.builder()
@@ -108,6 +108,12 @@ public class HearingNoticeScheduler {
         }
     }
 
+    // Case management release 2 sends notices for all court staff; before then, staff chosen in LaunchDarkly get them.
+    private boolean noticesEnabled() {
+        return featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)
+            || featureToggleService.isEnabled(FeatureFlag.HEARING_NOTICES);
+    }
+
     static String followUpTaskId(Integer hearingId, Integer noticeNumber) {
         return "%d-%d".formatted(hearingId, noticeNumber);
     }
@@ -119,7 +125,7 @@ public class HearingNoticeScheduler {
      */
     public void scheduleHearingChangeNotice(long caseReference, HearingChangeNotice notice) {
         Integer hearingId = notice.hearingId();
-        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
+        if (!noticesEnabled()) {
             return;
         }
         withdrawPendingNoticeOfHearing(hearingId);

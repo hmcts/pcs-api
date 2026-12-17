@@ -2,11 +2,11 @@ package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.GroundsRules;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,8 +20,7 @@ public class PossessionGroundsValidationUtil {
 
     public static boolean hasAtLeastOneGround(Collection<?> mandatory, Collection<?> discretionary,
                                               Collection<?> other) {
-        return !(CollectionUtils.isEmpty(mandatory) && CollectionUtils.isEmpty(discretionary)
-                && CollectionUtils.isEmpty(other));
+        return GroundsRules.hasAtLeastOneGround(mandatory, discretionary, other);
     }
 
     public AboutToStartOrSubmitResponse<PCSCase, State> validateOtherGroundDescription(PCSCase caseData,

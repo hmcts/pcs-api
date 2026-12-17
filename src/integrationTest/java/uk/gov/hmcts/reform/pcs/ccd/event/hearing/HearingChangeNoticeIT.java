@@ -225,6 +225,20 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("before case management release 2, staff chosen for notices send change notices")
+    void staffChosenForHearingNoticesSendChangeNotices() {
+        final int hearing = listHearingWithNotice(ORIGINAL, null);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.MANAGE_HEARING_R2);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.HEARING_NOTICES);
+
+        edit(hearing, HearingNoticeWording.ADJ, REPLACEMENT, null);
+
+        assertThat(noticeOfHearingJobs()).isEmpty();
+        assertThat(changeJob(hearing).getChange()).isEqualTo(HearingChange.ADJOURNED);
+    }
+
+    @Test
     @DisplayName("an adjournment opened before an earlier notice was generated withdraws that notice")
     void adjournmentWithdrawsAPendingNoticeOfHearing() {
         int hearing = listHearing(ORIGINAL, VerticalYesNo.NO);

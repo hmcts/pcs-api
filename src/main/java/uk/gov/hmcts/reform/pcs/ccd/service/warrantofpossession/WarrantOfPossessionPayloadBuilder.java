@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompl
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -45,7 +45,7 @@ public class WarrantOfPossessionPayloadBuilder {
     private final AddressFormatter addressFormatter;
     private final RecipientAddressResolver recipientAddressResolver;
 
-    public WarrantOfPossessionPayload build(EnforcementOrderEntity enforcementOrder) {
+    public WarrantOfPossessionPayload build(EnforcementApplicationEntity enforcementOrder) {
         PcsCaseEntity pcsCase = enforcementOrder.getPcsCase();
         WarrantEntity warrant = enforcementOrder.getWarrantDetails();
         PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(pcsCase);
@@ -75,13 +75,13 @@ public class WarrantOfPossessionPayloadBuilder {
             .build();
     }
 
-    private String joinDefendantNames(EnforcementOrderEntity enforcementOrder) {
+    private String joinDefendantNames(EnforcementApplicationEntity enforcementOrder) {
         return defendantsToEvict(enforcementOrder).stream()
             .map(partyService::getPartyName)
             .collect(Collectors.joining(", "));
     }
 
-    private List<PartyEntity> defendantsToEvict(EnforcementOrderEntity enforcementOrder) {
+    private List<PartyEntity> defendantsToEvict(EnforcementApplicationEntity enforcementOrder) {
         if (enforcementOrder.getWarrantDetails().getEvictEveryone() == VerticalYesNo.YES) {
             return partiesByRole(enforcementOrder.getPcsCase().getMainClaim(), PartyRole.DEFENDANT);
         }
