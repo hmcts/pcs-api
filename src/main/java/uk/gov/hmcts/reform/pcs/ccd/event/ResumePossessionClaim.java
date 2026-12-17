@@ -31,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimSummaryService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimTaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
@@ -49,6 +50,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import static java.util.Optional.ofNullable;
@@ -81,6 +83,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     private final NotificationService notificationService;
     private final FeatureFlagView featureFlagView;
     private final ClaimSummaryService claimSummaryService;
+    private final ClaimTaskListHooks taskListHooks;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -139,7 +142,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             return (details, detailsBefore) -> {
                 AboutToStartOrSubmitResponse<PCSCase, State> response =
                     pageMidEvent == null ? null : pageMidEvent.handle(details, detailsBefore);
-                if (securityContextService.isCitizen()) {
+                if (!taskListHooks.usesTaskList()) {
                     draftCaseDataService.patchUnsubmittedEventData(
                         details.getId(), details.getData(), resumePossessionClaim);
                 } else if (summarise) {
@@ -163,7 +166,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         // A legal representative's saved answers are already in the case data, and take precedence over the values
         // filled in here, which apply only where the draft holds none.
         final boolean resumingSavedAnswers = caseData.getHasUnsubmittedCaseData() == YesOrNo.YES
-            && !securityContextService.isCitizen();
+            && taskListHooks.usesTaskList();
 
         final String userEmail = securityContextService.getCurrentUserDetails().getSub();
         OrganisationDetailsResponse orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
@@ -221,7 +224,8 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     }
 
     /**
-     * The values start fills in for the current user.
+     * The values start fills in for the current user, which a saved draft's own values take precedence over except
+     * for the contact email.
      */
     private record StartFilledValues(YesOrNo orgNameFound, String claimantName, String contactEmail,
                                      AddressUK organisationAddress, String formattedAddress,
@@ -249,9 +253,11 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             if (information.getClaimantName() == null) {
                 information.setClaimantName(claimantName);
             }
-            if (preferences.getClaimantContactEmail() == null) {
-                preferences.setClaimantContactEmail(contactEmail);
+            if (!Objects.equals(preferences.getClaimantContactEmail(), contactEmail)) {
+                // The user confirms their own email, not the one a colleague confirmed
+                preferences.setIsCorrectClaimantContactEmail(null);
             }
+            preferences.setClaimantContactEmail(contactEmail);
             if (preferences.getOrganisationAddress() == null) {
                 preferences.setOrganisationAddress(organisationAddress);
             }

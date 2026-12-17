@@ -491,14 +491,30 @@ public class DraftCaseDataService {
         rewriteDraft(caseReference, eventId, userId, organisationId, update);
     }
 
+    /**
+     * A row an organisation owns is protected by a unique index, so a lost race ends in a violation. A row only a
+     * user owns has no such index, so first saves for one user, case and event take turns under an advisory lock,
+     * held until the transaction ends, and the loser finds the winner's row instead of adding another.
+     */
     private void createEmptyDraft(long caseReference, EventId eventId, String userId,
                                   Optional<String> organisationId) {
         TransactionTemplate createInOwnTransaction =
             new TransactionTemplate(transactionTemplate.getTransactionManager());
         createInOwnTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            createInOwnTransaction.executeWithoutResult(status -> draftCaseDataRepository.saveAndFlush(
-                createNewDraft(caseReference, eventId, userId, "{}", organisationId)));
+            createInOwnTransaction.executeWithoutResult(status -> {
+                if (organisationId.isEmpty()) {
+                    draftCaseDataRepository.lockUntilTransactionEnds(
+                        ("user-draft:" + caseReference + ":" + eventId + ":" + userId).hashCode());
+                    if (draftCaseDataRepository
+                        .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId)
+                        .isPresent()) {
+                        return;
+                    }
+                }
+                draftCaseDataRepository.saveAndFlush(
+                    createNewDraft(caseReference, eventId, userId, "{}", organisationId));
+            });
         } catch (DataIntegrityViolationException e) {
             log.debug("Draft created by a concurrent save: caseReference={}", caseReference);
         }

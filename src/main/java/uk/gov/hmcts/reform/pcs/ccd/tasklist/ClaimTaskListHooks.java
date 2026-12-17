@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
+import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -41,7 +42,19 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
 
     @Override
     public boolean usesTaskList(long caseReference, String eventId) {
-        return securityContextService.isLegalRepresentative();
+        return usesTaskList();
+    }
+
+    /**
+     * Whether the current user works through the task list, which is the one rule for everything that differs
+     * between them and everyone else. A request with no PCS user, such as a read by a service, does not.
+     */
+    public boolean usesTaskList() {
+        try {
+            return securityContextService.isLegalRepresentative();
+        } catch (SecurityContextException e) {
+            return false;
+        }
     }
 
     /**

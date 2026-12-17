@@ -45,6 +45,13 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
                                              @Param("eventId") EventId eventId,
                                              @Param("userId") String userId);
 
+    /**
+     * Takes a lock that lasts until the transaction ends, on the key given, so that work for one key is done one
+     * transaction after another.
+     */
+    @Query(value = "select cast(pg_advisory_xact_lock(:key) as text)", nativeQuery = true)
+    String lockUntilTransactionEnds(@Param("key") long key);
+
     List<DraftCaseDataEntity> findByCaseReferenceAndEventId(
             long caseReference, EventId eventId);
 

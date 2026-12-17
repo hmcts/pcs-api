@@ -38,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimSummaryService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimTaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
@@ -68,6 +69,7 @@ import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -116,10 +118,13 @@ class ResumePossessionClaimTest extends BaseEventTest {
     @Mock
     private ClaimSummaryService claimSummaryService;
     @Mock
+    private ClaimTaskListHooks taskListHooks;
+    @Mock
     private MidEvent<PCSCase, State> pageMidEvent;
 
     @BeforeEach
     void setUp() {
+        lenient().when(taskListHooks.usesTaskList()).thenReturn(true);
         doAnswer(invocation -> {
             PageBuilder pageBuilder = invocation.getArgument(0);
             pageBuilder.section(ClaimTaskListSections.aboutYou()).page("contactPreferences");
@@ -138,7 +143,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
             pcsCaseService, partyService, securityContextService,
             organisationService, schedulerClient, draftCaseDataService, addressFormatter, feeService,
             moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView,
-            claimSummaryService
+            claimSummaryService, taskListHooks
         );
 
         setEventUnderTest(underTest);
@@ -172,7 +177,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @Test
         void shouldSummariseTheAnswersAfterAPageOfTheUploadDocumentsSectionForALegalRepresentative() {
             // Given
-            when(securityContextService.isCitizen()).thenReturn(false);
+            when(taskListHooks.usesTaskList()).thenReturn(true);
             PCSCase caseData = PCSCase.builder().build();
 
             // When
@@ -188,7 +193,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @Test
         void shouldNotSummariseTheAnswersAfterAPageOutsideTheUploadDocumentsSection() {
             // Given
-            when(securityContextService.isCitizen()).thenReturn(false);
+            when(taskListHooks.usesTaskList()).thenReturn(true);
 
             // When
             midEventOf("statementOfTruth").handle(details(PCSCase.builder().build()), null);
@@ -198,9 +203,9 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
-        void shouldSaveTheAnswersAfterAPageForACitizenWhoHasNoTaskList() {
+        void shouldSaveTheAnswersAfterAPageForAUserWhoHasNoTaskList() {
             // Given
-            when(securityContextService.isCitizen()).thenReturn(true);
+            when(taskListHooks.usesTaskList()).thenReturn(false);
             PCSCase caseData = PCSCase.builder().build();
 
             // When
@@ -214,7 +219,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @Test
         void shouldRunThePagesOwnCallbackFirstAndReturnItsResponse() {
             // Given
-            when(securityContextService.isCitizen()).thenReturn(false);
+            when(taskListHooks.usesTaskList()).thenReturn(true);
             PCSCase caseData = PCSCase.builder().build();
             CaseDetails<PCSCase, State> details = details(caseData);
             AboutToStartOrSubmitResponse<PCSCase, State> pageResponse = AboutToStartOrSubmitResponse
@@ -498,16 +503,17 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
-        void shouldKeepTheSavedContactEmailOverTheCurrentUsersWhenLoadingTheDraft() {
+        void shouldUseTheCurrentUsersEmailAndAskThemToConfirmItWhenTheyResumeAColleaguesDraft() {
             // Given
             when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(true);
-            when(userDetails.getSub()).thenReturn("colleague@test.com");
+            when(userDetails.getSub()).thenReturn("userb@test.com");
             PCSCase caseData = PCSCase.builder()
                 .propertyAddress(mock(AddressUK.class))
                 .legislativeCountry(ENGLAND)
-                .claimantContactPreferences(
-                    ClaimantContactPreferences.builder().claimantContactEmail("saved@test.com").build())
+                .claimantContactPreferences(ClaimantContactPreferences.builder()
+                    .claimantContactEmail("usera@test.com")
+                    .isCorrectClaimantContactEmail(VerticalYesNo.YES).build())
                 .build();
 
             // When
@@ -515,7 +521,49 @@ class ResumePossessionClaimTest extends BaseEventTest {
 
             // Then
             assertThat(updatedCaseData.getClaimantContactPreferences().getClaimantContactEmail())
-                .isEqualTo("saved@test.com");
+                .isEqualTo("userb@test.com");
+            assertThat(updatedCaseData.getClaimantContactPreferences().getIsCorrectClaimantContactEmail()).isNull();
+        }
+
+        @Test
+        void shouldKeepTheConfirmationOfTheContactEmailWhenTheSameUserResumes() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("usera@test.com");
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .claimantContactPreferences(ClaimantContactPreferences.builder()
+                    .claimantContactEmail("usera@test.com")
+                    .isCorrectClaimantContactEmail(VerticalYesNo.YES).build())
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimantContactPreferences().getIsCorrectClaimantContactEmail())
+                .isEqualTo(VerticalYesNo.YES);
+        }
+
+        @Test
+        void shouldLeaveTheResumePageForAUserWhoDoesNotUseTheTaskListWhoIsNotACitizen() {
+            // Given
+            when(taskListHooks.usesTaskList()).thenReturn(false);
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("user@test.com");
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getHasUnsubmittedCaseData()).isEqualTo(YesOrNo.YES);
         }
 
         @Test
@@ -561,7 +609,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
             when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(true);
             when(userDetails.getSub()).thenReturn("user@test.com");
-            when(securityContextService.isCitizen()).thenReturn(true);
+            when(taskListHooks.usesTaskList()).thenReturn(false);
 
             PCSCase caseData = PCSCase.builder()
                 .propertyAddress(mock(AddressUK.class))
@@ -598,10 +646,12 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
-        void shouldReplaceTheClaimantTypeForACitizen() {
+        void shouldReplaceTheClaimantTypeForAUserWhoDoesNotUseTheTaskList() {
             // Given
             when(userDetails.getSub()).thenReturn("user@test.com");
-            when(securityContextService.isCitizen()).thenReturn(true);
+            when(taskListHooks.usesTaskList()).thenReturn(false);
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
             DynamicStringListElement stale = DynamicStringListElement.builder().code("STALE").label("Stale").build();
             PCSCase caseData = PCSCase.builder()
                 .propertyAddress(mock(AddressUK.class))

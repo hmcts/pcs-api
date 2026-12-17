@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.TestClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
+import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -57,6 +58,13 @@ class ClaimTaskListHooksTest {
     @Test
     void shouldLeaveEveryoneElseOutOfTheTaskList() {
         when(securityContextService.isLegalRepresentative()).thenReturn(false);
+
+        assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isFalse();
+    }
+
+    @Test
+    void shouldLeaveAnyoneWithNoPcsUserOutOfTheTaskList() {
+        when(securityContextService.isLegalRepresentative()).thenThrow(new SecurityContextException("no user"));
 
         assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isFalse();
     }

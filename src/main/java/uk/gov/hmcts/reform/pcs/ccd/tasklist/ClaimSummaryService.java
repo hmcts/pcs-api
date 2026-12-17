@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 /**
  * Sets the summary of the answers the claim summary page shows, as the make a claim event's task list sections
@@ -20,18 +19,15 @@ public class ClaimSummaryService {
     private final ClaimTaskList claimTaskList;
     private final TaskListSummaryRenderer summaryRenderer;
     private final ClaimTaskListHooks hooks;
-    private final SecurityContextService securityContextService;
     private final ObjectMapper objectMapper;
 
     public ClaimSummaryService(ClaimTaskList claimTaskList,
                                TaskListSummaryRenderer summaryRenderer,
                                ClaimTaskListHooks hooks,
-                               SecurityContextService securityContextService,
                                @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper) {
         this.claimTaskList = claimTaskList;
         this.summaryRenderer = summaryRenderer;
         this.hooks = hooks;
-        this.securityContextService = securityContextService;
         this.objectMapper = objectMapper;
     }
 
@@ -40,7 +36,7 @@ public class ClaimSummaryService {
      * out rather than stopping the user.
      */
     public void setSummary(PCSCase caseData) {
-        if (securityContextService.isCitizen()) {
+        if (!hooks.usesTaskList()) {
             return;
         }
         claimTaskList.find().ifPresent(taskList -> {

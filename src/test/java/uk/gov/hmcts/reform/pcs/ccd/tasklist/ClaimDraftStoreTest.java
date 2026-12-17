@@ -107,7 +107,7 @@ class ClaimDraftStoreTest {
     void shouldLoadALegacyDraftsYesOrNoAnswersAsTheSdkWritesThemAndKeepEverythingElse() {
         // Given
         storedDraft.set("{\"claimDueToRentArrears\":\"YES\",\"wantToUploadDocuments\":\"YES\","
-                            + "\"savedPageIds\":[\"pageA\"],\"keyTheCaseDoesNotKnow\":\"YES\"}");
+                            + "\"keyTheCaseDoesNotKnow\":\"YES\"}");
 
         // When
         JsonNode loaded = readTree(underTest.load(CASE_REFERENCE, EVENT).orElseThrow());
@@ -116,7 +116,15 @@ class ClaimDraftStoreTest {
         assertThat(loaded.get(RENT_ARREARS).asText()).isEqualTo("Yes");
         assertThat(loaded.get(WANT_TO_UPLOAD).asText()).isEqualTo("YES");
         assertThat(loaded.get("keyTheCaseDoesNotKnow").asText()).isEqualTo("YES");
-        assertThat(savedPages(loaded)).containsExactly("pageA");
+        assertThat(loaded.has("savedPageIds")).isTrue();
+    }
+
+    @Test
+    void shouldLeaveADraftTheSdkWroteAsItIs() {
+        storedDraft.set("{\"claimDueToRentArrears\":\"YES\",\"savedPageIds\":[]}");
+
+        assertThat(readTree(underTest.load(CASE_REFERENCE, EVENT).orElseThrow()))
+            .isEqualTo(readTree(storedDraft.get()));
     }
 
     @Test

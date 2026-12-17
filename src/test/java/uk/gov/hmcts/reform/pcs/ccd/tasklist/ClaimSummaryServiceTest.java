@@ -14,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
-import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.Optional;
 
@@ -39,14 +38,13 @@ class ClaimSummaryServiceTest {
     private TaskListSummaryRenderer summaryRenderer;
     @Mock
     private ClaimTaskListHooks hooks;
-    @Mock
-    private SecurityContextService securityContextService;
 
     private ClaimSummaryService underTest;
 
     @BeforeEach
     void setUp() {
-        underTest = new ClaimSummaryService(claimTaskList, summaryRenderer, hooks, securityContextService,
+        lenient().when(hooks.usesTaskList()).thenReturn(true);
+        underTest = new ClaimSummaryService(claimTaskList, summaryRenderer, hooks,
                                             objectMapper);
     }
 
@@ -144,16 +142,16 @@ class ClaimSummaryServiceTest {
     }
 
     @Test
-    void shouldNotSummariseForCitizens() {
+    void shouldNotSummariseForUsersWhoDoNotUseTheTaskList() {
         // Given
-        when(securityContextService.isCitizen()).thenReturn(true);
+        when(hooks.usesTaskList()).thenReturn(false);
         PCSCase caseData = PCSCase.builder().build();
 
         // When
         underTest.setSummary(caseData);
 
         // Then
-        verifyNoInteractions(summaryRenderer, hooks);
+        verifyNoInteractions(summaryRenderer);
         assertThat(caseData.getClaimDraftDetails()).isNull();
     }
 

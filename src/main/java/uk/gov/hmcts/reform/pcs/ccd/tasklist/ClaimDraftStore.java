@@ -147,10 +147,15 @@ public class ClaimDraftStore implements TaskListDraftStore {
     private ObjectNode readDraft(String json) {
         try {
             return objectMapper.readTree(json) instanceof ObjectNode object
-                ? withSdkCasing(object) : objectMapper.createObjectNode();
+                ? inSdkCasing(object) : objectMapper.createObjectNode();
         } catch (JsonProcessingException e) {
             throw new UnsubmittedDataException("Failed to read saved answers", e);
         }
+    }
+
+    /** A draft with saved pages was written by the SDK, so is in its casing and has its progress already. */
+    private ObjectNode inSdkCasing(ObjectNode draft) {
+        return draft.has(TaskListDraftChanges.SAVED_PAGE_IDS_KEY) ? draft : withSdkCasing(draft);
     }
 
     /**

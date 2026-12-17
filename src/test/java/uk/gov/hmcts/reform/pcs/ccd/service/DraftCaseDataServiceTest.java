@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -40,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -1280,6 +1282,54 @@ class DraftCaseDataServiceTest {
         // Then
         assertThat(winners.getCaseData()).isEqualTo("{\"a\":1}!");
         verify(draftCaseDataRepository).saveAndFlush(winners);
+    }
+
+
+    @Test
+    void shouldTakeTheUsersAdvisoryLockBeforeCreatingAUserKeyedDraft() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        DraftCaseDataEntity created = new DraftCaseDataEntity();
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class))).thenAnswer(invocation -> {
+            DraftCaseDataEntity saved = invocation.getArgument(0);
+            created.setCaseData(saved.getCaseData());
+            return saved;
+        });
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.of(created));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json);
+
+        // Then
+        InOrder inOrder = inOrder(draftCaseDataRepository);
+        inOrder.verify(draftCaseDataRepository).lockUntilTransactionEnds(anyLong());
+        inOrder.verify(draftCaseDataRepository).saveAndFlush(any(DraftCaseDataEntity.class));
+    }
+
+    @Test
+    void shouldNotCreateAUserKeyedDraftAConcurrentFirstSaveCreatedWhileWaitingForTheLock() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        DraftCaseDataEntity winners = new DraftCaseDataEntity();
+        winners.setCaseData("{}");
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(winners));
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.of(winners));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        verify(draftCaseDataRepository, times(1)).saveAndFlush(winners);
+        assertThat(winners.getCaseData()).isEqualTo("{}!");
     }
 
     @Test

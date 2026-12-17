@@ -72,14 +72,14 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
             "/responses/createPossessionClaim-submitEventCallbackResponse.json");
 
         String caseData = "case_details.case_data.";
-        apiSteps.theResponseBodyStringMatches(caseData + "resumePossessionClaimTaskListShown", "Yes");
-        apiSteps.theResponseBodyStringMatches(caseData + "aboutYouStatus", "AVAILABLE");
+        apiSteps.theResponseBodyStringMatches(caseData + "resumePossessionClaimTaskListShown", "^Yes$");
+        apiSteps.theResponseBodyStringMatches(caseData + "aboutYouStatus", "^AVAILABLE$");
         apiSteps.theResponseBodyStringMatches(
-            caseData + "aboutYouEntryPage", "(claimMadeForPage|claimantInformation)");
+            caseData + "aboutYouEntryPage", "^(claimMadeForPage|claimantInformation)$");
         // Every section other than About you waits for it, and Proof of rent arrears does not apply yet
         for (String section : List.of("defendants", "tenancyAndGrounds", "notice", "circumstances",
                                       "uploadDocuments", "checkAndSubmit")) {
-            apiSteps.theResponseBodyStringMatches(caseData + section + "Status", "NOT_AVAILABLE_YET");
+            apiSteps.theResponseBodyStringMatches(caseData + section + "Status", "^NOT_AVAILABLE_YET$");
         }
     }
 
