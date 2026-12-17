@@ -11,7 +11,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteRoles;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.addcasenote.AddCaseNoteConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNoteService;
 
@@ -37,13 +36,9 @@ public class AddCaseNoteTest extends BaseEventTest {
     }
 
     @Test
-    void shouldBeConfiguredForEventStates() {
-        assertConfiguredForStates(EventStates.addCaseNote());
-    }
-
-    @Test
-    void shouldBeConfiguredForClosedState() {
-        assertThat(configuredEvent.getPreState()).contains(State.CLOSED);
+    void shouldBeConfiguredForAllStates() {
+        // The SDK records forAllStates() as an empty pre-state set, generated as "*"
+        assertThat(configuredEvent.getPreState()).isEmpty();
     }
 
     @Test

@@ -30,7 +30,7 @@ public class AddCaseNote implements CCDConfig<PCSCase, State, UserRole> {
         Event.EventBuilder<PCSCase, UserRole, State> eventBuilder =
                 configBuilder
                         .decentralisedEvent(addCaseNote.name(), this::submit)
-                        .forStates(EventStates.addCaseNote())
+                        .forAllStates()
                         .name("Add a case note")
                         .grant(Permission.CRUD, CASE_NOTE_ROLES)
                         .showSummary()
