@@ -204,9 +204,9 @@ export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLin
     lines.push({ text });
 
     // Directions come out in the page's order, whatever order the test ticked them in
-    const chosen = new Map((input.directions ?? []).map(d => [ADJ_DIRECTIONS[d.option], d.option]));
+    const directions = new Map((input.directions ?? []).map(d => [ADJ_DIRECTIONS[d.option], d.option]));
     for (const [key, wording] of Object.entries(DIRECTION_WORDING)) {
-      const option = chosen.get(key as 'defence');
+      const option = directions.get(key as 'defence');
       if (!option) continue;
       const must = `${cap(wording.party === 'claimant' ? claimant : defendant)} must`;
       lines.push({
