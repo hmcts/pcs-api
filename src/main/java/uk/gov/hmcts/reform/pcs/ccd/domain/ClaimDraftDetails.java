@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain;
 
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,9 +20,6 @@ public class ClaimDraftDetails {
     /** The answers given so far, which the claim summary page shows. */
     @CCD(searchable = false)
     private String claimSummaryMarkdown;
-
-    @JsonUnwrapped
-    private ClaimTaskListFields taskList;
 
     @CCD(label = "Do you want to delete your answers and start again?", searchable = false)
     private YesOrNo startClaimAgain;

@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -10,14 +9,11 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnlistedDocument;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimTaskListFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
@@ -30,10 +26,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseTitleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.CaseFileDocumentDeduplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.legalrepresentative.LegalRepresentativeSummaryService;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.view.AlternativesToPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.AsbProhibitedConductView;
 import uk.gov.hmcts.reform.pcs.ccd.view.BreathingSpaceSummaryView;
@@ -76,16 +68,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mock.Strictness.LENIENT;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -190,10 +179,6 @@ class PCSCaseViewTest {
 
     @Mock
     private BreathingSpaceSummaryView breathingSpaceSummaryView;
-    @Mock
-    private TaskListRegistry taskListRegistry;
-    @Mock
-    private DraftProgressService draftProgressService;
 
     @Mock
     private EnforcementEventShowConditionsView enforcementEventShowConditionsView;
@@ -217,8 +202,7 @@ class PCSCaseViewTest {
                                     caseFileDocumentDeduplicationService,
                                     hearingView, legalRepresentativeSummaryService, organisationService,
                                     messagesView, notificationsView, judicialNoteView, enforcementOrderView,
-                                    claimFeeView, breathingSpaceSummaryView, enforcementEventShowConditionsView,
-                                    taskListRegistry, draftProgressService
+                                    claimFeeView, breathingSpaceSummaryView, enforcementEventShowConditionsView
         );
     }
 
@@ -594,160 +578,6 @@ class PCSCaseViewTest {
         verify(caseTabView).setCaseTabFields(pcsCase, pcsCaseEntity);
 
         verify(breathingSpaceSummaryView).setCaseFields(pcsCase, CASE_REFERENCE);
-    }
-
-    @Nested
-    class TaskListMarkdown {
-
-        private static final String SECTION_TITLE = "About the defendants";
-
-        private TaskList<PCSCase> taskList;
-
-        @BeforeEach
-        void setUpTaskList() {
-            taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
-            TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder("defendants", SECTION_TITLE, "Group")
-                .terminalPages("defendantsDetails")
-                .build();
-            taskList.addSection(section);
-            section.addPage("defendantsDetails");
-            lenient().when(taskListRegistry.find(resumePossessionClaim)).thenReturn(Optional.of(taskList));
-        }
-
-        private void givenDraftProgress(Set<String> savedPages, TaskList.QuestionProgress progress) {
-            when(draftProgressService.sectionStatuses(
-                eq(CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class)))
-                .thenAnswer(invocation -> taskList.statuses(
-                    invocation.getArgument(2), savedPages, section -> progress));
-        }
-
-        @Test
-        void shouldGateSectionsOnAboutYouWhenThereIsNoDraft() {
-            // Given
-            taskList = ClaimTaskListSections.taskList();
-            taskList.getSections().forEach(section -> section.addPage("page-" + section.getId()));
-            lenient().when(taskListRegistry.find(resumePossessionClaim)).thenReturn(Optional.of(taskList));
-            givenDraftProgress(Set.of(), new TaskList.QuestionProgress(1, 0));
-
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
-            assertThat(fields.getAboutYouStatus()).isEqualTo("AVAILABLE");
-            assertThat(fields.getDefendantsStatus()).isEqualTo("NOT_AVAILABLE_YET");
-            assertThat(fields.getCheckAndSubmitStatus()).isEqualTo("NOT_AVAILABLE_YET");
-        }
-
-        @Test
-        void shouldSetTheTaskListFieldsAndNoMarkdownWhenThereIsNoDraft() {
-            // Given
-            givenDraftProgress(Set.of(), new TaskList.QuestionProgress(1, 0));
-
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
-            assertThat(fields.getClaimTaskListShown()).isEqualTo(YesOrNo.YES);
-            assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.NO);
-            assertThat(fields.getDefendantsStatus()).isEqualTo("AVAILABLE");
-            assertThat(fields.getDefendantsEntryPage()).isEqualTo("defendantsDetails");
-            assertThat(pcsCase.getNextStepsMarkdown()).isNull();
-        }
-
-        @Test
-        void shouldSetSectionStatusFromTheDraftProgressWhenDraftExists() {
-            // Given
-            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(true);
-            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(Optional.of(PCSCase.builder().build()));
-            givenDraftProgress(Set.of("defendantsDetails"), new TaskList.QuestionProgress(1, 1));
-
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
-            assertThat(fields.getClaimTaskListShown()).isEqualTo(YesOrNo.YES);
-            assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.YES);
-            assertThat(fields.getDefendantsStatus()).isEqualTo("DONE");
-        }
-
-        @Test
-        void shouldWorkSectionStatusesOutFromTheDraftBeforeTheCaseTabViewFillsInViewOnlyValues() {
-            // Given
-            PCSCase draft = PCSCase.builder().build();
-            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(true);
-            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(Optional.of(draft));
-            doAnswer(invocation -> {
-                draft.setClaimGroundSummaries(List.of());
-                return null;
-            }).when(caseTabView).setDraftCaseTabFields(any(PCSCase.class), eq(draft), any(PcsCaseEntity.class));
-            AtomicReference<List<?>> groundSummariesSeen = new AtomicReference<>();
-            when(draftProgressService.sectionStatuses(
-                eq(CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class)))
-                .thenAnswer(invocation -> {
-                    groundSummariesSeen.set(((PCSCase) invocation.getArgument(2)).getClaimGroundSummaries());
-                    return taskList.statuses(
-                        invocation.getArgument(2), Set.of(), section -> new TaskList.QuestionProgress(0, 0));
-                });
-
-            // When
-            underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            assertThat(groundSummariesSeen.get()).isNull();
-            assertThat(draft.getClaimGroundSummaries()).isNotNull();
-        }
-
-        @Test
-        void shouldTreatADraftWithNothingAnsweredAsNoDraft() {
-            // Given
-            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(true);
-            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(Optional.of(PCSCase.builder().build()));
-            givenDraftProgress(Set.of(), TaskList.QuestionProgress.NONE);
-
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
-            assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.NO);
-            assertThat(fields.getDefendantsStatus()).isEqualTo("AVAILABLE");
-        }
-
-        @Test
-        void shouldKeepContinueButtonForCitizens() {
-            // Given
-            when(securityContextService.isCitizen()).thenReturn(true);
-
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            assertThat(pcsCase.getNextStepsMarkdown())
-                .contains("govuk-button")
-                .doesNotContain("govuk-task-list");
-            assertThat(pcsCase.getClaimDraftDetails()).isNull();
-        }
-
-        @Test
-        void shouldKeepContinueButtonInOtherStates() {
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.CASE_ISSUED));
-
-            // Then
-            assertThat(pcsCase.getNextStepsMarkdown())
-                .contains("govuk-button")
-                .doesNotContain("govuk-task-list");
-            assertThat(pcsCase.getClaimDraftDetails()).isNull();
-        }
     }
 
 

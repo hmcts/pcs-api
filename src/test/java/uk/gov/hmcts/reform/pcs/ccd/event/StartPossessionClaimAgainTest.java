@@ -11,7 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimDraftStore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -22,11 +22,11 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 class StartPossessionClaimAgainTest extends BaseEventTest {
 
     @Mock
-    private DraftCaseDataService draftCaseDataService;
+    private ClaimDraftStore claimDraftStore;
 
     @BeforeEach
     void setUp() {
-        setEventUnderTest(new StartPossessionClaimAgain(draftCaseDataService));
+        setEventUnderTest(new StartPossessionClaimAgain(claimDraftStore));
     }
 
     @Test
@@ -51,12 +51,12 @@ class StartPossessionClaimAgainTest extends BaseEventTest {
     }
 
     @Test
-    void shouldDeleteTheDraftWhenTheUserConfirms() {
+    void shouldEmptyTheDraftWhenTheUserConfirms() {
         // When
         SubmitResponse<State> response = callSubmitHandler(answer(YesOrNo.YES));
 
         // Then
-        verify(draftCaseDataService).resetUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim);
+        verify(claimDraftStore).reset(TEST_CASE_REFERENCE, resumePossessionClaim.name());
         assertThat(response.getState()).isNull();
         assertThat(response.getErrors()).isNullOrEmpty();
     }
@@ -67,7 +67,7 @@ class StartPossessionClaimAgainTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(answer(YesOrNo.NO));
 
         // Then
-        verifyNoInteractions(draftCaseDataService);
+        verifyNoInteractions(claimDraftStore);
         assertThat(response.getState()).isNull();
     }
 
@@ -77,7 +77,7 @@ class StartPossessionClaimAgainTest extends BaseEventTest {
         callSubmitHandler(PCSCase.builder().build());
 
         // Then
-        verifyNoInteractions(draftCaseDataService);
+        verifyNoInteractions(claimDraftStore);
     }
 
     private static PCSCase answer(YesOrNo answer) {

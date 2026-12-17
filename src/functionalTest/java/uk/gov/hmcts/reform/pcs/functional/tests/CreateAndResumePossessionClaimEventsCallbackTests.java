@@ -72,8 +72,7 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
             "/responses/createPossessionClaim-submitEventCallbackResponse.json");
 
         String caseData = "case_details.case_data.";
-        apiSteps.theResponseBodyStringMatches(caseData + "claimTaskListShown", "Yes");
-        apiSteps.theResponseBodyStringMatches(caseData + "claimTaskListResuming", "No");
+        apiSteps.theResponseBodyStringMatches(caseData + "resumePossessionClaimTaskListShown", "Yes");
         apiSteps.theResponseBodyStringMatches(caseData + "aboutYouStatus", "AVAILABLE");
         apiSteps.theResponseBodyStringMatches(
             caseData + "aboutYouEntryPage", "(claimMadeForPage|claimantInformation)");

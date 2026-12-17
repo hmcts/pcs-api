@@ -10,7 +10,4 @@ public abstract class ClaimDraftDetailsDraftMixIn {
 
     @JsonIgnore
     private String claimSummaryMarkdown;
-
-    @JsonIgnore
-    private ClaimTaskListFields taskList;
 }

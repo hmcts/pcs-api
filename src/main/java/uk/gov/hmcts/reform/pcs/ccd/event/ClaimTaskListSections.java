@@ -2,40 +2,31 @@ package uk.gov.hmcts.reform.pcs.ccd.event;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import uk.gov.hmcts.reform.pcs.ccd.CaseType;
+import uk.gov.hmcts.reform.pcs.ccd.common.TaskListSectionDeclaration;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimSummaryPage;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListTab;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
 import static uk.gov.hmcts.ccd.sdk.type.YesOrNo.YES;
-import static uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage.PAGE_ID;
 import static uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.OccupationLicenceDetailsWalesPage.OCCUPATION_CONTRACT_DETAILS;
 
 /**
- * The task list sections of the legal representative's make a claim event. Each call returns a new section,
- * which collects its pages as they are added to the event.
+ * The task list sections of the legal representative's make a claim event. The event declares each one where its
+ * pages start, and the SDK collects the pages that follow it.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ClaimTaskListSections {
 
-    public static final TaskListTab.Wording WORDING = new TaskListTab.Wording(
-        "Provide more details about your claim",
-        "Your answers will be saved from this point so you can return to your draft later.",
-        "Resume claim",
-        "You've already answered some questions about this claim.",
-        "Start again",
-        "Cancel");
+    public static final String TAB_ID = "nextSteps";
+    public static final String ABOUT_YOU = "about-you";
+    public static final String CHECK_AND_SUBMIT = "check-and-submit";
 
-    private static final String ABOUT_YOU = "about-you";
     private static final String TENANCY = "tenancy-and-grounds";
     private static final String NOTICE = "notice";
     private static final String YOUR_CLAIM = "1. Your claim";
@@ -62,52 +53,39 @@ public final class ClaimTaskListSections {
     private static final String DOCUMENTS_CHECKLIST = "documentsYouveUploadedChecklist";
     private static final String STATEMENT_OF_TRUTH = "statementOfTruth";
 
-    /**
-     * The task list of the make a claim event, as the case tab shows it. The event adds the same sections to its
-     * own task list as it adds their pages.
-     */
-    public static TaskList<PCSCase> taskList() {
-        TaskList<PCSCase> taskList = new TaskList<>(
-            CaseType.getJurisdictionId(), CaseType.getCaseType(), EventId.resumePossessionClaim.name());
-        List.of(aboutYou(), aboutTheDefendants(), aboutTheTenancy(), aboutTheNotice(),
-                proofOfRentArrears(data -> true), circumstances(), uploadDocuments(), checkYourAnswersAndSubmit())
-            .forEach(taskList::addSection);
-        return taskList;
+    public static TaskListSectionDeclaration aboutYou() {
+        return new TaskListSectionDeclaration(ABOUT_YOU, "About you and your contact preferences", section -> section
+            .group(YOUR_CLAIM)
+            .entryPage(data -> FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(data)
+                ? ClaimMadeForPage.PAGE_ID : CLAIMANT_INFORMATION)
+            .completedBy(CONTACT_PREFERENCES));
     }
 
-    static TaskListSection<PCSCase> aboutYou() {
-        return TaskListSection.<PCSCase>builder(ABOUT_YOU, "About you and your contact preferences", YOUR_CLAIM)
-            .entryPage(data -> FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(data) ? PAGE_ID
-                                                                                        : CLAIMANT_INFORMATION)
-            .terminalPages(CONTACT_PREFERENCES)
-            .build();
-    }
-
-    static TaskListSection<PCSCase> aboutTheDefendants() {
-        return TaskListSection.<PCSCase>builder("defendants", "About the defendants", YOUR_CLAIM)
+    public static TaskListSectionDeclaration aboutTheDefendants() {
+        return new TaskListSectionDeclaration("defendants", "About the defendants", section -> section
+            .group(YOUR_CLAIM)
             .requires(ABOUT_YOU)
-            .terminalPages(DEFENDANTS_DETAILS)
-            .build();
+            .completedBy(DEFENDANTS_DETAILS));
     }
 
-    static TaskListSection<PCSCase> aboutTheTenancy() {
-        return TaskListSection.<PCSCase>builder(
-                TENANCY, "About the tenancy and your grounds for possession", YOUR_CLAIM)
-            .requires(ABOUT_YOU)
-            .entryPage(data -> isWales(data) ? OCCUPATION_CONTRACT_DETAILS : TENANCY_LICENCE_DETAILS)
-            .terminalPages(MEDIATION_AND_SETTLEMENT)
-            .build();
+    public static TaskListSectionDeclaration aboutTheTenancy() {
+        return new TaskListSectionDeclaration(TENANCY, "About the tenancy and your grounds for possession",
+            section -> section
+                .group(YOUR_CLAIM)
+                .requires(ABOUT_YOU)
+                .entryPage(data -> isWales(data) ? OCCUPATION_CONTRACT_DETAILS : TENANCY_LICENCE_DETAILS)
+                .completedBy(MEDIATION_AND_SETTLEMENT));
     }
 
-    static TaskListSection<PCSCase> aboutTheNotice() {
-        return TaskListSection.<PCSCase>builder(NOTICE, "About the notice you served", YOUR_CLAIM)
+    public static TaskListSectionDeclaration aboutTheNotice() {
+        return new TaskListSectionDeclaration(NOTICE, "About the notice you served", section -> section
+            .group(YOUR_CLAIM)
             .requires(ABOUT_YOU, TENANCY)
-            .possibleTerminalPages(NOTICE_DETAILS, CHECKING_NOTICE, WALES_CHECKING_NOTICE)
+            .possibleCompletedBy(NOTICE_DETAILS, CHECKING_NOTICE, WALES_CHECKING_NOTICE)
             .entryPage(data -> isWales(data) ? WALES_CHECKING_NOTICE : CHECKING_NOTICE)
-            .terminalPages(data -> data.noticeServedForCountry() == YES
+            .completedBy(data -> data.noticeServedForCountry() == YES
                 ? Set.of(NOTICE_DETAILS)
-                : Set.of(CHECKING_NOTICE, WALES_CHECKING_NOTICE))
-            .build();
+                : Set.of(CHECKING_NOTICE, WALES_CHECKING_NOTICE)));
     }
 
     /**
@@ -115,47 +93,45 @@ public final class ClaimTaskListSections {
      *
      * @param claimsRentArrears whether the answers make the claim one for rent arrears
      */
-    static TaskListSection<PCSCase> proofOfRentArrears(Predicate<PCSCase> claimsRentArrears) {
-        return TaskListSection.<PCSCase>builder("rent-arrears", "Proof of rent arrears", YOUR_CLAIM)
+    public static TaskListSectionDeclaration proofOfRentArrears(Predicate<PCSCase> claimsRentArrears) {
+        return new TaskListSectionDeclaration("rent-arrears", "Proof of rent arrears", section -> section
+            .group(YOUR_CLAIM)
             .requires(ABOUT_YOU, TENANCY, NOTICE)
             .appliesWhen(claimsRentArrears)
             .entryPage(data -> RENT_DETAILS)
-            .terminalPages(MONEY_JUDGMENT)
-            .build();
+            .completedBy(MONEY_JUDGMENT));
     }
 
-    static TaskListSection<PCSCase> circumstances() {
-        return TaskListSection.<PCSCase>builder("circumstances", "Circumstances", YOUR_CLAIM)
+    public static TaskListSectionDeclaration circumstances() {
+        return new TaskListSectionDeclaration("circumstances", "Circumstances", section -> section
+            .group(YOUR_CLAIM)
             .requires(ABOUT_YOU)
             .entryPage(data -> CLAIMANT_CIRCUMSTANCES)
-            .terminalPages(ClaimTaskListSections::circumstancesTerminalPages)
-            .possibleTerminalPages(ADDITIONAL_REASONS, UNDERLESSEE_DETAILS, UNDERLESSEE_ENTITLED)
-            .build();
+            .completedBy(ClaimTaskListSections::circumstancesCompletingPages)
+            .possibleCompletedBy(ADDITIONAL_REASONS, UNDERLESSEE_DETAILS, UNDERLESSEE_ENTITLED));
     }
 
-    static TaskListSection<PCSCase> uploadDocuments() {
-        return TaskListSection.<PCSCase>builder("upload-documents", "Upload documents", PROVIDE_EVIDENCE)
+    public static TaskListSectionDeclaration uploadDocuments() {
+        return new TaskListSectionDeclaration("upload-documents", "Upload documents", section -> section
+            .group(PROVIDE_EVIDENCE)
             .requires(ABOUT_YOU)
             .entryPage(data -> isWales(data) ? UPLOAD_REQUIRED_DOCUMENTS_WALES : WANT_TO_UPLOAD_DOCUMENTS)
-            .terminalPages(ClaimTaskListSections::uploadTerminalPages)
-            .possibleTerminalPages(DOCUMENTS_CHECKLIST, UPLOAD_ADDITIONAL_DOCUMENTS, WANT_TO_UPLOAD_DOCUMENTS)
-            .build();
+            .completedBy(ClaimTaskListSections::uploadCompletingPages)
+            .possibleCompletedBy(DOCUMENTS_CHECKLIST, UPLOAD_ADDITIONAL_DOCUMENTS, WANT_TO_UPLOAD_DOCUMENTS));
     }
 
-    static TaskListSection<PCSCase> checkYourAnswersAndSubmit() {
-        return TaskListSection.<PCSCase>builder(
-                "check-and-submit", "Check your answers and submit", REVIEW_AND_SUBMIT)
+    public static TaskListSectionDeclaration checkYourAnswersAndSubmit() {
+        return new TaskListSectionDeclaration(CHECK_AND_SUBMIT, "Check your answers and submit", section -> section
+            .group(REVIEW_AND_SUBMIT)
             .entryPage(data -> ClaimSummaryPage.PAGE_ID)
-            .terminalPages(STATEMENT_OF_TRUTH)
-            .requiresOtherSectionsDone()
-            .build();
+            .completedBy(STATEMENT_OF_TRUTH));
     }
 
     private static boolean isWales(PCSCase data) {
         return data.getLegislativeCountry() == LegislativeCountry.WALES;
     }
 
-    private static Set<String> circumstancesTerminalPages(PCSCase data) {
+    private static Set<String> circumstancesCompletingPages(PCSCase data) {
         if (data.isPrivateLandlordCase()) {
             return Set.of(ADDITIONAL_REASONS);
         }
@@ -164,7 +140,7 @@ public final class ClaimTaskListSections {
             : Set.of(UNDERLESSEE_ENTITLED);
     }
 
-    private static Set<String> uploadTerminalPages(PCSCase data) {
+    private static Set<String> uploadCompletingPages(PCSCase data) {
         if (isWales(data)) {
             return Set.of(DOCUMENTS_CHECKLIST);
         }
@@ -173,4 +149,3 @@ public final class ClaimTaskListSections {
             : Set.of(WANT_TO_UPLOAD_DOCUMENTS);
     }
 }
-

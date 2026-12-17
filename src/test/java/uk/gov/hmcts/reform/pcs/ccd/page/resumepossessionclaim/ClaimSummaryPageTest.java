@@ -6,7 +6,7 @@ import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages;
 
 import java.util.Map;
 import java.util.function.Function;

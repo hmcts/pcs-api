@@ -1,0 +1,128 @@
+package uk.gov.hmcts.reform.pcs.ccd.tasklist;
+
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.TestClaimRoutingFlags;
+import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ClaimTaskListHooksTest {
+
+    private static final long CASE_REFERENCE = 1234L;
+
+    @Mock
+    private SecurityContextService securityContextService;
+    @Mock
+    private FeatureFlagView featureFlagView;
+
+    private ClaimTaskListHooks underTest;
+
+    @BeforeEach
+    void setUp() {
+        underTest = new ClaimTaskListHooks(securityContextService, TestClaimRoutingFlags.create(), featureFlagView);
+    }
+
+    @Test
+    void shouldUseTheTaskListForLegalRepresentatives() {
+        when(securityContextService.isCitizen()).thenReturn(false);
+
+        assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isTrue();
+    }
+
+    @Test
+    void shouldLeaveCitizensOutOfTheTaskList() {
+        when(securityContextService.isCitizen()).thenReturn(true);
+
+        assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isFalse();
+    }
+
+    @Test
+    void shouldReadTheFeatureFlagsAsTheyAreNowWhenWorkingOutTheRouting() {
+        // Given: flags the draft was saved with are out of date
+        liveFlags(VerticalYesNo.YES);
+        PCSCase data = PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.NO).build())
+            .build();
+
+        // When
+        underTest.deriveRouting(data);
+
+        // Then
+        assertThat(data.getFeatureFlags().getLrPrivateLandlordMakeAClaimEnabled()).isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
+    void shouldWorkOutTheRentSectionFromTheAnswersWhateverTheDraftsFlagSays() {
+        // Given: a saved flag that the answers no longer support, as there is no tenancy to claim rent arrears on
+        liveFlags(VerticalYesNo.YES);
+        PCSCase data = PCSCase.builder().showRentSectionPage(YesOrNo.YES).build();
+
+        // When
+        underTest.deriveRouting(data);
+
+        // Then
+        assertThat(data.getShowRentSectionPage()).isEqualTo(YesOrNo.NO);
+    }
+
+    @Test
+    void shouldNotBringBackRoutingAndFlagsTheCaseReadsLive() {
+        liveFlags(VerticalYesNo.YES);
+
+        assertThat(underTest.ignoredDraftKeys(JsonNodeFactory.instance.objectNode()))
+            .contains("resumeClaimKeepAnswers", "hasUnsubmittedCaseData", "featureFlags", "claimSummaryMarkdown");
+    }
+
+    @Test
+    void shouldKeepPrivateLandlordAnswersOutOfTheMergeWhileTheJourneyIsOff() {
+        liveFlags(VerticalYesNo.NO);
+
+        assertThat(underTest.ignoredDraftKeys(JsonNodeFactory.instance.objectNode()))
+            .contains("claimMadeFor", "clientClaimantDetails");
+    }
+
+    @Test
+    void shouldMergePrivateLandlordAnswersWhileTheJourneyIsOn() {
+        liveFlags(VerticalYesNo.YES);
+
+        Set<String> ignored = underTest.ignoredDraftKeys(JsonNodeFactory.instance.objectNode());
+
+        assertThat(ignored).doesNotContain("claimMadeFor", "clientClaimantDetails");
+    }
+
+    @Test
+    void shouldCompleteTheEventOnlyWhenTheClaimIsSubmittedAndPaidFor() {
+        assertThat(underTest.completesEvent(
+            PCSCase.builder().completionNextStep(CompletionNextStep.SUBMIT_AND_PAY_NOW).build())).isTrue();
+        assertThat(underTest.completesEvent(
+            PCSCase.builder().completionNextStep(CompletionNextStep.SAVE_IT_FOR_LATER).build())).isFalse();
+    }
+
+    @Test
+    void shouldLetAFullPayloadSubmitWithoutADraft() {
+        assertThat(underTest.submitWithoutDraftAllowed(PCSCase.builder().build())).isTrue();
+    }
+
+    private void liveFlags(VerticalYesNo privateLandlord) {
+        lenient().doAnswer(invocation -> {
+            PCSCase target = invocation.getArgument(0);
+            target.setFeatureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(privateLandlord).build());
+            return null;
+        }).when(featureFlagView).setCaseFields(org.mockito.ArgumentMatchers.any(PCSCase.class));
+    }
+}

@@ -9,9 +9,10 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
+import uk.gov.hmcts.reform.pcs.ccd.common.TaskListSectionDeclaration;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
-import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeaclaim.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalClaimantsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalReasonsForPossession;
@@ -211,10 +212,9 @@ class ResumePossessionClaimConfigurerTest {
     private PrivateLandlordOtherContractReasonsWalesPage privateLandlordOtherContractReasonsWalesPage;
 
     @Test
-    @SuppressWarnings("unchecked")
-    void shouldAddTheSectionsTheNextStepsTabIsDrawnFrom() {
+    void shouldDeclareTheSectionsTheNextStepsTabIsDrawnFrom() {
         // Given
-        SavingPageBuilder pageBuilder = mock(SavingPageBuilder.class);
+        PageBuilder pageBuilder = mock(PageBuilder.class);
         when(pageBuilder.add(any())).thenReturn(pageBuilder);
         when(pageBuilder.section(any())).thenReturn(pageBuilder);
 
@@ -222,21 +222,54 @@ class ResumePossessionClaimConfigurerTest {
         underTest.configurePages(pageBuilder);
 
         // Then
-        ArgumentCaptor<TaskListSection<PCSCase>> sections = ArgumentCaptor.forClass(TaskListSection.class);
+        ArgumentCaptor<TaskListSectionDeclaration> sections = ArgumentCaptor.forClass(TaskListSectionDeclaration.class);
         Mockito.verify(pageBuilder, Mockito.atLeastOnce()).section(sections.capture());
         assertThat(sections.getAllValues())
-            .extracting(TaskListSection::getId, TaskListSection::getTitle, TaskListSection::getGroup)
-            .containsExactlyElementsOf(ClaimTaskListSections.taskList().getSections().stream()
-                                           .map(section -> tuple(section.getId(), section.getTitle(),
-                                                                 section.getGroup()))
-                                           .toList());
+            .extracting(TaskListSectionDeclaration::id, TaskListSectionDeclaration::title,
+                        declaration -> built(declaration).getGroup())
+            .containsExactly(
+                tuple("about-you", "About you and your contact preferences", "1. Your claim"),
+                tuple("defendants", "About the defendants", "1. Your claim"),
+                tuple("tenancy-and-grounds", "About the tenancy and your grounds for possession", "1. Your claim"),
+                tuple("notice", "About the notice you served", "1. Your claim"),
+                tuple("rent-arrears", "Proof of rent arrears", "1. Your claim"),
+                tuple("circumstances", "Circumstances", "1. Your claim"),
+                tuple("upload-documents", "Upload documents", "2. Provide evidence"),
+                tuple("check-and-submit", "Check your answers and submit", "3. Review and submit"));
+    }
+
+    @Test
+    void shouldMakeTheRentArrearsSectionApplyWhenTheRoutingFlagsSayTheClaimIsForRentArrears() {
+        // Given
+        PageBuilder pageBuilder = mock(PageBuilder.class);
+        when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
+        PCSCase caseData = PCSCase.builder().build();
+        when(claimRoutingFlags.claimsRentArrears(caseData)).thenReturn(true);
+
+        // When
+        underTest.configurePages(pageBuilder);
+
+        // Then
+        ArgumentCaptor<TaskListSectionDeclaration> sections = ArgumentCaptor.forClass(TaskListSectionDeclaration.class);
+        Mockito.verify(pageBuilder, Mockito.atLeastOnce()).section(sections.capture());
+        TaskListSection<PCSCase> rentArrears = sections.getAllValues().stream()
+            .filter(declaration -> declaration.id().equals("rent-arrears"))
+            .map(ResumePossessionClaimConfigurerTest::built).findFirst().orElseThrow();
+        assertThat(rentArrears.appliesTo(caseData)).isTrue();
+    }
+
+    private static TaskListSection<PCSCase> built(TaskListSectionDeclaration declaration) {
+        TaskListSection.Builder<PCSCase> builder = TaskListSection.builder(declaration.id(), declaration.title());
+        declaration.rules().accept(builder);
+        return builder.build();
     }
 
     @Test
     @SuppressWarnings("squid:S5961")
     void shouldConfigurePagesInCorrectOrder() {
         // Given
-        SavingPageBuilder pageBuilder = mock(SavingPageBuilder.class);
+        PageBuilder pageBuilder = mock(PageBuilder.class);
         when(pageBuilder.add(any())).thenReturn(pageBuilder);
         when(pageBuilder.section(any())).thenReturn(pageBuilder);
 
@@ -249,8 +282,8 @@ class ResumePossessionClaimConfigurerTest {
         Mockito.verify(pageBuilder, Mockito.atLeastOnce()).add(pageCaptor.capture());
         AtomicInteger verificationCount = new AtomicInteger(0);
 
-        verifyAndCount(inOrder, pageBuilder, resumeClaim, verificationCount);
         verifySection(inOrder, pageBuilder, "About you and your contact preferences");
+        verifyAndCount(inOrder, pageBuilder, resumeClaim, verificationCount);
         verifyAndCount(inOrder, pageBuilder, claimMadeForPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, LitigationFriendNotEligible.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, claimantInformationPage, verificationCount);
@@ -335,8 +368,8 @@ class ResumePossessionClaimConfigurerTest {
         verifyNoMoreInteractions(pageBuilder);
     }
 
-    private static void verifySection(InOrder inOrder, SavingPageBuilder pageBuilder, String title) {
-        inOrder.verify(pageBuilder).section(argThat(section -> title.equals(section.getTitle())));
+    private static void verifySection(InOrder inOrder, PageBuilder pageBuilder, String title) {
+        inOrder.verify(pageBuilder).section(argThat(section -> title.equals(section.title())));
     }
 
 }

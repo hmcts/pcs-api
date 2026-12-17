@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimDraftStore;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.startPossessionClaimAgain;
@@ -28,7 +28,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.startPossessionClaimAgai
 @AllArgsConstructor
 public class StartPossessionClaimAgain implements CCDConfig<PCSCase, State, UserRole> {
 
-    private final DraftCaseDataService draftCaseDataService;
+    private final ClaimDraftStore claimDraftStore;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -57,7 +57,7 @@ public class StartPossessionClaimAgain implements CCDConfig<PCSCase, State, User
         }
 
         long caseReference = eventPayload.caseReference();
-        draftCaseDataService.resetUnsubmittedCaseData(caseReference, resumePossessionClaim);
+        claimDraftStore.reset(caseReference, resumePossessionClaim.name());
         log.info("Emptied the draft claim answers for case {}", caseReference);
 
         return SubmitResponse.defaultResponse();

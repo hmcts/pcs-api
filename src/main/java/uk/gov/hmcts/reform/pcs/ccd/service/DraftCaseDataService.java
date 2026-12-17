@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 @Service
 @Slf4j
@@ -86,6 +87,18 @@ public class DraftCaseDataService {
                 .or(() -> adoptUserKeyedDraft(caseReference, eventId, userId, orgId)))
             .orElseGet(() -> draftCaseDataRepository
                 .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId));
+    }
+
+    private Optional<DraftCaseDataEntity> findDraftForUpdate(long caseReference, EventId eventId, String userId,
+                                                             Optional<String> organisationId) {
+        return organisationId
+            .map(orgId -> draftCaseDataRepository.lockByOrganisation(caseReference, eventId, orgId)
+                .or(() -> draftCaseDataRepository.lockByUser(caseReference, eventId, userId)
+                    .map(draft -> {
+                        draft.setOrganisationId(orgId);
+                        return draft;
+                    })))
+            .orElseGet(() -> draftCaseDataRepository.lockByUser(caseReference, eventId, userId));
     }
 
     /** Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. */
@@ -410,16 +423,6 @@ public class DraftCaseDataService {
                                               .eventId(eventId).build(), eventData);
     }
 
-    /**
-     * Patches the draft as above, and records {@code changes} with it in the same write.
-     */
-    public <T> void patchUnsubmittedEventData(long caseReference, T eventData, EventId eventId,
-                                              DraftChanges changes) {
-
-        Objects.requireNonNull(eventData, "eventData must not be null");
-        patchUnsubmittedCaseData(caseReference, eventId, writeCaseDataJson(eventData), changes);
-    }
-
     public <T> void patchUnsubmittedEventData(long caseReference, T eventData, EventId eventId, UUID partyId,
                                               String legalRepresentativeOrganisationId) {
 
@@ -435,7 +438,6 @@ public class DraftCaseDataService {
             DraftCaseData.builder().caseReference(caseReference).eventId(eventId).partyId(partyId)
                 .organisationId(legalRepresentativeOrganisationId).build(),
             patchEventDataJson,
-            DraftChanges.NONE,
             () -> draftCaseDataRepository
                 .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyId(
                     caseReference, eventId, legalRepresentativeOrganisationId, partyId
@@ -447,62 +449,55 @@ public class DraftCaseDataService {
     }
 
     public void patchUnsubmittedCaseData(long caseReference, EventId eventId, String patchEventDataJson) {
-        patchUnsubmittedCaseData(caseReference, eventId, patchEventDataJson, DraftChanges.NONE);
-    }
-
-    public void patchUnsubmittedCaseData(long caseReference, EventId eventId, String patchEventDataJson,
-                                         DraftChanges changes) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
         retryingLastWriteWins(() -> patchInternal(
             DraftCaseData.builder().caseReference(caseReference).eventId(eventId).userId(userId).build(),
             patchEventDataJson,
-            changes,
             () -> findDraft(caseReference, eventId, userId, organisationId),
             () -> createNewDraft(
-                caseReference, eventId, userId, applyChanges(patchEventDataJson, changes), organisationId
+                caseReference, eventId, userId, patchEventDataJson, organisationId
             )
         ));
     }
 
-    private String mergeCaseDataJson(String baseCaseDataJson, String patchCaseDataJson, DraftChanges changes) {
+    private String mergeCaseDataJson(String baseCaseDataJson, String patchCaseDataJson) {
         try {
-            String base = changes.replacedKeys().isEmpty()
-                ? baseCaseDataJson
-                : draftCaseJsonMerger.removeKeys(baseCaseDataJson, changes.replacedKeys());
-            return applyChanges(draftCaseJsonMerger.mergeJson(base, patchCaseDataJson), changes);
+            return draftCaseJsonMerger.mergeJson(baseCaseDataJson, patchCaseDataJson);
         } catch (IOException e) {
             log.error("Unable to merge case data patch JSON", e);
             throw new UnsubmittedDataException("Failed to update draft case data", e);
         }
     }
 
-    private String applyChanges(String caseDataJson, DraftChanges changes) {
-        if (changes.isEmpty()) {
-            return caseDataJson;
-        }
-        try {
-            return draftCaseJsonMerger.applyChanges(caseDataJson, changes);
-        } catch (IOException e) {
-            log.error("Unable to record changes on draft case data JSON", e);
-            throw new UnsubmittedDataException("Failed to update draft case data", e);
-        }
+    /**
+     * Rewrites the current user's, or their organisation's, draft from its stored JSON, or from an empty draft
+     * when there is none. The draft row is locked until the surrounding transaction ends, so concurrent
+     * updates are applied one after the other and none is lost.
+     */
+    public void updateUnsubmittedCaseData(long caseReference, EventId eventId, UnaryOperator<String> update) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        transactionTemplate.executeWithoutResult(status -> {
+            Optional<DraftCaseDataEntity> existing = findDraftForUpdate(caseReference, eventId, userId, organisationId);
+            DraftCaseDataEntity draft = existing.orElseGet(
+                () -> createNewDraft(caseReference, eventId, userId, "{}", organisationId));
+            draft.setCaseData(update.apply(draft.getCaseData()));
+            draftCaseDataRepository.saveAndFlush(draft);
+        });
     }
 
-    /**
-     * Empties the draft, keeping it in place so the claim still has one: a submit made from a stale page is then
-     * refused as having no progress, rather than built from the answers of its last pages.
-     */
+    /** Empties an existing draft, leaving it in place; there is nothing to do when there is none. */
     public void resetUnsubmittedCaseData(long caseReference, EventId eventId) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
 
-        retryingLastWriteWins(() -> {
-            DraftCaseDataEntity draft = findDraft(caseReference, eventId, userId, organisationId)
-                .orElseGet(() -> createNewDraft(caseReference, eventId, userId, "{}", organisationId));
-            draft.setCaseData("{}");
-            return draftCaseDataRepository.save(draft);
-        });
+        transactionTemplate.executeWithoutResult(status ->
+            findDraftForUpdate(caseReference, eventId, userId, organisationId).ifPresent(draft -> {
+                draft.setCaseData("{}");
+                draftCaseDataRepository.saveAndFlush(draft);
+            }));
     }
 
     @Transactional
@@ -784,7 +779,6 @@ public class DraftCaseDataService {
 
     private DraftCaseDataEntity patchInternal(DraftCaseData draftCaseData,
                                String patchEventDataJson,
-                               DraftChanges changes,
                                Supplier<Optional<DraftCaseDataEntity>> findDraft,
                                Supplier<DraftCaseDataEntity> createDraft) {
 
@@ -795,7 +789,7 @@ public class DraftCaseDataService {
                         ? "Updating existing draft for organisationId=" + draftCaseData.getOrganisationId() :
                         "Updating existing draft for userId=" + draftCaseData.getUserId());
                 existingDraft.setCaseData(
-                    mergeCaseDataJson(existingDraft.getCaseData(), patchEventDataJson, changes)
+                    mergeCaseDataJson(existingDraft.getCaseData(), patchEventDataJson)
                 );
                 return existingDraft;
             })

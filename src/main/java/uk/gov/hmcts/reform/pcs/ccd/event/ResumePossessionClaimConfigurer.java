@@ -147,8 +147,8 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
     @Override
     public void configurePages(PageBuilder pageBuilder) {
         pageBuilder
-            .add(resumeClaim)
             .section(aboutYou())
+            .add(resumeClaim)
             .add(claimMadeForPage)
             .add(new LitigationFriendNotEligible())
             .add(claimantInformationPage)

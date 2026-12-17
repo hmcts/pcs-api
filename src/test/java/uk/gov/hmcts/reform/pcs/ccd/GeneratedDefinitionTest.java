@@ -206,7 +206,8 @@ class GeneratedDefinitionTest {
 
     /** The task list is chrome for the make a claim task list, readable wherever its tab is. */
     private static boolean isTaskListField(String tabAndField) {
-        return tabAndField.matches("nextSteps/(taskList_.*|claimTaskList.*|[a-zA-Z]+(Status|EntryPage))");
+        return tabAndField.matches(
+            "nextSteps/(taskList_.*|resumePossessionClaimTaskListShown|[a-zA-Z]+(Status|EntryPage))");
     }
 
     @Test
@@ -219,8 +220,8 @@ class GeneratedDefinitionTest {
 
         List<JsonNode> labels = rows.stream()
             .filter(row -> row.get("CaseFieldID").asText().startsWith("taskList_")).toList();
-        // eight sections with four statuses, two intros, three group headings, start again and cancel
-        assertThat(labels).hasSize(8 * 4 + 2 + 3 + 2);
+        // eight sections with four statuses, three group headings, two intros, start again and cancel
+        assertThat(labels).hasSize(8 * 4 + 3 + 2 + 2);
 
         for (JsonNode row : rows) {
             String id = row.get("CaseFieldID").asText();
@@ -250,7 +251,7 @@ class GeneratedDefinitionTest {
         }
         assertThat(rows.stream().filter(row -> row.get("CaseFieldID").asText().equals("nextStepsMarkdownLabel"))
                        .findFirst().orElseThrow().path("FieldShowCondition").asText())
-            .isEqualTo("claimTaskListShown!=\"Yes\"");
+            .isEqualTo("resumePossessionClaimTaskListShown!=\"Yes\"");
     }
 
     @Test

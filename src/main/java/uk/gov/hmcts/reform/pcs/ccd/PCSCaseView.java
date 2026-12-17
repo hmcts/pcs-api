@@ -9,8 +9,6 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimTaskListFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -25,11 +23,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseTitleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.CaseFileDocumentDeduplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.legalrepresentative.LegalRepresentativeSummaryService;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.SectionStatus;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListTab;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskStatus;
 import uk.gov.hmcts.reform.pcs.ccd.view.AlternativesToPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.AsbProhibitedConductView;
 import uk.gov.hmcts.reform.pcs.ccd.view.BreathingSpaceSummaryView;
@@ -125,8 +118,6 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final ClaimFeeView claimFeeView;
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
     private final EnforcementEventShowConditionsView enforcementEventShowConditionsView;
-    private final TaskListRegistry taskListRegistry;
-    private final DraftProgressService draftProgressService;
 
     /**
      * Invoked by CCD to load PCS cases by reference.
@@ -142,20 +133,23 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         boolean hasUnsubmittedCaseData = caseHasUnsubmittedData(caseReference, state);
         PcsCaseEntity pcsCaseEntity = submittedCase.pcsCaseEntity();
 
-        Optional<PCSCase> draft = hasUnsubmittedCaseData
-            ? draftCaseDataService.getUnsubmittedCaseData(caseReference, resumePossessionClaim)
-            : Optional.empty();
-        final Optional<List<SectionStatus<PCSCase>>> taskListStatuses =
-            taskListStatuses(caseReference, state, pcsCase, draft);
-        draft.ifPresentOrElse(
-            draftAnswers -> caseTabView.setDraftCaseTabFields(pcsCase, draftAnswers, pcsCaseEntity),
-            () -> caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity)
-        );
+        if (hasUnsubmittedCaseData) {
+            draftCaseDataService
+                .getUnsubmittedCaseData(caseReference, resumePossessionClaim)
+                .ifPresentOrElse(
+                    draft -> {
+                        caseTabView.setDraftCaseTabFields(pcsCase, draft, pcsCaseEntity);
+                        },
+                    () -> caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity)
+                );
+        } else {
+            caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity);
+        }
         breathingSpaceSummaryView.setCaseFields(pcsCase, caseReference);
 
         caseFileDocumentDeduplicationService.removeDocumentsAlreadyPresentInOtherCaseFields(pcsCase);
 
-        setMarkdownFields(pcsCase, caseReference, hasUnsubmittedCaseData, taskListStatuses);
+        setMarkdownFields(pcsCase, caseReference, hasUnsubmittedCaseData);
         enforcementOrderMediator.handleEnforcementRequirements(submittedCase.pcsCaseEntity(), pcsCase);
 
         enforcementOrderView.setCaseFields(pcsCase, caseReference, state);
@@ -275,14 +269,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         pcsCase.setParties(mapAndWrapParties(pcsCaseEntity.getParties()));
     }
 
-    private void setMarkdownFields(PCSCase pcsCase, long caseReference, boolean hasUnsubmittedCaseData,
-                                   Optional<List<SectionStatus<PCSCase>>> taskListStatuses) {
+    private void setMarkdownFields(PCSCase pcsCase, long caseReference, boolean hasUnsubmittedCaseData) {
         pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase, caseReference));
-
-        if (taskListStatuses.isPresent()) {
-            setTaskListFields(pcsCase, taskListStatuses.get());
-            return;
-        }
 
         if (hasUnsubmittedCaseData) {
             pcsCase.setNextStepsMarkdown("""
@@ -316,42 +304,6 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
                                              </p>
                                              """.formatted(resumePossessionClaim));
         }
-    }
-
-    /**
-     * The section statuses of the task list, when it is shown. They are read before the case tab views fill
-     * view-only values into the answers, so the tab agrees with whether the claim can be submitted.
-     */
-    private Optional<List<SectionStatus<PCSCase>>> taskListStatuses(long caseReference, State state, PCSCase pcsCase,
-                                                                    Optional<PCSCase> draft) {
-        boolean showTaskList = State.AWAITING_SUBMISSION_TO_HMCTS == state && !securityContextService.isCitizen();
-        if (!showTaskList || taskListRegistry.find(resumePossessionClaim).isEmpty()) {
-            return Optional.empty();
-        }
-        PCSCase answers = draft
-            .<PCSCase>map(draftAnswers -> draftAnswers.toBuilder()
-                .legislativeCountry(pcsCase.getLegislativeCountry())
-                .featureFlags(pcsCase.getFeatureFlags())
-                .build())
-            .orElse(pcsCase);
-        return Optional.of(draftProgressService.sectionStatuses(caseReference, resumePossessionClaim, answers));
-    }
-
-    /**
-     * The task list is drawn on the Next steps tab from fixed labels, which these fields choose between.
-     */
-    private void setTaskListFields(PCSCase pcsCase, List<SectionStatus<PCSCase>> statuses) {
-        ClaimTaskListFields fields = new ClaimTaskListFields();
-        TaskListTab.apply(TaskListTab.values(statuses), fields);
-        fields.setClaimTaskListShown(YesOrNo.YES);
-        fields.setClaimTaskListResuming(YesOrNo.from(statuses.stream().anyMatch(
-            status -> status.status() == TaskStatus.IN_PROGRESS || status.status() == TaskStatus.DONE)));
-
-        ClaimDraftDetails details = pcsCase.getClaimDraftDetails() != null
-            ? pcsCase.getClaimDraftDetails()
-            : new ClaimDraftDetails();
-        details.setTaskList(fields);
-        pcsCase.setClaimDraftDetails(details);
     }
 
     private Optional<PartyEntity> findPartyForCurrentUser(PcsCaseEntity pcsCaseEntity) {

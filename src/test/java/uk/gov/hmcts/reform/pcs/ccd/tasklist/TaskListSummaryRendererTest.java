@@ -5,7 +5,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages.AnswerField;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages.AnswerField;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
@@ -14,8 +17,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class TaskListSummaryRendererTest {
 
@@ -26,14 +32,17 @@ class TaskListSummaryRendererTest {
     private final Map<String, List<AnswerField>> pageFields = new HashMap<>();
     private final Map<String, String> pageShowConditions = new HashMap<>();
     private final Map<String, String> pageLabels = new HashMap<>();
+    private final List<TaskListSection<PCSCase>> sections = new ArrayList<>();
     private TaskList<PCSCase> taskList;
     private ObjectNode answers;
 
     @BeforeEach
+    @SuppressWarnings("unchecked")
     void setUp() {
-        taskList = new TaskList<>("PCS", "PCS", "event");
-        taskList.setEventPages(() -> new EventPages(
-            Map.of(), pageShowConditions, Map.of(), pageFields, pageLabels));
+        taskList = mock(TaskList.class);
+        when(taskList.getSections()).thenReturn(sections);
+        when(taskList.getEventPages()).thenReturn(new EventPages(
+            Map.of(), pageShowConditions, Map.of(), pageFields, Set.of(), null));
         answers = objectMapper.createObjectNode();
     }
 
@@ -327,11 +336,11 @@ class TaskListSummaryRendererTest {
     @Test
     void shouldLeaveOutSectionsThatDoNotApply() {
         // Given
-        TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder("one", "Section", "Group")
+        TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder("one", "Section")
             .appliesWhen(data -> false)
             .build();
         section.addPage("page");
-        taskList.addSection(section);
+        sections.add(section);
         field("page", "claimDueToRentArrears", "Rent arrears?");
         answers.put("claimDueToRentArrears", "Yes");
 
@@ -367,15 +376,15 @@ class TaskListSummaryRendererTest {
     }
 
     private String render() {
-        return underTest.render(taskList, PCSCase.builder().build(), answers);
+        return underTest.render(taskList, pageLabels, PCSCase.builder().build(), answers);
     }
 
     private void section(String id, String title, String... pageIds) {
-        TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder(id, title, "Group").build();
+        TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder(id, title).build();
         for (String pageId : pageIds) {
             section.addPage(pageId);
         }
-        taskList.addSection(section);
+        sections.add(section);
     }
 
     private void field(String page, String id, String label) {

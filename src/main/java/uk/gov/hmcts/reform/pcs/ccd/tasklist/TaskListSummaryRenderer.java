@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -16,7 +17,12 @@ import uk.gov.hmcts.ccd.sdk.type.FieldType;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.annotation.JacksonMoneyGBP;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages.AnswerField;
+import uk.gov.hmcts.ccd.sdk.tasklist.AnswerValues;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages.AnswerField;
+import uk.gov.hmcts.ccd.sdk.tasklist.ShowConditionEvaluator;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
@@ -81,11 +87,12 @@ public class TaskListSummaryRenderer {
     /**
      * Renders the answers of the sections that apply to {@code data}.
      *
+     * @param pageLabels the label of each page, which names a question that has none of its own
      * @param data the case data, which decides which sections apply
      * @param answers {@code data} as JSON, which decides which pages and questions are shown
      * @return the summary, or an empty string when nothing has been answered
      */
-    public <T> String render(TaskList<T> taskList, T data, JsonNode answers) {
+    public <T> String render(TaskList<T> taskList, Map<String, String> pageLabels, T data, JsonNode answers) {
         EventPages pages = taskList.getEventPages();
         Set<String> hiddenPages = pages.hiddenPages(answers, Set.of());
         Map<String, Slot> slots = slotsOf(objectMapper.constructType(data.getClass()));
@@ -106,7 +113,7 @@ public class TaskListSummaryRenderer {
                         continue;
                     }
                     List<Row> fieldRows = rowsOf(field, slots.get(field.id()), answers,
-                                                 pages.pageLabel(pageId));
+                                                 pageLabels.getOrDefault(pageId, ""));
                     if (!fieldRows.isEmpty()) {
                         listed.add(field.id());
                         rows.addAll(fieldRows);
@@ -115,11 +122,15 @@ public class TaskListSummaryRenderer {
             }
             if (!rows.isEmpty()) {
                 html.append("<h2 class=\"govuk-heading-m\">")
-                    .append(TaskListHtml.escape(section.getTitle())).append("</h2>\n");
+                    .append(escape(section.getTitle())).append("</h2>\n");
                 html.append(listHtml(rows, "govuk-summary-list"));
             }
         }
         return html.toString();
+    }
+
+    private static String escape(String text) {
+        return HtmlUtils.htmlEscape(text, "UTF-8");
     }
 
     private static boolean isShown(AnswerField field, JsonNode answers) {
@@ -139,7 +150,7 @@ public class TaskListSummaryRenderer {
             return List.of();
         }
         String label = labelHtml(field.label(), answers);
-        return List.of(new Row(label == null ? TaskListHtml.escape(fallbackLabel) : label, valueHtml));
+        return List.of(new Row(label == null ? escape(fallbackLabel) : label, valueHtml));
     }
 
     /**
@@ -158,11 +169,11 @@ public class TaskListSummaryRenderer {
             if (AnswerValues.isEmpty(value) || !value.isValueNode()) {
                 return null;
             }
-            html.append(TaskListHtml.escape(label.substring(end, matcher.start())))
-                .append(TaskListHtml.escape(value.asText()));
+            html.append(escape(label.substring(end, matcher.start())))
+                .append(escape(value.asText()));
             end = matcher.end();
         }
-        return html.append(TaskListHtml.escape(label.substring(end))).toString();
+        return html.append(escape(label.substring(end))).toString();
     }
 
     private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members, JsonNode answers) {
@@ -246,11 +257,11 @@ public class TaskListSummaryRenderer {
 
     private String knownObjectText(JsonNode value) {
         if (value.has("document_filename")) {
-            return TaskListHtml.escape(value.get("document_filename").asText());
+            return escape(value.get("document_filename").asText());
         }
         if (value.has("AddressLine1") || value.has("PostCode")) {
             AddressUK address = objectMapper.convertValue(value, AddressUK.class);
-            return TaskListHtml.escape(addressFormatter.formatMediumAddress(address, ", "));
+            return escape(addressFormatter.formatMediumAddress(address, ", "));
         }
         if (value.has("value") && (value.has("list_items") || value.has("listItems"))) {
             return chosenLabels(value.get("value"));
@@ -271,7 +282,7 @@ public class TaskListSummaryRenderer {
 
     private static String labelOf(JsonNode element) {
         JsonNode label = element.isObject() ? element.get("label") : element;
-        return label == null || label.isNull() ? "" : TaskListHtml.escape(label.asText());
+        return label == null || label.isNull() ? "" : escape(label.asText());
     }
 
     private String leafText(Slot slot, JsonNode value) {
@@ -279,13 +290,13 @@ public class TaskListSummaryRenderer {
         String text = value.asText();
         try {
             if (slot.money()) {
-                return TaskListHtml.escape(moneyFormatter.formatFee(new BigDecimal(text).movePointLeft(2)));
+                return escape(moneyFormatter.formatFee(new BigDecimal(text).movePointLeft(2)));
             }
             if (raw == YesOrNo.class || raw == Boolean.class || raw == boolean.class) {
                 return "yes".equalsIgnoreCase(text) || "true".equalsIgnoreCase(text) ? "Yes" : "No";
             }
             if (raw.isEnum()) {
-                return TaskListHtml.escape(enumLabel(objectMapper.convertValue(value, raw)));
+                return escape(enumLabel(objectMapper.convertValue(value, raw)));
             }
             if (raw == LocalDate.class) {
                 return LocalDate.parse(text).format(DATE);
@@ -294,9 +305,9 @@ public class TaskListSummaryRenderer {
                 return LocalDateTime.parse(text).format(DATE_TIME);
             }
         } catch (DateTimeParseException | IllegalArgumentException e) {
-            return TaskListHtml.escape(text);
+            return escape(text);
         }
-        return TaskListHtml.escape(text).replace("\r\n", "\n").replace("\n", LINE_BREAK);
+        return escape(text).replace("\r\n", "\n").replace("\n", LINE_BREAK);
     }
 
     private static String enumLabel(Object constant) {

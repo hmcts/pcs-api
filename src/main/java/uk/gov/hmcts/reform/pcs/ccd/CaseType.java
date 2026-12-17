@@ -9,9 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AccessProfile;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections;
-import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListTab;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimNextStepsTab;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
@@ -123,10 +121,9 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         TabBuilder<PCSCase, AccessProfile> nextSteps = builder.tab("nextSteps", "Next steps")
             .showCondition(ShowConditions.stateEquals(AWAITING_SUBMISSION_TO_HMCTS))
-            .label("nextStepsMarkdownLabel", TaskListTab.whenNotShown(), "${nextStepsMarkdown}")
+            .label("nextStepsMarkdownLabel", ClaimNextStepsTab.WHEN_NOT_SHOWN, "${nextStepsMarkdown}")
             .field("nextStepsMarkdown", NEVER_SHOW);
-        TaskListTab.addTo(nextSteps, ClaimTaskListSections.taskList(), ClaimTaskListSections.WORDING,
-                          EventId.startPossessionClaimAgain.name());
+        ClaimNextStepsTab.addTo(nextSteps);
 
         buildCasePartiesTab(builder);
 

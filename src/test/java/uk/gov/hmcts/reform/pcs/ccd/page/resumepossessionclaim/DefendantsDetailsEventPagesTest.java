@@ -7,8 +7,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantValidator;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages.AnswerField;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.EventPages.AnswerField;
 
 import java.util.List;
 
@@ -38,8 +38,13 @@ class DefendantsDetailsEventPagesTest extends BasePageTest {
 
     @Test
     void shouldTreatTheNestedAddressAsAMemberTheUserCanAnswer() {
-        assertThat(pages.editableMembers("defendant1").orElseThrow()).contains("correspondenceAddress");
-        assertThat(pages.editableMembers("additionalDefendants").orElseThrow()).contains("correspondenceAddress");
+        assertThat(memberIds(pages.editableMembers("defendant1").orElseThrow())).contains("correspondenceAddress");
+        assertThat(memberIds(pages.editableMembers("additionalDefendants").orElseThrow()))
+            .contains("correspondenceAddress");
+    }
+
+    private static List<String> memberIds(List<AnswerField> members) {
+        return members.stream().map(AnswerField::id).toList();
     }
 
     private static List<String> memberIds(List<AnswerField> fields, String id) {

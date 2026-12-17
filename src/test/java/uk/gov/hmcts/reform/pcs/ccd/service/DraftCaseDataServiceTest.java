@@ -32,7 +32,6 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -844,28 +843,6 @@ class DraftCaseDataServiceTest {
     }
 
     @Test
-    void shouldEmptyTheOrganisationsDraftInPlaceWhenResetting() {
-        // Given
-        DraftCaseDataEntity draft = new DraftCaseDataEntity();
-        draft.setCaseData("{\"noticeServed\":\"YES\"}");
-        when(securityContextService.getCurrentUserDetails())
-            .thenReturn(UserInfo.builder().uid(USER_ID).build());
-        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
-        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
-        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
-            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.of(draft));
-
-        // When
-        underTest.resetUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
-
-        // Then
-        verify(draftCaseDataRepository).save(draft);
-        assertThat(draft.getCaseData()).isEqualTo("{}");
-        verify(draftCaseDataRepository, never()).deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
-            anyLong(), any(), any());
-    }
-
-    @Test
     void shouldKeepDraftPrivateToTheUserWhenTheyHaveNoOrganisation() {
         // Given a citizen, who belongs to no organisation
         when(securityContextService.getCurrentUserDetails())
@@ -1208,43 +1185,6 @@ class DraftCaseDataServiceTest {
     }
 
     @Test
-    void shouldApplyChangesToMergedJsonWhenPatchingExistingDraft() throws JsonProcessingException {
-        // Given
-        PCSCase newCaseData = mock(PCSCase.class);
-        when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
-        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of("/cleared"), Set.of(), Set.of());
-
-        DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
-        when(draftCaseDataEntity.getCaseData()).thenReturn("existing json");
-        when(draftCaseJsonMerger.mergeJson("existing json", "new json")).thenReturn("merged json");
-        when(draftCaseJsonMerger.applyChanges("merged json", changes)).thenReturn("merged json with changes");
-        stubUserDraft(Optional.of(draftCaseDataEntity));
-
-        // When
-        underTest.patchUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, changes);
-
-        // Then
-        verify(draftCaseDataEntity).setCaseData("merged json with changes");
-    }
-
-    @Test
-    void shouldRecordChangesOnNewDraft() throws JsonProcessingException {
-        // Given
-        PCSCase newCaseData = mock(PCSCase.class);
-        when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
-        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of(), Set.of(), Set.of());
-        when(draftCaseJsonMerger.applyChanges("new json", changes)).thenReturn("new json with pages");
-        stubUserDraft(Optional.empty());
-
-        // When
-        underTest.patchUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, changes);
-
-        // Then
-        verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
-        assertThat(unsubmittedCaseDataEntityCaptor.getValue().getCaseData()).isEqualTo("new json with pages");
-    }
-
-    @Test
     void shouldReturnSavedDraftJson() {
         // Given
         DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
@@ -1277,25 +1217,101 @@ class DraftCaseDataServiceTest {
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
     }
 
-    @Test
-    void shouldTakeReplacedKeysFromThePatchAloneWhenPatchingExistingDraft() throws JsonProcessingException {
-        // Given
-        PCSCase newCaseData = mock(PCSCase.class);
-        when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
-        DraftChanges changes = new DraftChanges(Set.of(), Set.of(), Set.of(), Set.of("reasons"));
 
-        DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
-        when(draftCaseDataEntity.getCaseData()).thenReturn("existing json");
-        when(draftCaseJsonMerger.removeKeys("existing json", Set.of("reasons"))).thenReturn("existing without");
-        when(draftCaseJsonMerger.mergeJson("existing without", "new json")).thenReturn("merged json");
-        when(draftCaseJsonMerger.applyChanges("merged json", changes)).thenReturn("merged with changes");
-        stubUserDraft(Optional.of(draftCaseDataEntity));
+    @Test
+    void shouldLockAndRewriteTheOrganisationsDraftWhenUpdating() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{\"a\":1}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.of(draft));
 
         // When
-        underTest.patchUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, changes);
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
 
         // Then
-        verify(draftCaseDataEntity).setCaseData("merged with changes");
+        assertThat(draft.getCaseData()).isEqualTo("{\"a\":1}!");
+        verify(draftCaseDataRepository).saveAndFlush(draft);
+    }
+
+    @Test
+    void shouldCreateTheDraftFromAnEmptyOneWhenUpdatingAndThereIsNone() {
+        // Given
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.empty());
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        verify(draftCaseDataRepository).saveAndFlush(unsubmittedCaseDataEntityCaptor.capture());
+        DraftCaseDataEntity created = unsubmittedCaseDataEntityCaptor.getValue();
+        assertThat(created.getCaseData()).isEqualTo("{}!");
+        assertThat(created.getOrganisationId()).isEqualTo(OWNER_ORGANISATION_ID);
+        assertThat(created.getIdamUserId()).isEqualTo(USER_ID);
+    }
+
+    @Test
+    void shouldAdoptTheUsersOwnDraftIntoTheOrganisationWhenUpdating() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.of(draft));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json);
+
+        // Then
+        assertThat(draft.getOrganisationId()).isEqualTo(OWNER_ORGANISATION_ID);
+    }
+
+    @Test
+    void shouldEmptyTheOrganisationsDraftInPlaceWhenResetting() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{\"noticeServed\":\"YES\"}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.of(draft));
+
+        // When
+        underTest.resetUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
+
+        // Then
+        verify(draftCaseDataRepository).saveAndFlush(draft);
+        assertThat(draft.getCaseData()).isEqualTo("{}");
+        verify(draftCaseDataRepository, never()).deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            anyLong(), any(), any());
+    }
+
+    @Test
+    void shouldNotCreateADraftWhenResettingAndThereIsNone() {
+        // Given
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.empty());
+
+        // When
+        underTest.resetUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
+
+        // Then
+        verify(draftCaseDataRepository, never()).saveAndFlush(any(DraftCaseDataEntity.class));
+    }
+
+    private void stubOrganisationOwner() {
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
     }
 
 }
