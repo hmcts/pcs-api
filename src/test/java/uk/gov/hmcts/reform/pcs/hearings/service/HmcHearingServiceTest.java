@@ -140,24 +140,6 @@ class HmcHearingServiceTest {
     }
 
     @Test
-    void shouldLogAndRethrowWhenGetHearingFails() {
-        FeignException.NotFound notFound = new FeignException.NotFound(
-            "not found",
-            Request.create(Request.HttpMethod.GET, "/hearing/123", Map.of(), null, StandardCharsets.UTF_8, null),
-            null,
-            null
-        );
-        when(hmcHearingApi.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
-            DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, null)).thenThrow(notFound);
-
-        assertThatThrownBy(() -> hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID)).isSameAs(notFound);
-        assertThat(logAppender.list)
-            .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
-            .containsExactly(tuple(Level.ERROR,
-                                   "HMC GET hearing failed: case 1234567890123456, hearing 123, status 404"));
-    }
-
-    @Test
     void shouldSendTheConfiguredDataStoreUrlToHmc() {
         String previewDataStore = "https://ccd-data-store-api-pcs-api-pr-1.preview.platform.hmcts.net";
         hmcHearingService.setDataStoreUrl(previewDataStore);
@@ -175,5 +157,24 @@ class HmcHearingServiceTest {
         hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID);
 
         verify(hmcHearingApi).getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, null, HEARING_ID, null);
+    }
+
+    @Test
+    void shouldLogAndRethrowWhenGetHearingFails() {
+        FeignException.NotFound notFound = new FeignException.NotFound(
+            "not found",
+            Request.create(Request.HttpMethod.GET, "/hearing/123", Map.of(), null, StandardCharsets.UTF_8, null),
+            null,
+            null
+        );
+        when(hmcHearingApi.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, DATA_STORE_URL,
+                                      HEARING_ID, null))
+            .thenThrow(notFound);
+
+        assertThatThrownBy(() -> hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID)).isSameAs(notFound);
+        assertThat(logAppender.list)
+            .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+            .containsExactly(tuple(Level.ERROR,
+                                   "HMC GET hearing failed: case 1234567890123456, hearing 123, status 404"));
     }
 }

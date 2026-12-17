@@ -5,8 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Map;
 
@@ -22,11 +20,10 @@ public class TaskCompletionService {
     private final TaskManagementApi taskManagementApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final SecurityContextService securityContextService;
-    private final FeatureToggleService featureToggleService;
 
     /** The completion for the event to run once it has committed, as the current user. */
     public Runnable complete(String taskId) {
-        if (!featureToggleService.isEnabled(FeatureFlag.CASEWORKER_WA) || taskId == null) {
+        if (taskId == null) {
             return () -> { };
         }
         String user = securityContextService.getCurrentUserAuthToken();

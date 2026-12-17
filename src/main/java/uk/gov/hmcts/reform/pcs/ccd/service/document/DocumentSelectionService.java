@@ -114,7 +114,7 @@ public class DocumentSelectionService {
             : pcsCase.getDocuments().stream()
                 .filter(Objects::nonNull)
                 .filter(document -> isInCategory(document, category))
-                .filter(document -> document.getType() != DocumentType.DEFENDANT_ACCESS_CODE)
+                .filter(document -> !DocumentType.isPostalRecord(document.getType()))
                 .filter(document -> document.getCounterClaim() == null
                     || document.getCounterClaim().getStatus() == CounterClaimState.COUNTER_CLAIM_ISSUED)
                 .sorted(DOCUMENT_ORDER)

@@ -30,10 +30,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersisten
 /**
  * Selects the notices of hearing and hearing change notices to post. A notice is posted only while it is still the
  * notice for its hearing: the hearing still issues a notice, has not taken place, and has not been given a later
- * notice number by an edit or change, and is not cancelled. Each notice goes to the party it was generated for,
- * when that party is still on the claim,
- * accepts post and is not served through a legal representative. Claimants are left out when the release 1.4 flag
- * excludes them from every pack. A posted notice is never posted again.
+ * notice number by an edit or change, and is not cancelled. Each notice goes to the defendant it was generated for,
+ * when that defendant is still on the claim, accepts post and is not served through a legal representative.
+ * Claimants are never posted a notice. A posted notice is never posted again.
  */
 @Service
 public class HearingNoticePackSelector {
@@ -61,11 +60,9 @@ public class HearingNoticePackSelector {
             return List.of();
         }
         ClaimEntity claim = pcsCase.getClaims().getFirst();
+        // Hearing notices are posted to defendants only, as from release 1.4, whatever its flag says: staff chosen in
+        // LaunchDarkly send them before then.
         Map<UUID, PartyRole> roleByPartyId = new HashMap<>();
-        if (!packSkipRules.shouldExcludeClaimant()) {
-            partiesByRole(claim, PartyRole.CLAIMANT).forEach(party -> roleByPartyId.put(party.getId(),
-                PartyRole.CLAIMANT));
-        }
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party -> roleByPartyId.put(party.getId(),
             PartyRole.DEFENDANT));
 

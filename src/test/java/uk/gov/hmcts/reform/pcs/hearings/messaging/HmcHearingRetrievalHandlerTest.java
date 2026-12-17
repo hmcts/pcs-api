@@ -46,23 +46,23 @@ class HmcHearingRetrievalHandlerTest {
     @Test
     void shouldRetrieveHearingFromHmcAndNothingElse() {
         // given
-        HmcHearingResponse notification = notification();
+        HmcHearingResponse message = message();
 
         // when
-        handler.handle(notification);
+        handler.handle(message);
 
         // then
-        verify(hmcHearingService).getHearing("2000000001");
+        verify(hmcHearingService).getHearing("1234567890123456", "2000000001");
         verifyNoMoreInteractions(hmcHearingService);
     }
 
     @Test
     void shouldLogRetrievedHearingAndCase() {
         // given
-        HmcHearingResponse notification = notification();
+        HmcHearingResponse message = message();
 
         // when
-        handler.handle(notification);
+        handler.handle(message);
 
         // then
         assertThat(logAppender.list.getFirst().getFormattedMessage())
@@ -72,20 +72,21 @@ class HmcHearingRetrievalHandlerTest {
     @Test
     void shouldPropagateHmcFailure() {
         // given
-        HmcHearingResponse notification = notification();
-        when(hmcHearingService.getHearing("2000000001")).thenThrow(new IllegalStateException("HMC unavailable"));
+        HmcHearingResponse message = message();
+        when(hmcHearingService.getHearing("1234567890123456", "2000000001"))
+            .thenThrow(new IllegalStateException("HMC unavailable"));
 
         // when
         // then
-        assertThatThrownBy(() -> handler.handle(notification))
+        assertThatThrownBy(() -> handler.handle(message))
             .isInstanceOf(IllegalStateException.class);
         assertThat(logAppender.list).isEmpty();
     }
 
-    private static HmcHearingResponse notification() {
-        HmcHearingResponse notification = new HmcHearingResponse();
-        notification.setHearingID("2000000001");
-        notification.setCaseRef("1234567890123456");
-        return notification;
+    private static HmcHearingResponse message() {
+        HmcHearingResponse message = new HmcHearingResponse();
+        message.setHearingID("2000000001");
+        message.setCaseRef("1234567890123456");
+        return message;
     }
 }
