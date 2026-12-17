@@ -12,7 +12,6 @@ public class FeatureFlags {
      * definition into AAT before the release that stops sending it is deployed there, and CCD rejects callback data
      * with a field its definition lacks. Remove once every environment runs a release without it.
      */
-    @Deprecated
     private VerticalYesNo release1bEnabled;
     private VerticalYesNo defendantGeneralApplicationsR2Enabled;
     private VerticalYesNo release1dot4Enabled;
