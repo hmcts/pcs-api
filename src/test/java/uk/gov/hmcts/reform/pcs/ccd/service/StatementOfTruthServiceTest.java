@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -13,10 +14,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLega
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.StatementOfTruthRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.StatementOfTruthMapper;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,6 +39,9 @@ class StatementOfTruthServiceTest {
 
     @Mock
     private StatementOfTruthRepository statementOfTruthRepository;
+
+    @Spy
+    private Clock utcClock = Clock.fixed(Instant.parse("2026-11-06T10:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private StatementOfTruthMapper statementOfTruthMapper;
@@ -91,6 +99,7 @@ class StatementOfTruthServiceTest {
             assertThat(result.getFullName()).isEqualTo("John Smith");
             assertThat(result.getPositionHeld()).isEqualTo("Director");
             assertThat(result.getFirmName()).isNull();
+            assertThat(result.getCompletedDate()).isEqualTo(LocalDateTime.of(2026, 11, 6, 10, 0));
         }
 
         @Test
@@ -114,6 +123,7 @@ class StatementOfTruthServiceTest {
             assertThat(result.getAccepted()).isEqualTo(YesOrNo.YES);
             assertThat(result.getFullName()).isEqualTo("Jane Doe");
             assertThat(result.getFirmName()).isEqualTo("Smith & Co Solicitors");
+            assertThat(result.getCompletedDate()).isEqualTo(LocalDateTime.of(2026, 11, 6, 10, 0));
             assertThat(result.getPositionHeld()).isEqualTo("Partner");
         }
 
@@ -152,7 +162,7 @@ class StatementOfTruthServiceTest {
         @Test
         void shouldPersistStatementOfTruthForEnforcement() {
             // Given
-            EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
             StatementOfTruthEntity statementOfTruthEntity = mock(StatementOfTruthEntity.class);
             StatementOfTruthEntity savedStatementOfTruthEntity = mock(StatementOfTruthEntity.class);
 

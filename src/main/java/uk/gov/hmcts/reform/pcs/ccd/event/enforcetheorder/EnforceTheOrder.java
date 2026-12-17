@@ -24,7 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.warrant.WarrantPageConfi
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.warrantofrestitution.WarrantOfRestitutionPageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.writ.WritPageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
@@ -55,7 +55,7 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
     private final WarrantPageConfigurer warrantPagesConfigurer;
     private final WritPageConfigurer writPageConfigurer;
     private final WarrantOfRestitutionPageConfigurer warrantOfRestitutionPageConfigurer;
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementApplicationService;
     private final AddressFormatter addressFormatter;
     private final DefendantService defendantService;
     private final FeeApplier feeApplier;
@@ -140,7 +140,7 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
         List<SelectEnforcementType> enforcementTypes = new ArrayList<>(List.of(WARRANT, WRIT));
 
         EnforcementOrder retrievedWarrantOrder =
-                enforcementOrderService.retrieveEnforcementOrder(caseReference, WARRANT);
+                enforcementApplicationService.retrieveEnforcementOrder(caseReference, WARRANT);
         if (retrievedWarrantOrder != null) {
             enforcementTypes.add(WARRANT_OF_RESTITUTION);
             setWarrantRestInfoText(enforcementOrder, CommonPageContent.WARRANT_OF_RESTITUTION_INFO_TEXT);
