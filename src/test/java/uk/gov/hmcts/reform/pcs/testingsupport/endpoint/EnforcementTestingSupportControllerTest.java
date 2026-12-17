@@ -11,7 +11,7 @@ import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -51,7 +51,7 @@ class EnforcementTestingSupportControllerTest {
     @Test
     void shouldMovePaidWarrantToAwaitingScheduling() {
         // Given
-        EnforcementOrderEntity application = application(EnforcementState.CASE_PROGRESSION, true);
+        EnforcementApplicationEntity application = application(EnforcementState.CASE_PROGRESSION, true);
         when(enforcementOrderMediator.getEnforcementOrder(pcsCase)).thenReturn(Optional.of(application));
 
         // When
@@ -68,7 +68,7 @@ class EnforcementTestingSupportControllerTest {
     @Test
     void shouldReturnNotFoundWhenActiveWarrantIsNotPaid() {
         // Given
-        EnforcementOrderEntity application = application(EnforcementState.PENDING_CASE_ISSUED, true);
+        EnforcementApplicationEntity application = application(EnforcementState.PENDING_CASE_ISSUED, true);
         when(enforcementOrderMediator.getEnforcementOrder(pcsCase)).thenReturn(Optional.of(application));
 
         // When
@@ -84,7 +84,7 @@ class EnforcementTestingSupportControllerTest {
     @Test
     void shouldReturnNotFoundWhenActiveEnforcementOrderIsNotAWarrant() {
         // Given
-        EnforcementOrderEntity application = application(EnforcementState.CASE_PROGRESSION, false);
+        EnforcementApplicationEntity application = application(EnforcementState.CASE_PROGRESSION, false);
         when(enforcementOrderMediator.getEnforcementOrder(pcsCase)).thenReturn(Optional.of(application));
 
         // When
@@ -110,8 +110,8 @@ class EnforcementTestingSupportControllerTest {
         verifyNoInteractions(enforcementOrderRepository);
     }
 
-    private static EnforcementOrderEntity application(EnforcementState state, boolean withWarrant) {
-        EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+    private static EnforcementApplicationEntity application(EnforcementState state, boolean withWarrant) {
+        EnforcementApplicationEntity application = EnforcementApplicationEntity.builder()
             .id(UUID.randomUUID())
             .state(state)
             .build();

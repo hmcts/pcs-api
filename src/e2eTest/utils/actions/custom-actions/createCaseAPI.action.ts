@@ -32,17 +32,12 @@ import { resolveLdFlagged } from './launchDarkly.action';
 import { IdamUtils } from '@hmcts/playwright-common';
 import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
+import { FeePaymentInfo } from '@utils/common/feePayment.utils';
 import { withUploadedTestDocuments } from '@utils/common/uploadDocument.utils';
 
 export let caseInfo: { id: string; fid: string; state: string } = { id: '', fid: '', state: '' };
 
 export let defendantUserDetails: { id: string; name: string }[] = [];
-
-type FeePaymentInfo = {
-  serviceRequestReference?: string;
-  amount?: number;
-  paymentStatus?: string;
-};
 
 export class CreateCaseAPIAction implements IAction {
   private feePaymentReferencesByCase = new Map<string, Set<string>>();
