@@ -25,8 +25,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.WaTaskRepository;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -46,7 +44,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,9 +63,6 @@ public class CamundaServiceTest {
 
     @Mock(strictness = LENIENT)
     private Clock utcClock;
-
-    @Mock
-    private FeatureToggleService featureToggleService;
 
     @Mock
     private LocationReferenceService locationReferenceService;
@@ -111,8 +105,6 @@ public class CamundaServiceTest {
     @Test
     void shouldScheduleCamundaCreateRequestTaskWithDefaultDescription() {
         // Given
-        stubWaFeatureFlag(true);
-
         // When
         camundaService.createTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
 
@@ -135,7 +127,6 @@ public class CamundaServiceTest {
     @Test
     void shouldScheduleCamundaCreateRequestTaskWithCustomDescription() {
         // Given
-        stubWaFeatureFlag(true);
         String expectedDescription = "some description";
 
         // When
@@ -159,8 +150,6 @@ public class CamundaServiceTest {
     @Test
     void shouldScheduleCamundaCreateRequestTaskWithIdempotencyKey() {
         // Given
-        stubWaFeatureFlag(true);
-
         // When
         camundaService.createTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
 
@@ -176,8 +165,6 @@ public class CamundaServiceTest {
     @Test
     void shouldScheduleCamundaCancelRequestTask() {
         // Given
-        stubWaFeatureFlag(true);
-
         // When
         camundaService.cancelTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
 
@@ -195,30 +182,6 @@ public class CamundaServiceTest {
     }
 
     @Test
-    void shouldNotScheduleCamundaCreateRequestTaskWhenWaNotEnabled() {
-        // Given
-        stubWaFeatureFlag(false);
-
-        // When
-        camundaService.createTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
-
-        // Then
-        verify(schedulerClient, never()).scheduleIfNotExists(any());
-    }
-
-    @Test
-    void shouldNotScheduleCamundaCancelRequestTaskWhenWaNotEnabled() {
-        // Given
-        stubWaFeatureFlag(false);
-
-        // When
-        camundaService.cancelTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
-
-        // Then
-        verify(schedulerClient, never()).scheduleIfNotExists(any());
-    }
-
-    @Test
     void shouldSendCreateTaskToCamunda() {
         // Given
         final TaskType taskType = TaskType.NEW_CLAIM_CREATE_NEW_HEARING;
@@ -229,7 +192,6 @@ public class CamundaServiceTest {
         CourtVenue courtVenue = mock(CourtVenue.class);
         when(courtVenue.courtName()).thenReturn("court name");
         when(locationReferenceService.getCourtVenues(List.of(1))).thenReturn(List.of(courtVenue));
-        stubWaFeatureFlag(true);
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
 
         String expectedDescription = "some description";
@@ -304,8 +266,6 @@ public class CamundaServiceTest {
         );
         when(locationReferenceService.getCourtVenues(List.of(1))).thenReturn(List.of());
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
-        stubWaFeatureFlag(true);
-
         CamundaRequestTaskData taskData = CamundaRequestTaskData.builder()
             .action(Action.CREATE)
             .caseReference(CASE_REFERENCE)
@@ -340,8 +300,6 @@ public class CamundaServiceTest {
         );
         when(locationReferenceService.getCourtVenues(List.of(1))).thenReturn(List.of());
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
-        stubWaFeatureFlag(true);
-
         String expectedDescription = "some description";
         CamundaRequestTaskData taskData = buildTaskDataForCreate(taskType, expectedDescription);
 
@@ -375,8 +333,6 @@ public class CamundaServiceTest {
         when(authTokenGenerator.generate()).thenReturn("authToken");
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.ofNullable(pcsCaseEntity));
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
-        stubWaFeatureFlag(true);
-
         String expectedDescription = "some description";
         CamundaRequestTaskData taskData = buildTaskDataForCreate(taskType, expectedDescription);
 
@@ -402,27 +358,6 @@ public class CamundaServiceTest {
     }
 
     @Test
-    void shouldSkipCreatingTaskIfWaIsNotEnabled() {
-        // Given
-        final TaskType taskType = TaskType.NEW_CLAIM_CREATE_NEW_HEARING;
-
-        stubWaFeatureFlag(false);
-
-        CamundaRequestTaskData taskData = buildTaskDataForCreate(taskType, "some description");
-
-        // When
-        camundaService.handleRequest(taskData);
-
-        // Then
-        List<ILoggingEvent> infoMessages = logAppender.list.stream()
-            .filter(e -> e.getLevel() == Level.INFO)
-            .filter(e -> e.getFormattedMessage().contains("Skipped creating task for " + CASE_REFERENCE))
-            .toList();
-        assertThat(infoMessages).hasSize(1);
-        verify(workAllocationWorkflowApi, never()).sendMessage(any(), any());
-    }
-
-    @Test
     void shouldHandleFailedRequestToCamunda() {
         // Given
         final TaskType taskType = TaskType.NEW_CLAIM_CREATE_NEW_HEARING;
@@ -435,7 +370,6 @@ public class CamundaServiceTest {
         CourtVenue courtVenue = mock(CourtVenue.class);
         when(courtVenue.courtName()).thenReturn("court name");
         when(locationReferenceService.getCourtVenues(List.of(1))).thenReturn(List.of(courtVenue));
-        stubWaFeatureFlag(true);
         doThrow(new RuntimeException()).when(workAllocationWorkflowApi).sendMessage(any(), any());
 
         CamundaRequestTaskData taskData = buildTaskDataForCreate(taskType, "some description");
@@ -461,8 +395,6 @@ public class CamundaServiceTest {
         when(authTokenGenerator.generate()).thenReturn("authToken");
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.ofNullable(pcsCaseEntity));
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
-        stubWaFeatureFlag(true);
-
         CamundaRequestTaskData taskData = buildTaskDataForCancel(taskType);
 
         // When
@@ -504,7 +436,6 @@ public class CamundaServiceTest {
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE))
             .thenReturn(Optional.of(PcsCaseEntity.builder().build()));
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
-        stubWaFeatureFlag(true);
         UUID messageId = UUID.randomUUID();
 
         camundaService.handleRequest(CamundaRequestTaskData.builder()
@@ -521,30 +452,8 @@ public class CamundaServiceTest {
     }
 
     @Test
-    void shouldSkipCancellingTaskIfWaIsNotEnabled() {
-        // Given
-        final TaskType taskType = TaskType.NEW_CLAIM_CREATE_NEW_HEARING;
-
-        stubWaFeatureFlag(false);
-
-        CamundaRequestTaskData taskData = buildTaskDataForCancel(taskType);
-
-        // When
-        camundaService.handleRequest(taskData);
-
-        // Then
-        List<ILoggingEvent> infoMessages = logAppender.list.stream()
-            .filter(e -> e.getLevel() == Level.INFO)
-            .filter(e -> e.getFormattedMessage().contains("Skipped cancelling task for " + CASE_REFERENCE))
-            .toList();
-        assertThat(infoMessages).hasSize(1);
-        verify(workAllocationWorkflowApi, never()).sendMessage(any(), any());
-    }
-
-    @Test
     void shouldScheduleCamundaCreateRequestTaskWithDelay() {
         // When
-        stubWaFeatureFlag(true);
         camundaService.createTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING, Duration.ofDays(1));
 
         // Then
@@ -563,7 +472,6 @@ public class CamundaServiceTest {
     @Test
     void shouldScheduleCamundaCreateRequestTaskAtSpecificDateTime() {
         // When
-        stubWaFeatureFlag(true);
         Instant instant = Instant.parse("2026-08-28T12:51:19Z");
         camundaService.createTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING, "description", instant);
 
@@ -583,7 +491,6 @@ public class CamundaServiceTest {
     @Test
     void shouldScheduleCamundaCreateRequestTaskWithTaskDetails() {
         // When
-        stubWaFeatureFlag(true);
         Map<String, Object> taskDetails = Map.of("test", "value");
         camundaService.createTask(CASE_REFERENCE, TaskType.NEW_CLAIM_CREATE_NEW_HEARING, "description", taskDetails);
 
@@ -613,7 +520,6 @@ public class CamundaServiceTest {
         CourtVenue courtVenue = mock(CourtVenue.class);
         when(courtVenue.courtName()).thenReturn("court name");
         when(locationReferenceService.getCourtVenues(List.of(1))).thenReturn(List.of(courtVenue));
-        stubWaFeatureFlag(true);
         when(waTaskRepository.save(any(WaTaskEntity.class))).thenReturn(WaTaskEntity.builder().id(1).build());
 
         String expectedDescription = "some description";
@@ -668,8 +574,5 @@ public class CamundaServiceTest {
             .build();
     }
 
-    private void stubWaFeatureFlag(boolean enabled) {
-        when(featureToggleService.isEnabled(FeatureFlag.CASEWORKER_WA)).thenReturn(enabled);
-    }
 
 }

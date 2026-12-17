@@ -6,7 +6,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 
 @Component
@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 public class WarrantDetailsMapper {
 
     public WarrantEntity toEntity(EnforcementOrder enforcementOrder,
-                                  EnforcementOrderEntity enforcementOrderEntity) {
+                                  EnforcementApplicationEntity enforcementOrderEntity) {
         WarrantEntity warrantEntity = WarrantEntity.builder()
             .enfApplication(enforcementOrderEntity).build();
         if (enforcementOrder.getWarrantDetails() != null) {

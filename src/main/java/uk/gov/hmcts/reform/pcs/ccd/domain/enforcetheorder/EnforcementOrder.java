@@ -20,7 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
 
 /**
- * The main domain model representing an enforcement order.
+ * The main domain model representing an enforcement application.
  */
 
 @Builder
