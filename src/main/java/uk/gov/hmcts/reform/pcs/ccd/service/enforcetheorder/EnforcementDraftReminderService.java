@@ -9,11 +9,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
-import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
@@ -46,8 +45,8 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
  *
  * <p>The time to deletion is counted the same way as {@link DraftEnforcementDeletionService} counts it (HDPI-9684):
  * <ul>
- *   <li>awaiting submission: from the oldest {@code enforceTheOrder} draft's {@code last_modified_at} on the case,
- *       as the deletion job discards the application once any of its drafts is past the cut-off;</li>
+ *   <li>awaiting submission: from the application's own draft's {@code last_modified_at}, or the application's
+ *       {@code last_modified_at} if it has no draft;</li>
  *   <li>pending case issued: from {@code enf_application.last_modified_at}, set on submission (the draft is gone).</li>
  * </ul>
  * Saving the draft again restarts that time, so a new reminder is due after each save.
@@ -57,7 +56,6 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 public class EnforcementDraftReminderService {
 
     private final EnforcementOrderRepository enforcementOrderRepository;
-    private final DraftCaseDataRepository draftCaseDataRepository;
     private final DraftCaseDataService draftCaseDataService;
     private final PartyService partyService;
     private final CaseFlagService caseFlagService;
@@ -67,7 +65,6 @@ public class EnforcementDraftReminderService {
     private final Clock clock;
 
     public EnforcementDraftReminderService(EnforcementOrderRepository enforcementOrderRepository,
-                                           DraftCaseDataRepository draftCaseDataRepository,
                                            DraftCaseDataService draftCaseDataService,
                                            PartyService partyService,
                                            CaseFlagService caseFlagService,
@@ -76,7 +73,6 @@ public class EnforcementDraftReminderService {
                                            TransactionTemplate transactionTemplate,
                                            @Qualifier("utcClock") Clock clock) {
         this.enforcementOrderRepository = enforcementOrderRepository;
-        this.draftCaseDataRepository = draftCaseDataRepository;
         this.draftCaseDataService = draftCaseDataService;
         this.partyService = partyService;
         this.caseFlagService = caseFlagService;
@@ -101,7 +97,7 @@ public class EnforcementDraftReminderService {
         Instant deletedIfSavedBefore = now.minus(Duration.ofDays(discardAfterDays));
 
         List<UUID> dueIds = new ArrayList<>(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(
-            AWAITING_SUBMISSION_TO_HMCTS, EventId.enforceTheOrder, remindIfSavedBefore, deletedIfSavedBefore));
+            AWAITING_SUBMISSION_TO_HMCTS, remindIfSavedBefore, deletedIfSavedBefore));
         dueIds.addAll(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(
             PENDING_CASE_ISSUED, remindIfSavedBefore, deletedIfSavedBefore));
         log.info("Enforcement draft reminders: {} application(s) due", dueIds.size());
@@ -159,33 +155,31 @@ public class EnforcementDraftReminderService {
     }
 
     /**
-     * When the deletion clock started: the oldest draft save while awaiting submission, otherwise the application's
-     * own last change (its submission).
+     * When the deletion clock started, as the deletion job counts it: while awaiting submission, the last save of the
+     * application's draft, or the application's own last change if it has no draft; once submitted, the
+     * application's last change (its submission).
      */
     private Optional<Instant> findLastSaved(EnforcementApplicationEntity enfApplication) {
-        if (enfApplication.getState() == AWAITING_SUBMISSION_TO_HMCTS) {
-            return draftCaseDataRepository.findEarliestLastModifiedAt(
-                enfApplication.getPcsCase().getCaseReference(), EventId.enforceTheOrder);
+        DraftCaseDataEntity draft = enfApplication.getDraftCaseData();
+        if (enfApplication.getState() == AWAITING_SUBMISSION_TO_HMCTS && draft != null) {
+            return Optional.ofNullable(draft.getLastModifiedAt());
         }
         return Optional.ofNullable(enfApplication.getLastModifiedAt());
     }
 
     /**
-     * The enforcement type chosen for the application. A submitted application holds it in the application itself;
-     * before that it is only in the saved draft.
+     * The enforcement type chosen for the application. While awaiting submission it is in the application's own draft;
+     * once submitted, in the application itself. Reading by state means an older type left on a reused application
+     * row cannot override the one in the current draft.
      */
     private Optional<SelectEnforcementType> findEnforcementType(EnforcementApplicationEntity enfApplication) {
-        Optional<SelectEnforcementType> submittedType = toEnforcementType(enfApplication.getEnforcementOrder());
-        if (submittedType.isPresent()) {
-            return submittedType;
+        DraftCaseDataEntity draft = enfApplication.getDraftCaseData();
+        if (enfApplication.getState() == AWAITING_SUBMISSION_TO_HMCTS && draft != null) {
+            return Optional.ofNullable(draftCaseDataService.parseCaseDataJson(draft.getCaseData()))
+                .map(PCSCase::getEnforcementOrder)
+                .flatMap(EnforcementDraftReminderService::toEnforcementType);
         }
-
-        return draftCaseDataRepository
-            .findFirstByCaseReferenceAndEventIdOrderByLastModifiedAtDesc(
-                enfApplication.getPcsCase().getCaseReference(), EventId.enforceTheOrder)
-            .map(draft -> draftCaseDataService.parseCaseDataJson(draft.getCaseData()))
-            .map(PCSCase::getEnforcementOrder)
-            .flatMap(EnforcementDraftReminderService::toEnforcementType);
+        return toEnforcementType(enfApplication.getEnforcementOrder());
     }
 
     private static Optional<SelectEnforcementType> toEnforcementType(EnforcementOrder enforcementOrder) {

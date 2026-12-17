@@ -50,31 +50,35 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
     private final AtomicLong nextCaseReference = new AtomicLong(1234567890123000L);
 
     @Test
-    @DisplayName("awaiting submission: due when the oldest draft was saved 16 to 30 days ago and not reminded since")
-    void findsAwaitingApplicationsByTheirDraft() {
-        final UUID due = awaitingApplicationWithDrafts(null, daysAgo(20));
-        final UUID dueByOldestDraft = awaitingApplicationWithDrafts(null, daysAgo(20), daysAgo(2));
-        final UUID remindedBeforeLastSave = awaitingApplicationWithDrafts(daysAgo(25), daysAgo(20));
-        awaitingApplicationWithDrafts(null, daysAgo(10));
-        awaitingApplicationWithDrafts(null, daysAgo(31));
-        awaitingApplicationWithDrafts(daysAgo(1), daysAgo(20));
-        awaitingApplicationWithDrafts(null);
+    @DisplayName("awaiting submission: due when its draft was saved 16 to 30 days ago and not reminded since")
+    void findsAwaitingApplicationsByTheirOwnDraft() {
+        final UUID due = awaitingApplication(now, null, daysAgo(20));
+        final UUID remindedBeforeLastSave = awaitingApplication(now, daysAgo(25), daysAgo(20));
+        awaitingApplication(now, null, daysAgo(10));
+        awaitingApplication(now, null, daysAgo(31));
+        awaitingApplication(now, daysAgo(1), daysAgo(20));
 
-        List<UUID> found = enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(
-            AWAITING_SUBMISSION_TO_HMCTS, EventId.enforceTheOrder, daysAgo(16), daysAgo(30));
-
-        assertThat(found).containsExactlyInAnyOrder(due, dueByOldestDraft, remindedBeforeLastSave);
+        assertThat(findAwaitingDue()).containsExactlyInAnyOrder(due, remindedBeforeLastSave);
     }
 
     @Test
-    @DisplayName("awaiting submission: the application's own last modified time does not count")
-    void ignoresAwaitingApplicationsOwnLastModified() {
-        long caseReference = nextCaseReference.incrementAndGet();
-        application(newCase(caseReference), AWAITING_SUBMISSION_TO_HMCTS, daysAgo(20), null);
-        draft(caseReference, daysAgo(5));
+    @DisplayName("awaiting submission: with no draft, counted from the application's own last modified time")
+    void fallsBackToTheApplicationWhenItHasNoDraft() {
+        final UUID due = awaitingApplication(daysAgo(20), null, null);
+        awaitingApplication(daysAgo(5), null, null);
 
-        assertThat(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(
-            AWAITING_SUBMISSION_TO_HMCTS, EventId.enforceTheOrder, daysAgo(16), daysAgo(30))).isEmpty();
+        assertThat(findAwaitingDue()).containsExactly(due);
+    }
+
+    @Test
+    @DisplayName("awaiting submission: only the application's own draft counts, not other drafts on the case")
+    void ignoresOtherDraftsAndTheApplicationsOwnTimeWhenItHasADraft() {
+        long caseReference = nextCaseReference.incrementAndGet();
+        UUID id = application(newCase(caseReference), AWAITING_SUBMISSION_TO_HMCTS, daysAgo(20), null);
+        linkDraft(id, draft(caseReference, daysAgo(5)));
+        draft(caseReference, daysAgo(20));
+
+        assertThat(findAwaitingDue()).doesNotContain(id);
     }
 
     @Test
@@ -110,19 +114,6 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("finds the earliest save of the case's enforcement drafts")
-    void findsEarliestDraftSave() {
-        long caseReference = nextCaseReference.incrementAndGet();
-        draft(caseReference, daysAgo(3));
-        draft(caseReference, daysAgo(9));
-
-        assertThat(draftCaseDataRepository.findEarliestLastModifiedAt(caseReference, EventId.enforceTheOrder))
-            .contains(daysAgo(9));
-        assertThat(draftCaseDataRepository.findEarliestLastModifiedAt(caseReference, EventId.respondPossessionClaim))
-            .isEmpty();
-    }
-
-    @Test
     @DisplayName("finds the case's application that is awaiting submission")
     void findsAwaitingApplicationForCase() {
         long caseReference = nextCaseReference.incrementAndGet();
@@ -137,13 +128,30 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
             .isEqualTo(awaiting);
     }
 
-    private UUID awaitingApplicationWithDrafts(Instant reminderSentAt, Instant... draftsLastSaved) {
+    private List<UUID> findAwaitingDue() {
+        return enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(
+            AWAITING_SUBMISSION_TO_HMCTS, daysAgo(16), daysAgo(30));
+    }
+
+    /**
+     * An awaiting application, with its own draft last saved at {@code draftLastSaved} unless that is null.
+     */
+    private UUID awaitingApplication(Instant lastModifiedAt, Instant reminderSentAt, Instant draftLastSaved) {
         long caseReference = nextCaseReference.incrementAndGet();
-        UUID id = application(newCase(caseReference), AWAITING_SUBMISSION_TO_HMCTS, now, reminderSentAt);
-        for (Instant lastSaved : draftsLastSaved) {
-            draft(caseReference, lastSaved);
+        UUID id = application(newCase(caseReference), AWAITING_SUBMISSION_TO_HMCTS, lastModifiedAt, reminderSentAt);
+        if (draftLastSaved != null) {
+            linkDraft(id, draft(caseReference, draftLastSaved));
         }
         return id;
+    }
+
+    /** Links the draft to the application, as the enforcement journey does (enf_application.draft_case_data_id). */
+    private void linkDraft(UUID applicationId, Integer draftId) {
+        entityManager.createNativeQuery("update enf_application set draft_case_data_id = :draftId where id = :id")
+            .setParameter("draftId", draftId)
+            .setParameter("id", applicationId)
+            .executeUpdate();
+        entityManager.clear();
     }
 
     private UUID submittedApplication(EnforcementState state, Instant lastModifiedAt, Instant reminderSentAt) {
@@ -177,7 +185,7 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
         return saved.getId();
     }
 
-    private void draft(long caseReference, Instant lastModifiedAt) {
+    private Integer draft(long caseReference, Instant lastModifiedAt) {
         DraftCaseDataEntity draft = new DraftCaseDataEntity();
         draft.setCaseReference(caseReference);
         draft.setEventId(EventId.enforceTheOrder);
@@ -192,6 +200,7 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
             .setParameter("id", saved.getId())
             .executeUpdate();
         entityManager.clear();
+        return saved.getId();
     }
 
     private Instant daysAgo(int days) {

@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
-import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -98,26 +97,21 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementApp
 
     /**
      * Applications awaiting submission that are due a draft reminder. Counted as the deletion job counts it
-     * ({@link #updateStateForExpiredUnsubmittedDrafts}), from the oldest enforcement draft on the case: last saved
-     * before {@code remindIfSavedBefore}, not yet old enough to have been discarded, and not reminded since.
+     * ({@link #updateStateForExpiredUnsubmittedDrafts}): from the application's own draft's last save, or the
+     * application's {@code lastModifiedAt} if it has no draft. Last saved before {@code remindIfSavedBefore}, not yet
+     * old enough to have been discarded, and not reminded since.
      */
     @Query("""
         select application.id from EnforcementApplicationEntity application
+        left join application.draftCaseData draft
         where application.state = :awaitingState
-          and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
-               where draft.caseReference = application.pcsCase.caseReference
-                 and draft.eventId = :eventId) < :remindIfSavedBefore
-          and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
-               where draft.caseReference = application.pcsCase.caseReference
-                 and draft.eventId = :eventId) >= :deletedIfSavedBefore
+          and coalesce(draft.lastModifiedAt, application.lastModifiedAt) < :remindIfSavedBefore
+          and coalesce(draft.lastModifiedAt, application.lastModifiedAt) >= :deletedIfSavedBefore
           and (application.draftReminderSentAt is null
-               or application.draftReminderSentAt < (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
-                                                      where draft.caseReference = application.pcsCase.caseReference
-                                                        and draft.eventId = :eventId))
+               or application.draftReminderSentAt < coalesce(draft.lastModifiedAt, application.lastModifiedAt))
         """)
     List<UUID> findIdsOfAwaitingApplicationsDueDraftReminder(
         @Param("awaitingState") EnforcementState awaitingState,
-        @Param("eventId") EventId eventId,
         @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
         @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
     );
