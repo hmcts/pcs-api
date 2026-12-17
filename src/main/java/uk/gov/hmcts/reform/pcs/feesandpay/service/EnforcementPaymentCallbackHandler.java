@@ -13,6 +13,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.warrantofpossession.WarrantOfPossessi
 import uk.gov.hmcts.reform.pcs.ccd.service.writofpossession.WritOfPossessionScheduler;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatusCallback;
+import uk.gov.hmcts.reform.pcs.notify.service.EnforcementNotificationService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.UUID;
 
@@ -29,6 +32,8 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
     private final WritOfPossessionScheduler writOfPossessionScheduler;
     private final WarrantOfPossessionScheduler warrantOfPossessionScheduler;
     private final RiskAssessmentScheduler riskAssessmentScheduler;
+    private final FeatureToggleService featureToggleService;
+    private final EnforcementNotificationService enforcementNotificationService;
 
     @Override
     public SystemEventResult handle(PaymentStatusCallback paymentStatusCallback, FeePaymentEntity feePaymentEntity,
@@ -45,6 +50,7 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
                 enforcementOrderRepository.save(enforcementOrderEntity);
                 log.info("Enforcement app {} state updated to CASE_PROGRESSION", enfApplicationId);
                 scheduleEnforcementDocuments(enforcementOrderEntity);
+                sendApplicationSubmittedEmail(enforcementOrderEntity);
             } else {
                 log.warn("Enforcement app {} state {} not valid for this callback", enfApplicationId,
                         enforcementState);
@@ -75,5 +81,18 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         return enforcementOrderRepository.findById(enfAppId)
                 .orElseThrow(() -> new EnforcementApplicationNotFoundException("Unable to find Enforcement app with ID "
                         + enfAppId));
+    }
+
+    private void sendApplicationSubmittedEmail(EnforcementOrderEntity enforcementOrderEntity) {
+        if (!featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)) {
+            return;
+        }
+
+        try {
+            enforcementNotificationService.sendApplicationSubmittedEmail(enforcementOrderEntity);
+        } catch (Exception e) {
+            log.error("Failed to send submitted email for enforcement app {}. Reason: {}",
+                      enforcementOrderEntity.getId(), e.getMessage(), e);
+        }
     }
 }
