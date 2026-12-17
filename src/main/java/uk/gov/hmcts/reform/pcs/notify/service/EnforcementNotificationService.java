@@ -29,10 +29,11 @@ public class EnforcementNotificationService {
 
     public void sendApplicationSubmittedEmail(EnforcementOrderEntity enforcementOrderEntity) {
 
-        SelectEnforcementType enforcementType = SelectEnforcementType.valueOf(
-            enforcementOrderEntity.getEnforcementOrder()
+        SelectEnforcementType enforcementType = SelectEnforcementType.
+            valueOf(enforcementOrderEntity.getEnforcementOrder()
                 .getChooseEnforcementType()
                 .getValueCode());
+
 
         EnforcementEmailTemplate template = submittedEmailTemplate(enforcementType);
         if (template == null) {
@@ -63,6 +64,7 @@ public class EnforcementNotificationService {
     }
 
     private static EnforcementEmailTemplate submittedEmailTemplate(SelectEnforcementType enforcementType) {
+
         return switch (enforcementType) {
             case WARRANT -> EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED;
             case WRIT, WARRANT_OF_RESTITUTION, WRIT_OF_RESTITUTION -> null;
