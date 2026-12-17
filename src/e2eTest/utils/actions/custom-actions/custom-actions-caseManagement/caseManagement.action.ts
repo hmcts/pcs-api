@@ -1,4 +1,3 @@
-type BreathingSpaceDate = { day: string; month: string; year: string };
 import {CYAStore} from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 import test, {errors, expect, Page} from '@playwright/test';
@@ -55,13 +54,9 @@ import {
   sendAndReplyMessage,
   sendNewMessage,
   updatePartyDetails,
-  recordWarrantReturn,
   scheduleEviction,
   checkYourAnswersScheduleEviction,
   confirmScheduleEviction,
-  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes, checkFullPartyDetails, enterBreathingSpace, enterBreathingSpacecheckYourAnswers,
-  decideEnforcement,
-  confirmEnforcementDecision,
   uploadADocument
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import {caseInfo} from '../createCaseAPI.action';
