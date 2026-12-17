@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.bailiff.recordwarrantreturn.RecordWarrantReturn;
@@ -63,11 +63,11 @@ public class RecordWarrantReturnTest extends BaseEventTest {
         when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         WarrantEntity warrantEntity = WarrantEntity.builder().build();
-        EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
             .warrantDetails(warrantEntity)
             .build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(enforcementOrderEntity));
+            .thenReturn(Optional.of(enforcementApplicationEntity));
 
         WarrantReturn warrantReturn = WarrantReturn.builder().build();
         PCSCase pcsCase = PCSCase.builder().warrantReturn(warrantReturn).build();
@@ -104,9 +104,9 @@ public class RecordWarrantReturnTest extends BaseEventTest {
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
-        EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder().build();
+        EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(enforcementOrderEntity));
+            .thenReturn(Optional.of(enforcementApplicationEntity));
 
         WarrantReturn warrantReturn = WarrantReturn.builder().build();
         PCSCase pcsCase = PCSCase.builder().warrantReturn(warrantReturn).build();
