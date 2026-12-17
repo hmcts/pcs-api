@@ -4,6 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 @AllArgsConstructor
 @Getter
 public enum DocumentType implements HasLabel {
@@ -49,9 +52,27 @@ public enum DocumentType implements HasLabel {
     WRIT_OF_POSSESSION("Writ of possession"),
     WARRANT_OF_POSSESSION("Warrant of possession"),
     RISK_ASSESSMENT("Risk assessment"),
+    CLAIM_TRANSLATED("Claim form translation"),
+    GENERAL_APPLICATION_TRANSLATED("General application form translation"),
+    DEFENDANT_RESPONSE_TRANSLATED("Response translation"),
+    COUNTERCLAIM_TRANSLATED("Counterclaim translation"),
+    SUPPORTING_DOCUMENT_TRANSLATED("Supporting document translation"),
     OTHER("Other document");
 
+    private static final Set<DocumentType> TRANSLATIONS = EnumSet.of(
+        CLAIM_TRANSLATED,
+        GENERAL_APPLICATION_TRANSLATED,
+        DEFENDANT_RESPONSE_TRANSLATED,
+        COUNTERCLAIM_TRANSLATED,
+        SUPPORTING_DOCUMENT_TRANSLATED
+    );
+
     private final String label;
+
+    /** Whether this is a translation a caseworker uploaded, which is never itself sent for translation. */
+    public boolean isTranslation() {
+        return TRANSLATIONS.contains(this);
+    }
 
     /**
      * Documents kept for posting or as a record of what was posted, which no user sees in case file view: access

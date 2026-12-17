@@ -114,6 +114,39 @@ class TranslationWAServiceTest {
     }
 
     @Test
+    void shouldLeaveUploadedTranslationsOutOfATranslationTask() {
+        ClaimEntity mainClaim = ClaimEntity.builder().id(UUID.randomUUID()).build();
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
+            .caseReference(CASE_REFERENCE)
+            .claims(List.of(mainClaim))
+            .build();
+        PartyEntity party = PartyEntity.builder().id(UUID.randomUUID()).build();
+        DocumentEntity evidence = DocumentEntity.builder().fileName("evidence.pdf").type(DocumentType.OTHER).build();
+        DocumentEntity translation = DocumentEntity.builder()
+            .fileName("evidence-cy.pdf").type(DocumentType.SUPPORTING_DOCUMENT_TRANSLATED).build();
+        when(taskDescriptionService.createTranslateClaimantDocumentDescription(
+            CASE_REFERENCE, mainClaim, party, List.of(evidence)))
+            .thenReturn("description");
+
+        underTest.createTranslateClaimantSubmittedDocumentTask(pcsCaseEntity, party, List.of(evidence, translation));
+
+        verify(camundaService)
+            .createTask(CASE_REFERENCE, TaskType.TRANSLATE_CLAIMANT_SUBMITTED_DOCUMENT, "description");
+    }
+
+    @Test
+    void shouldNotCreateATaskWhenEveryDocumentIsAnUploadedTranslation() {
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
+        PartyEntity party = PartyEntity.builder().id(UUID.randomUUID()).build();
+        List<DocumentEntity> translations = List.of(
+            DocumentEntity.builder().fileName("ga-cy.pdf").type(DocumentType.GENERAL_APPLICATION_TRANSLATED).build());
+
+        underTest.createTranslateDefendantSubmittedDocumentTask(pcsCaseEntity, party, translations);
+
+        verifyNoInteractions(camundaService, taskDescriptionService);
+    }
+
+    @Test
     void shouldNotCreateClaimantTaskWhenDocumentsEmpty() {
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
         PartyEntity party = PartyEntity.builder().id(UUID.randomUUID()).build();

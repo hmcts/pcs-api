@@ -10,14 +10,19 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationRelatesToKind;
 import uk.gov.hmcts.reform.pcs.ccd.page.CcdPage;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.translateddocument.TranslationRelatesToListService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.caseworker.uploadtranslateddocument.UploadTranslatedDocument.NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.service.translateddocument.TranslationRelatesToListService.OTHER_CODE;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT;
@@ -31,6 +36,7 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
     static final String ENTER_DOCUMENT_TYPE_ERROR = "Enter the type of document";
     static final String OTHER_FIELD_LABEL = "Other";
     static final int OTHER_DOCUMENT_TYPE_LIMIT = 75;
+    static final String OTHER_SUMMARY_PREFIX = "Other - ";
 
     private static final String OTHER_SELECTED = "translatedDoc_RelatesTo=\"" + OTHER_CODE + "\"";
 
@@ -47,6 +53,9 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
             .complex(PCSCase::getTranslatedDocumentDetails)
                 .mandatory(TranslatedDocumentDetails::getRelatesTo)
                 .mandatory(TranslatedDocumentDetails::getOtherDocumentType, OTHER_SELECTED)
+                // Set by midEvent for the upload page. ExUI only keeps a mid-event value for a field on the page.
+                .readonly(TranslatedDocumentDetails::getRelatesToKind, NEVER_SHOW, true)
+                .readonly(TranslatedDocumentDetails::getRelatesToSummary, NEVER_SHOW, true)
             .done();
     }
 
@@ -61,7 +70,33 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
         if (!featureToggleService.isEnabled(UPLOAD_TRANSLATED_DOCUMENT)) {
             return textAreaValidationService.createValidationResponse(caseData, List.of(NOT_AVAILABLE));
         }
-        return textAreaValidationService.createValidationResponse(caseData, validate(caseData));
+        List<String> errors = validate(caseData);
+        if (errors.isEmpty()) {
+            setRelatesTo(caseData.getTranslatedDocumentDetails());
+        }
+        return textAreaValidationService.createValidationResponse(caseData, errors);
+    }
+
+    // Tells the upload page which fields to show and what its notice names.
+    static void setRelatesTo(TranslatedDocumentDetails details) {
+        DynamicStringList relatesTo = details.getRelatesTo();
+        TranslationRelatesToKind kind = TranslationRelatesToListService.kindOf(relatesTo.getValueCode());
+        details.setRelatesToKind(kind);
+        details.setRelatesToSummary(kind == TranslationRelatesToKind.OTHER
+            ? OTHER_SUMMARY_PREFIX + details.getOtherDocumentType().trim()
+            : selectedLabel(relatesTo));
+    }
+
+    private static String selectedLabel(DynamicStringList list) {
+        DynamicStringListElement selected = list.getValue();
+        if (selected.getLabel() != null) {
+            return selected.getLabel();
+        }
+        return Optional.ofNullable(list.getListItems()).orElse(List.of()).stream()
+            .filter(item -> selected.getCode().equals(item.getCode()))
+            .map(DynamicStringListElement::getLabel)
+            .findFirst()
+            .orElse(selected.getCode());
     }
 
     List<String> validate(PCSCase caseData) {

@@ -515,6 +515,12 @@ public class DocumentService {
                  DEFENDANT_ACCESS_CODE,
                  POSTED_EVIDENCE,
                  DOCUMENTS_SUPPORTING_A_COUNTERCLAIM,
+                 // Translations go to Uncategorised
+                 CLAIM_TRANSLATED,
+                 GENERAL_APPLICATION_TRANSLATED,
+                 DEFENDANT_RESPONSE_TRANSLATED,
+                 COUNTERCLAIM_TRANSLATED,
+                 SUPPORTING_DOCUMENT_TRANSLATED,
                  OTHER ->
                 Optional.empty();
         };

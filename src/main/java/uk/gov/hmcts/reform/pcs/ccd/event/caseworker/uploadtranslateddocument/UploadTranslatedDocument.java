@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.uploadtranslateddocument.TranslationRelatesToPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.uploadtranslateddocument.UploadTranslationPage;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.TranslatedDocumentRoles.TRANSLATED_DOCUMENT_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.uploadTranslatedDocument;
@@ -28,6 +29,7 @@ public class UploadTranslatedDocument implements CCDConfig<PCSCase, State, UserR
     private final UploadTranslatedDocumentStartHandler startHandler;
     private final UploadTranslatedDocumentSubmitHandler submitHandler;
     private final TranslationRelatesToPage translationRelatesToPage;
+    private final UploadTranslationPage uploadTranslationPage;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -37,9 +39,11 @@ public class UploadTranslatedDocument implements CCDConfig<PCSCase, State, UserR
             .name("Upload translated document")
             .description("Upload a translated document to the case")
             .showCondition(ShowConditions.featureFlagsEnabled(UPLOAD_TRANSLATED_DOCUMENT))
+            .showSummary()
             .grant(Permission.CRU, TRANSLATED_DOCUMENT_ROLES);
 
         new PageBuilder(eventBuilder)
-            .add(translationRelatesToPage);
+            .add(translationRelatesToPage)
+            .add(uploadTranslationPage);
     }
 }

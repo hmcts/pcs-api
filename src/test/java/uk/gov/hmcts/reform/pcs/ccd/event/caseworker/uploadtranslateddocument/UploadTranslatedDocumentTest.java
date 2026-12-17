@@ -15,6 +15,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.uploadtranslateddocument.TranslationRelatesToPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.uploadtranslateddocument.UploadTranslationPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.uploadtranslateddocument.UploadTranslationValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -39,7 +41,9 @@ class UploadTranslatedDocumentTest extends BaseEventTest {
         setEventUnderTest(new UploadTranslatedDocument(
             startHandler,
             submitHandler,
-            new TranslationRelatesToPage(new TextAreaValidationService(), mock(FeatureToggleService.class))
+            new TranslationRelatesToPage(new TextAreaValidationService(), mock(FeatureToggleService.class)),
+            new UploadTranslationPage(new UploadTranslationValidator(), new TextAreaValidationService(),
+                                      mock(FeatureToggleService.class))
         ));
     }
 
