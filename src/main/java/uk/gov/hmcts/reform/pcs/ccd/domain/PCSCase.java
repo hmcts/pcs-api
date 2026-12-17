@@ -4,8 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 import uk.gov.hmcts.ccd.sdk.External;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -31,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenRoleAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
@@ -104,7 +106,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -121,7 +122,8 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 /**
  * The main domain model representing a possessions case.
  */
-@Builder(toBuilder = true)
+@SuperBuilder(toBuilder = true)
+@NoArgsConstructor
 @Data
 public class PCSCase {
 
@@ -219,8 +221,7 @@ public class PCSCase {
         label = "Linked cases",
         typeParameterOverride = "CaseLink")
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    @Builder.Default
-    private List<ListValue<CaseLink>> caseLinks = new ArrayList<>();
+    private List<ListValue<CaseLink>> caseLinks;
 
     @CCD(
         access = {CaseLinkingAccess.class},
@@ -586,7 +587,7 @@ public class PCSCase {
     private WalesDocuments requiredDocumentsWales;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private List<ListValue<UploadedDocument>> uploadedAdditionalDocuments;
@@ -834,7 +835,7 @@ public class PCSCase {
     private XuiGenAppRequest xuiGenAppRequest;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private CitizenGenAppRequest citizenGenAppRequest;

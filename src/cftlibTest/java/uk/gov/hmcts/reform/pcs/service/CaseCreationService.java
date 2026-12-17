@@ -96,7 +96,7 @@ public class CaseCreationService {
 
         long caseReference = caseDetails.getId();
 
-        PCSCase.PCSCaseBuilder builder = PCSCase.builder()
+        PCSCase.PCSCaseBuilder<?, ?> builder = PCSCase.builder()
             .caseManagementLocationNumber(20262)
             .regionId(1)
             .claimantInformation(createClaimant("CftLibTest Claimant"))

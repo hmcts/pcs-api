@@ -69,6 +69,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimUploadedDocumentChecklistEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
@@ -359,9 +360,12 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
         PcsCaseEntity persisted = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
         verify(featureToggleService, atLeastOnce()).isEnabled(FeatureFlag.HMC_INTEGRATION);
-        assertThat(persisted.getClaims().getFirst().getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
-        assertThat(persisted.getCaseTypeKey()).isNull();
-        assertThat(persisted.getCaseSubtypeKey()).isNull();
+        ClaimEntity claim = persisted.getClaims().getFirst();
+        assertThat(claim.getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
+        String expectedKey = claim.getClaimGrounds().stream()
+            .anyMatch(ground -> Boolean.TRUE.equals(ground.getIsRentArrears())) ? "AAA3-RA-PL" : "AAA3-RNA-PL";
+        assertThat(persisted.getCaseTypeKey()).isEqualTo(expectedKey);
+        assertThat(persisted.getCaseSubtypeKey()).isEqualTo(expectedKey);
     }
 
     @ParameterizedTest
