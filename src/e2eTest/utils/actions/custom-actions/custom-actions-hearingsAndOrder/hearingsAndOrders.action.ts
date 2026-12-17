@@ -1406,8 +1406,12 @@ export class HearingsAndOrdersAction implements IAction {
       lines.push({ text: 'The Court records that:' }, { text: s.claimRecital });
     }
 
-    // One recital per application the judge is deciding, named after the defendant who made it
+    // One recital per application the judge is deciding, named after the defendant who made it.
+    // An application left "Not dealt with" is not considered by the order, so it has no recital.
     for (const app of applicationSelections) {
+      if (app.decision === 'Not dealt with') {
+        continue;
+      }
       lines.push({ text: `AND UPON considering the ${defendantLabel(app.defendantIndex)}'s application dated ${getCurrentDate()}` });
     }
 
@@ -1835,9 +1839,18 @@ export class HearingsAndOrdersAction implements IAction {
       await checkRow(confirmOrderReview.statementSelectedRow, confirmOrderReview.statementSelectedValues[common.noticeType] ?? common.noticeType);
       await checkRow(confirmOrderReview.applyByDateRow, String(common.noticeDays));
     }
-    for (const app of applications) {
+    // An application left "Not dealt with" is not decided by the order, so it is not listed;
+    // when no application is decided, the row is not shown at all.
+    const decidedApps = applications.filter(app => app.decision !== 'Not dealt with');
+    for (const app of decidedApps) {
       // e.g. "GA1: Adjourn the hearing – Dismissed – Notice request not recorded"
       await checkRow(confirmOrderReview.applicationsDecidedRow, new RegExp(`${escapeRe(app.appType)}\\s*–\\s*${escapeRe(app.decision)}`));
+    }
+    if (decidedApps.length === 0) {
+      const outcome = await expect(row(confirmOrderReview.applicationsDecidedRow)).toHaveCount(0).then(() => null, (e: unknown) => e);
+      if (outcome) {
+        errors.push(`${confirmOrderReview.applicationsDecidedRow}: expected no row as no application was decided, but the row is shown`);
+      }
     }
     for (const [key, answer] of Object.entries(issueAnswers)) {
       await checkRow(key, answer);

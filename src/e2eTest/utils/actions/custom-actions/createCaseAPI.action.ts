@@ -253,10 +253,6 @@ export class CreateCaseAPIAction implements IAction {
         const allDefendants = createResponse.data.data.allDefendants;
         const defendantIds = allDefendants.map((d: any) => d.id);
         if (defendantIds.length === 0) throw new Error(`No Defendants ID retrieved and the status is ${createResponse.status}`);
-        console.log(
-          `\n🔗 getCaseAPI: linking ${user.defendantSolicitor.email} to ${defendantIds.length} defendant(s) on case ${process.env.CASE_NUMBER}: ${defendantIds.join(', ')}`
-        );
-
         // Shared across every spec in this worker, so clear it or earlier cases' defendants
         // get submitted against this one.
         defendantUserDetails.length = 0;
@@ -271,9 +267,7 @@ export class CreateCaseAPIAction implements IAction {
             id: defendant.id,
             name: defendantName,
           });
-          console.log(`➡️ getCaseAPI: calling linkSolicitorAPI for defendant ${defendant.id}`);
           await performAction('linkSolicitorAPI', user.defendantSolicitor.email as string);
-          console.log(`⬅️ getCaseAPI: linkSolicitorAPI finished for defendant ${defendant.id}`);
         }
         console.log(`\n✅ GET DEFENDANT ID SUCCESSFUL : STATUS ${createResponse.status}`);
       }
