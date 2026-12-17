@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.breathingspace.BreathingSpaceRepository;
 import org.springframework.transaction.annotation.Transactional;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 
 import java.util.List;
@@ -20,7 +20,7 @@ public class BreathingSpaceService {
 
     private final PcsCaseService pcsCaseService;
     private final BreathingSpaceRepository breathingSpaceRepository;
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementOrderService;
 
     public void createBreathingSpace(long caseReference, BreathingSpaceDetails breathingSpaceDetails) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);

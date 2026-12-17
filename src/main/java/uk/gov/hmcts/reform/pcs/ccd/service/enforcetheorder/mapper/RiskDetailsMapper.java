@@ -10,7 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDeta
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 
 import java.util.Set;
@@ -18,7 +18,7 @@ import java.util.Set;
 @Component
 public class RiskDetailsMapper {
 
-    public RiskProfileEntity toEntity(EnforcementOrderEntity enforcementOrderEntity,
+    public RiskProfileEntity toEntity(EnforcementApplicationEntity enforcementOrderEntity,
                                       EnforcementOrder enforcementOrder) {
         RiskProfileEntity riskProfileEntity = new RiskProfileEntity();
         riskProfileEntity.setEnfApplication(enforcementOrderEntity);

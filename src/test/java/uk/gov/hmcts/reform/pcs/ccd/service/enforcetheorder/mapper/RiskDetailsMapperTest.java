@@ -18,7 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCateg
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 
 import java.util.Set;
@@ -39,7 +39,7 @@ class RiskDetailsMapperTest {
         @Test
         @DisplayName("maps full warrant and risk details to entity")
         void mapsFullWarrantAndRiskDetails() {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             orderEntity.setId(UUID.randomUUID());
             EnforcementOrder order = EnforcementOrder.builder()
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
@@ -75,7 +75,7 @@ class RiskDetailsMapperTest {
         @Test
         @DisplayName("maps vulnerability details from raw warrant details")
         void mapsVulnerabilityDetails() {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             orderEntity.setId(UUID.randomUUID());
             EnforcementOrder order = EnforcementOrder.builder()
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
@@ -99,7 +99,7 @@ class RiskDetailsMapperTest {
         @Test
         @DisplayName("maps warrant details when risk details is null")
         void mapsWarrantDetailsWhenRiskDetailsNull() {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             orderEntity.setId(UUID.randomUUID());
             EnforcementOrder order = EnforcementOrder.builder()
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
@@ -204,7 +204,7 @@ class RiskDetailsMapperTest {
         @Test
         @DisplayName("maps full warrant of restitution and risk details to entity")
         void mapsFullWarrantOfRestitutionAndRiskDetails() {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             orderEntity.setId(UUID.randomUUID());
             EnforcementOrder order = EnforcementOrder.builder()
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
@@ -240,7 +240,7 @@ class RiskDetailsMapperTest {
         @Test
         @DisplayName("maps vulnerability details from raw warrant details")
         void mapsVulnerabilityDetails() {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             orderEntity.setId(UUID.randomUUID());
             EnforcementOrder order = EnforcementOrder.builder()
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
@@ -264,7 +264,7 @@ class RiskDetailsMapperTest {
         @Test
         @DisplayName("maps warrant of restitution details when risk details is null")
         void mapsWarrantOfRestitutionDetailsWhenRiskDetailsNull() {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             orderEntity.setId(UUID.randomUUID());
             EnforcementOrder order = EnforcementOrder.builder()
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))

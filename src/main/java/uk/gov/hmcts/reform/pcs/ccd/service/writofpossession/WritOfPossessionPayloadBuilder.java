@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompl
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -43,7 +43,7 @@ public class WritOfPossessionPayloadBuilder {
     private final AddressFormatter addressFormatter;
     private final RecipientAddressResolver recipientAddressResolver;
 
-    public WritOfPossessionPayload build(EnforcementOrderEntity enforcementOrder) {
+    public WritOfPossessionPayload build(EnforcementApplicationEntity enforcementOrder) {
         PcsCaseEntity pcsCase = enforcementOrder.getPcsCase();
         WritEntity writ = enforcementOrder.getWritDetails();
         PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(pcsCase);
@@ -79,7 +79,7 @@ public class WritOfPossessionPayloadBuilder {
             .build();
     }
 
-    private String joinDefendantNames(EnforcementOrderEntity enforcementOrder) {
+    private String joinDefendantNames(EnforcementApplicationEntity enforcementOrder) {
         return partiesByRole(enforcementOrder.getPcsCase().getMainClaim(), PartyRole.DEFENDANT).stream()
             .map(partyService::getPartyName)
             .collect(Collectors.joining(", "));

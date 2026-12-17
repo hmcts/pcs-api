@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FeatureToggleServiceTest {
 
-    private static final String FLAG_KEY = "bulk-print-enabled";
+    private static final String FLAG_KEY = "sdp-export-enabled";
     private static final String SERVICE_KEY = "pcs-api";
     private static final String SYSTEM_USER_ID = "system-user-id";
     private static final String IDAM_SYSTEM_USERNAME = "system.update@example.com";
@@ -114,7 +114,7 @@ class FeatureToggleServiceTest {
         when(ldClient.boolVariation(eq(FLAG_KEY), contextCaptor.capture(), eq(false))).thenReturn(true);
         signIn("some-idam-id", "someone@example.com");
 
-        underTest.isEnabled(FeatureFlag.BULK_PRINT);
+        underTest.isEnabled(FeatureFlag.SDP_EXPORT);
 
         assertThat(contextCaptor.getValue().getKey()).isEqualTo(SERVICE_KEY);
     }
@@ -151,7 +151,7 @@ class FeatureToggleServiceTest {
         FeatureToggleService underTest = new FeatureToggleService(ldClient, SECURITY, "aat");
         when(ldClient.boolVariation(eq(FLAG_KEY), any(LDContext.class), eq(false))).thenReturn(true);
 
-        assertThat(underTest.isEnabled(FeatureFlag.BULK_PRINT)).isTrue();
+        assertThat(underTest.isEnabled(FeatureFlag.SDP_EXPORT)).isTrue();
     }
 
     @Test
@@ -159,7 +159,7 @@ class FeatureToggleServiceTest {
         FeatureToggleService underTest = new FeatureToggleService(ldClient, SECURITY, "aat");
         when(ldClient.boolVariation(eq(FLAG_KEY), contextCaptor.capture(), eq(false))).thenReturn(true);
 
-        underTest.isEnabled(FeatureFlag.BULK_PRINT);
+        underTest.isEnabled(FeatureFlag.SDP_EXPORT);
 
         LDContext context = contextCaptor.getValue();
         assertThat(context.getKind().toString()).isEqualTo("user");
@@ -173,17 +173,17 @@ class FeatureToggleServiceTest {
         FeatureToggleService underTest = new FeatureToggleService(ldClient, SECURITY, "aat");
         when(ldClient.boolVariation(eq(FLAG_KEY), any(LDContext.class), eq(false))).thenReturn(false);
 
-        assertThat(underTest.isEnabled(FeatureFlag.BULK_PRINT)).isFalse();
+        assertThat(underTest.isEnabled(FeatureFlag.SDP_EXPORT)).isFalse();
     }
 
     @Test
     void shouldPassFlagFailSafeDefaultToLdClient() {
         FeatureToggleService underTest = new FeatureToggleService(ldClient, SECURITY, "default");
 
-        underTest.isEnabled(FeatureFlag.BULK_PRINT);
+        underTest.isEnabled(FeatureFlag.SDP_EXPORT);
 
         // the per-flag fail-safe default is what LaunchDarkly serves when it cannot evaluate
-        verify(ldClient).boolVariation(eq(FLAG_KEY), any(LDContext.class), eq(FeatureFlag.BULK_PRINT.defaultValue()));
+        verify(ldClient).boolVariation(eq(FLAG_KEY), any(LDContext.class), eq(FeatureFlag.SDP_EXPORT.defaultValue()));
     }
 
     private static void signIn(String uid, String sub, String... roles) {

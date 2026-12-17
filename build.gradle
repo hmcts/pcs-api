@@ -425,7 +425,7 @@ ext {
   testcontainersVersion = "2.0.5"
   springFrameworkBootVersion = "4.1.2"
   kotlinVersion = "2.4.21"
-  springCloudVersion = "2025.1.4"
+  springCloudVersion = "2025.1.5"
   lombokVersion = "1.18.48"
   pactVersion = "4.7.7"
   tomcatEmbedVersion = "11.0.27"
@@ -462,6 +462,10 @@ ext['json-path.version'] = '3.0.0'
 
 dependencies {
   constraints {
+    implementation("tools.jackson:jackson-bom:$jackson3Version")
+    implementation("tools.jackson.core:jackson-databind:$jackson3Version")
+    implementation("tools.jackson.core:jackson-core:$jackson3Version")
+    implementation("org.apache.qpid:proton-j:0.35.0")
     implementation("io.cucumber:cucumber-core:$cucumberVersion")
     implementation("io.cucumber:cucumber-java:$cucumberVersion")
     implementation("io.cucumber:cucumber-junit:$cucumberVersion")
@@ -560,6 +564,9 @@ dependencies {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
   implementation('com.azure:azure-identity') {
+    exclude group: 'com.azure', module: 'azure-core-http-netty'
+  }
+  implementation('com.azure:azure-messaging-servicebus') {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
   implementation 'com.azure:azure-core-http-jdk-httpclient'
@@ -802,7 +809,6 @@ cftlibTest {
   systemProperty 'feature.case-bundle-view-enabled', 'true'
 
   // Override feature flags for tests
-  systemProperty 'feature.bulk-print-enabled', 'true'
   systemProperty 'feature.private-landlord-make-a-claim-enabled', 'true'
   // ...and on the print-ready letter, which bulk print 2 switches on
   systemProperty 'feature.bulk-print-2-enabled', 'true'

@@ -31,8 +31,6 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.PbaPaymentResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.OutstandingCounterClaimPaymentService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -50,7 +48,6 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final OutstandingCounterClaimPaymentService outstandingCounterClaimPaymentService;
     private final IdamAuthenticator idamAuthenticator;
-    private final FeatureToggleService featureToggleService;
 
     @PostMapping(path = "service-request/{serviceRequestReference}/card-payment", consumes = APPLICATION_JSON_VALUE)
     @Operation(
@@ -126,10 +123,6 @@ public class PaymentController {
         @RequestHeader(value = SERVICE_AUTHORIZATION) String s2sToken,
         @PathVariable("caseReference") long caseReference
     ) {
-        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)) {
-            return ResponseEntity.notFound().build();
-        }
-
         String idamUserId = IdamUserIds.normalise(
             idamAuthenticator.validateAuthToken(authorization).getUserDetails().getUid()
         );
