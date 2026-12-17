@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.HasRole;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RiskAssessmentClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.BailiffNoteEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -18,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,12 +28,27 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RiskAssessmentView {
 
+    private static final Set<EnforcementState> RISK_ASSESSMENT_STATES = EnumSet.of(
+        EnforcementState.CASE_PROGRESSION,
+        EnforcementState.BREATHING_SPACE,
+        EnforcementState.AWAITING_ENFORCEMENT_OUTCOME,
+        EnforcementState.AWAITING_PROPERTY_VISIT,
+        EnforcementState.AWAITING_SCHEDULING,
+        EnforcementState.AWAITING_BAILIFF_ALLOCATION,
+        EnforcementState.JUDICIAL_REFERRAL,
+        EnforcementState.HEARING_READINESS,
+        EnforcementState.PREPARE_FOR_HEARING_CONDUCT_HEARING,
+        EnforcementState.CLOSED,
+        EnforcementState.CASE_STAYED
+    );
+
     private final RiskAssessmentRenderer renderer;
     private final UserRoleService userRoleService;
     private final EnforcementOrderMediator enforcementOrderMediator;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)
+            .filter(RiskAssessmentView::isRiskAssessmentApplicable)
             .ifPresent(application -> {
                 Collection<String> roles
                     = userRoleService.getCurrentUserCaseRoles(pcsCaseEntity.getCaseReference()).roles();
@@ -40,6 +57,10 @@ public class RiskAssessmentView {
                     setRiskAssessment(pcsCase, application, claimantView);
                 }
             });
+    }
+
+    private static boolean isRiskAssessmentApplicable(EnforcementApplicationEntity enforcementApplication) {
+        return RISK_ASSESSMENT_STATES.contains(enforcementApplication.getState());
     }
 
     private void setRiskAssessment(PCSCase pcsCase, EnforcementApplicationEntity application, boolean claimantView) {
