@@ -40,7 +40,7 @@ public class XuiGenAppRequest implements GenAppRequest {
     private DefendantGenAppType defendantGenAppType;
 
     @CCD(label = "What do you want to apply for?", typeOverride = FieldType.DynamicRadioList)
-    private DynamicStringList claimantGenAppType;
+    private DynamicStringList genAppTypeOptions;
 
     @CCD(
         label = "Is the defendant’s court hearing in the next 14 days?",

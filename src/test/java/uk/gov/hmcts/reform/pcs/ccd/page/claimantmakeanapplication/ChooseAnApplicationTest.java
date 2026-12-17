@@ -26,7 +26,7 @@ class ChooseAnApplicationTest extends BasePageTest {
         // Given
         PCSCase caseData = PCSCase.builder()
             .xuiGenAppRequest(XuiGenAppRequest.builder()
-                                  .claimantGenAppType(DynamicStringList.builder()
+                                  .genAppTypeOptions(DynamicStringList.builder()
                                                           .value(DynamicStringListElement.builder()
                                                                      .code(ClaimantGenAppType.SET_ASIDE.name())
                                                                      .build())

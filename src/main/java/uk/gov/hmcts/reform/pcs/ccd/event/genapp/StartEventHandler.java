@@ -45,7 +45,7 @@ public class StartEventHandler implements Start<PCSCase, State> {
         applyApplicationFeeAmounts(caseData);
 
         caseData.getXuiGenAppRequest().setShowHwfScreens(VerticalYesNo.YES);
-        caseData.getXuiGenAppRequest().setClaimantGenAppType(buildClaimantGenAppTypeList());
+        caseData.getXuiGenAppRequest().setGenAppTypeOptions(buildClaimantGenAppTypeList());
 
         return caseData;
     }
