@@ -74,7 +74,8 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         GenAppRequest createGenAppRequest = getGenAppRequest(caseData);
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)) {
+        if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)
+            || isLegalRepNamingAPartyTheyDoNotRepresent(pcsCaseEntity, createGenAppRequest)) {
             return errorResponse(CASE_ACCESS_DENIED);
         }
         PartyEntity applicantParty = getApplicantParty(caseReference, caseData, createGenAppRequest);
@@ -215,6 +216,27 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
                 && !party.isRemoved()
                 && currentUserId != null
                 && currentUserId.equals(party.getIdamId()));
+    }
+
+    /**
+     * A legal representative may name only a party their organisation represents as the applicant. A claimant
+     * solicitor's organisation is held on the claimant party itself; a defendant solicitor is linked to the defendant
+     * through claim_party_organisation, by notice of change.
+     */
+    private boolean isLegalRepNamingAPartyTheyDoNotRepresent(PcsCaseEntity pcsCaseEntity,
+                                                             GenAppRequest genAppRequest) {
+        if (genAppRequest.getApplicantPartyId() == null || isCitizen()) {
+            return false;
+        }
+        String organisationId = organisationService.getOrganisationIdForCurrentUser();
+        if (organisationId == null || organisationId.isBlank()) {
+            return true;
+        }
+        return pcsCaseEntity.getParties().stream()
+            .filter(party -> party.getId().toString().equals(genAppRequest.getApplicantPartyId())
+                && !party.isRemoved())
+            .noneMatch(party -> organisationId.equals(party.getOrganisationId())
+                || organisationRepository.isOrganisationLinkedToPartyAndActive(organisationId, party.getId()));
     }
 
     private boolean isCitizen() {
