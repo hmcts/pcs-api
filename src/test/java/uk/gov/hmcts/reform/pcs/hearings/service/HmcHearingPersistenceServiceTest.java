@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.hearings.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -16,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingRequirementsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingScheduleEntity;
+import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRequirementsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -62,6 +65,8 @@ class HmcHearingPersistenceServiceTest {
     private HearingRequirementsRepository hearingRequirementsRepository;
     @Mock
     private PlannedHearingRepository plannedHearingRepository;
+    @Mock
+    private HmcHearingNoticeScheduler hmcHearingNoticeScheduler;
 
     @InjectMocks
     private HmcHearingPersistenceService underTest;
@@ -70,6 +75,7 @@ class HmcHearingPersistenceServiceTest {
 
     @BeforeEach
     void setUp() {
+        // Lenient: some tests fail before the event runs, or replace it to replay the event.
         lenient().when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
             .thenReturn(new SystemEventExecutionResult(7L, SystemEventExecutionResult.Outcome.EXECUTED));
     }
@@ -268,11 +274,107 @@ class HmcHearingPersistenceServiceTest {
     }
 
     @Test
-    void shouldReturnTheEventResultForTheCaseAndKey() {
-        SystemEventExecutionResult result = underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+    void shouldRunTheEventOnTheCaseWithTheKey() {
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
 
-        assertThat(result.eventId()).isEqualTo(7L);
         verify(systemEventExecutor).execute(eq(CASE_REFERENCE), eq(IDEMPOTENCY_KEY), any());
+    }
+
+    @Test
+    void shouldScheduleTheNoticeInsideTheEventForANewFixedListing() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(plannedHearing(existing, 1, "PROV", LocalDateTime.of(2026, 11, 20, 9, 0),
+                                                   "827534")));
+
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+        verify(hmcHearingNoticeScheduler, never()).schedule(any());
+        runTheEvent();
+
+        ArgumentCaptor<HmcHearingNoticeTaskData> taskData = ArgumentCaptor.forClass(HmcHearingNoticeTaskData.class);
+        verify(hmcHearingNoticeScheduler).schedule(taskData.capture());
+        assertThat(taskData.getValue().getCaseReference()).isEqualTo(CASE_REFERENCE);
+        assertThat(taskData.getValue().getHmcHearingId()).isEqualTo(HEARING_ID);
+        assertThat(taskData.getValue().getRequestVersion()).isEqualTo(1);
+        assertThat(taskData.getValue().getPlannedHearingVersion()).isEqualTo(2);
+        assertThat(taskData.getValue().getHearingPriority()).isEqualTo("Standard");
+    }
+
+    @Test
+    void shouldNotScheduleTheNoticeWhenTheListingHasNotChanged() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(plannedHearing(existing, 3, "FIXED", LocalDateTime.of(2026, 12, 1, 10, 0),
+                                                   "231596")));
+
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(hmcHearingNoticeScheduler, never()).schedule(any());
+    }
+
+    // The status in HMC's reply is current, so it decides, not the message, which may be out of date.
+    @ParameterizedTest
+    @ValueSource(strings = {"HEARING_REQUESTED", "AWAITING_LISTING", "UPDATE_SUBMITTED", "CANCELLED", "EXCEPTION"})
+    void shouldNotScheduleTheNoticeUnlessHmcsReplySaysListed(String hmcStatus) {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
+        GetHearingResponse reply = reply();
+        reply.getRequestDetails().setStatus(hmcStatus);
+
+        underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(plannedHearingRepository).save(any());
+        verify(hmcHearingNoticeScheduler, never()).schedule(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DRAFT", "PROV", "CNCL"})
+    void shouldNotScheduleTheNoticeUnlessTheListingIsFixed(String listingStatus) {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
+        GetHearingResponse reply = reply();
+        reply.getHearingResponse().setListingStatus(listingStatus);
+
+        underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(plannedHearingRepository).save(any());
+        verify(hmcHearingNoticeScheduler, never()).schedule(any());
+    }
+
+    @Test
+    void shouldNotScheduleTheNoticeWhenTheHearingIsNotListedYet() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        GetHearingResponse notListed = reply();
+        notListed.setHearingResponse(new HearingListingResponse());
+
+        underTest.save(notification(CASE_REFERENCE), notListed, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(hmcHearingNoticeScheduler, never()).schedule(any());
+    }
+
+    @Test
+    void shouldNotScheduleTheNoticeWhenTheMessageIsARepeat() {
+        // A replayed event does not run the action, so nothing is saved or scheduled.
+        when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
+            .thenReturn(new SystemEventExecutionResult(7L, SystemEventExecutionResult.Outcome.REPLAYED));
+
+        SystemEventExecutionResult result =
+            underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+
+        assertThat(result.outcome()).isEqualTo(SystemEventExecutionResult.Outcome.REPLAYED);
+        verify(plannedHearingRepository, never()).save(any());
+        verify(hmcHearingNoticeScheduler, never()).schedule(any());
     }
 
     @Test

@@ -1,11 +1,15 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
+import com.launchdarkly.sdk.server.integrations.TestData;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDaySchedule;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDetails;
@@ -23,13 +27,20 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
+import static uk.gov.hmcts.reform.pcs.ccd.task.HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR;
 
 /**
  * Saves HMC's reply through the real system event into the real hearing tables, and checks a repeat adds nothing.
- * It checks the rows saved, not what save() returns.
+ * It checks the rows saved, not what save() returns, and that the notice task is scheduled in the same transaction.
  */
 @PcsCcdEventTest
 class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
+
+    private static final String NOTICE_TASK_NAME = HMC_HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName();
 
     @Autowired
     private HmcHearingPersistenceService underTest;
@@ -37,6 +48,15 @@ class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
     private IssuedCases cases;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private TestData flags;
+    @MockitoSpyBean
+    private HmcHearingNoticeScheduler hmcHearingNoticeScheduler;
+
+    @AfterEach
+    void tearDown() {
+        setHmcIntegration(false);
+    }
 
     @Test
     void shouldSaveAListedHearingAndLoadItBack() {
@@ -103,6 +123,55 @@ class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
             .extracting(day -> day.get("pcs_planned_hearing_version") + " " + day.get("planned_hearing_room_key"))
             .containsExactly("1 Court 1", "2 Court 2");
         assertThat(count("hearing_requirements r join hearing h on h.id = r.case_hearing_id", hearingId)).isEqualTo(1);
+    }
+
+    @Test
+    void shouldScheduleTheNoticeWithEachNewPlannedVersion() {
+        setHmcIntegration(true);
+        long reference = cases.issue();
+        String hearingId = hearingId(reference);
+
+        underTest.save(notification(reference, hearingId), reply("Court 1"), UUID.randomUUID());
+        underTest.save(notification(reference, hearingId), reply("Court 1"), UUID.randomUUID());
+        underTest.save(notification(reference, hearingId), reply("Court 2"), UUID.randomUUID());
+
+        assertThat(noticeTasks(hearingId)).containsExactly(hearingId + "-p1", hearingId + "-p2");
+    }
+
+    // The datasource is transaction-aware, so the task is written in the save's event and rolls back with it.
+    @Test
+    void shouldRollBackTheNoticeWithAFailedSaveAndScheduleItOnTheRetry() {
+        setHmcIntegration(true);
+        long reference = cases.issue();
+        String hearingId = hearingId(reference);
+        UUID idempotencyKey = UUID.randomUUID();
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new IllegalStateException("Failed after scheduling");
+        }).when(hmcHearingNoticeScheduler).schedule(any());
+
+        assertThatThrownBy(() -> underTest.save(notification(reference, hearingId), reply("Court 1"),
+                                                idempotencyKey))
+            .hasMessageContaining("Failed after scheduling");
+
+        assertThat(noticeTasks(hearingId)).isEmpty();
+        assertThat(count("hearing h", hearingId)).isZero();
+
+        reset(hmcHearingNoticeScheduler);
+        underTest.save(notification(reference, hearingId), reply("Court 1"), idempotencyKey);
+
+        assertThat(noticeTasks(hearingId)).containsExactly(hearingId + "-p1");
+        assertRowCounts(hearingId, 1);
+    }
+
+    private List<String> noticeTasks(String hearingId) {
+        return jdbc.queryForList("""
+            select task_instance from scheduled_tasks where task_name = ? and task_instance like ?
+            order by task_instance""", String.class, NOTICE_TASK_NAME, hearingId + "-p%");
+    }
+
+    private void setHmcIntegration(boolean on) {
+        flags.update(flags.flag(FeatureFlag.HMC_INTEGRATION.key()).variationForAll(on));
     }
 
     private void assertRowCounts(String hearingId, int expected) {

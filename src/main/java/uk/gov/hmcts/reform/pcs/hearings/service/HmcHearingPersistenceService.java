@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingRequirementsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingScheduleEntity;
+import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRequirementsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -45,6 +46,8 @@ public class HmcHearingPersistenceService {
 
     static final String EVENT_ID = "hmcHearingUpdated";
     static final String EVENT_NAME = "Hearing updated from HMC";
+    static final String LISTED_HMC_STATUS = "LISTED";
+    static final String FIXED_LISTING_STATUS = "FIXED";
 
     // Sorted on every field, so the same days compare equal whatever order they arrive or are loaded in.
     private static final Comparator<DayKey> DAY_ORDER =
@@ -58,6 +61,7 @@ public class HmcHearingPersistenceService {
     private final HearingRepository hearingRepository;
     private final HearingRequirementsRepository hearingRequirementsRepository;
     private final PlannedHearingRepository plannedHearingRepository;
+    private final HmcHearingNoticeScheduler hmcHearingNoticeScheduler;
 
     /**
      * Saves the hearing HMC returned for a notification. Call it outside a transaction, after the GET hearing call.
@@ -109,8 +113,24 @@ public class HmcHearingPersistenceService {
 
         saveRequirements(hearingEntity, hearing);
         if (isListed(hearing.getHearingResponse())) {
-            savePlannedHearing(hearingEntity, hearing.getHearingResponse());
+            savePlannedHearing(hearingEntity, hearing.getHearingResponse())
+                .ifPresent(version -> scheduleNotice(caseReference, hmcHearingId, hmcStatus, version, hearing));
         }
+    }
+
+    // Scheduled inside the event, as ManageHearing does: the datasource is transaction-aware, so the task commits or
+    // rolls back with the planned hearing, and a failed save is retried without losing its notice. Only a new planned
+    // version gets a notice, so a repeated LISTED message does not send a second one.
+    private void scheduleNotice(long caseReference, String hmcHearingId, String hmcStatus, int plannedHearingVersion,
+                                GetHearingResponse hearing) {
+        String listingStatus = hearing.getHearingResponse().getListingStatus();
+        if (!LISTED_HMC_STATUS.equals(hmcStatus) || !FIXED_LISTING_STATUS.equals(listingStatus)) {
+            log.info("No hearing notice for hearing {} on case {}: HMC status is {} and listing status is {}",
+                     hmcHearingId, caseReference, hmcStatus, listingStatus);
+            return;
+        }
+        hmcHearingNoticeScheduler.schedule(
+            HmcHearingNoticeTaskData.from(caseReference, hmcHearingId, plannedHearingVersion, hearing));
     }
 
     // HMC always sends a hearingResponse, empty until List Assist has listed or cancelled the hearing.
@@ -161,7 +181,7 @@ public class HmcHearingPersistenceService {
 
     // Each change to the listing is a new planned hearing version, so earlier versions stay as they were. HMC sends a
     // message for every status change, so a listing that has not changed since the latest version adds nothing.
-    private void savePlannedHearing(HearingEntity hearingEntity, HearingListingResponse listing) {
+    private Optional<Integer> savePlannedHearing(HearingEntity hearingEntity, HearingListingResponse listing) {
         List<HearingDaySchedule> hmcDays = listing.getHearingDaySchedule() == null
             ? List.of() : listing.getHearingDaySchedule();
         List<PlannedHearingScheduleEntity> days = hmcDays.stream().map(HmcHearingPersistenceService::toDay).toList();
@@ -169,7 +189,7 @@ public class HmcHearingPersistenceService {
         Optional<PlannedHearingEntity> latest =
             plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearingEntity);
         if (latest.isPresent() && isSameListing(latest.get(), listing, days)) {
-            return;
+            return Optional.empty();
         }
 
         PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder()
@@ -181,6 +201,7 @@ public class HmcHearingPersistenceService {
             .build();
         plannedHearing.addDays(days);
         plannedHearingRepository.save(plannedHearing);
+        return Optional.of(plannedHearing.getPcsPlannedHearingVersion());
     }
 
     private static boolean isSameListing(PlannedHearingEntity latest, HearingListingResponse listing,
