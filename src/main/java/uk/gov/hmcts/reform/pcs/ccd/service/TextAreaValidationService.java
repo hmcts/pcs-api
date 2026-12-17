@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.ccd.service;
 
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimFieldLimits;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldChecks;
 import uk.gov.hmcts.reform.pcs.ccd.util.StringUtils;
 
 import java.text.NumberFormat;
@@ -17,12 +19,12 @@ import java.util.function.Function;
 public class TextAreaValidationService {
 
     // Common character limits used across the application
-    public static final int EXTRA_SHORT_TEXT_LIMIT = 60;
+    public static final int EXTRA_SHORT_TEXT_LIMIT = ClaimFieldLimits.NAME;
     public static final int BYTE_TEXT_LIMIT = 120;
-    public static final int SHORT_TEXT_LIMIT = 250;
-    public static final int MEDIUM_TEXT_LIMIT = 500;
-    public static final int LONG_TEXT_LIMIT = 950;
-    public static final int EXTRA_LONG_TEXT_LIMIT = 6400;
+    public static final int SHORT_TEXT_LIMIT = ClaimFieldLimits.SHORT_TEXT;
+    public static final int MEDIUM_TEXT_LIMIT = ClaimFieldLimits.MEDIUM_TEXT;
+    public static final int LONG_TEXT_LIMIT = ClaimFieldLimits.LONG_TEXT;
+    public static final int EXTRA_LONG_TEXT_LIMIT = ClaimFieldLimits.EXTRA_LONG_TEXT;
     public static final int RISK_CATEGORY_EXTRA_LONG_TEXT_LIMIT = 6800;
 
     // Error message template for character limit validation
@@ -30,7 +32,7 @@ public class TextAreaValidationService {
         "In ‘%s’, you have entered more than the maximum number of characters (%s)";
 
     public void validateTextArea(String fieldValue, String fieldLabel, int maxCharacters, List<String> errors) {
-        if (fieldValue != null && fieldValue.length() > maxCharacters) {
+        if (FieldChecks.isTooLong(fieldValue, maxCharacters)) {
             String formattedMaxCharacters = formatNumberWithCommas(maxCharacters);
             String errorMessage = String.format(
                 CHARACTER_LIMIT_ERROR_TEMPLATE,

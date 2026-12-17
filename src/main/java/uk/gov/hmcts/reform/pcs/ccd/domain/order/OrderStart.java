@@ -87,7 +87,8 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
      * closes a counterclaim. The applications are every one the order can decide,
      * in the order they were made. The drafts are the orders the parties' solicitors have filed, newest first. The
      * hearings are the case's that have not been cancelled, earliest first, any of which a judge can choose to make the
-     * order at.
+     * order at. The last order is the case's latest issued one whose document is on the case, at a hearing or not,
+     * or null if none is.
      */
     public record CaseContext(long caseReference,
                               AddressUK propertyAddress,
@@ -99,7 +100,8 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                               List<SubmittedDraft> drafts,
                               CaseBundle caseBundle,
                               List<HearingOption> hearings,
-                              String court) {
+                              String court,
+                              MadeOrder lastOrder) {
     }
 
     /**

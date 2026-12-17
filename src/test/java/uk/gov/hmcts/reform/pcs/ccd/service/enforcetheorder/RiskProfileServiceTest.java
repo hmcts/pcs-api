@@ -6,7 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.RiskDetailsMapper;
 
@@ -28,7 +28,7 @@ class RiskProfileServiceTest {
     @Test
     void shouldProcessRiskDetailsSuccessfully() {
         // Given
-        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
 
         EnforcementOrder enforcementOrder = mock(EnforcementOrder.class);
         RiskProfileEntity riskProfileEntity = createExpectedRiskProfileEntity(enforcementOrderEntity);

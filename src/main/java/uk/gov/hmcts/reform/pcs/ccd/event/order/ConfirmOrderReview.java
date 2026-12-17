@@ -62,7 +62,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.task.OrderDocumentGenerationComponent.
 /**
  * A caseworker reviews an order a judge submitted, opened from their Work Allocation task, and either
  * returns it to the judge with a query or issues it, with any changes they made. Issuing fixes what the
- * order's document says and schedules its generation; serving it is not built yet.
+ * order's document says and schedules its generation; serving it is not built yet. An order court staff say finally
+ * resolves the main claim moves the case to All final orders, unless it has a counterclaim.
  */
 @Component
 @AllArgsConstructor
@@ -209,7 +210,14 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             caseReviewDateService.addCaseReviewDates(order.getPcsCase().getCaseReference(),
                 issue.reviewDates().stream().map(ConfirmOrderReview::toReviewDate).toList());
         }
-        return ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
+        ExternalSubmitResponse.Accepted<State> accepted =
+            ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
+        // Court staff say the order finally resolves the main claim, which finishes the case so they need not move it
+        // on, unless a counterclaim is still to be decided: an order cannot yet record a counterclaim's outcome, so
+        // any on the case keeps it open.
+        return issue.resolvesClaim() && order.getPcsCase().getCounterClaims().isEmpty()
+            ? accepted.movingTo(State.ALL_FINAL_ORDERS_ISSUED)
+            : accepted;
     }
 
     /** A judgment that says what it needs, between the case's own parties that have not been removed. */
