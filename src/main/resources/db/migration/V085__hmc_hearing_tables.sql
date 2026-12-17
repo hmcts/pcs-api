@@ -26,7 +26,7 @@ ALTER TABLE public.hearing
 -- HMC's hearing window is either a date range or a date and time the hearing must start, so it takes three columns.
 CREATE TABLE public.hearing_requirements
 (
-  id UUID CONSTRAINT hearing_requirements_pk PRIMARY KEY,
+  hearing_requirements_id UUID CONSTRAINT hearing_requirements_pk PRIMARY KEY,
   case_hearing_id INTEGER NOT NULL
     CONSTRAINT hearing_requirements_case_hearing_fk REFERENCES public.hearing (id) ON DELETE CASCADE,
   hmc_hearing_request_version INTEGER NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE public.hearing_channel_requirements
 (
   hearing_requirements_id UUID NOT NULL
     CONSTRAINT hearing_channel_requirements_hearing_requirements_fk
-      REFERENCES public.hearing_requirements (id) ON DELETE CASCADE,
+      REFERENCES public.hearing_requirements (hearing_requirements_id) ON DELETE CASCADE,
   hearing_channel_key VARCHAR(64) NOT NULL
     CONSTRAINT hearing_channel_requirements_hearing_channel_fk REFERENCES public.hearing_channel (key),
   CONSTRAINT hearing_channel_requirements_pk PRIMARY KEY (hearing_requirements_id, hearing_channel_key)
@@ -66,7 +66,7 @@ CREATE TABLE public.hearing_channel_requirements
 -- are not in this version of the model.
 CREATE TABLE public.planned_hearing
 (
-  id UUID CONSTRAINT planned_hearing_pk PRIMARY KEY,
+  planned_hearing_id UUID CONSTRAINT planned_hearing_pk PRIMARY KEY,
   case_hearing_id INTEGER NOT NULL
     CONSTRAINT planned_hearing_case_hearing_fk REFERENCES public.hearing (id) ON DELETE CASCADE,
   pcs_planned_hearing_version INTEGER NOT NULL,
@@ -86,9 +86,10 @@ CREATE TABLE public.planned_hearing
 -- ID), which has no reference table to point at. HMC lets a day have no times or venue, so none are required here.
 CREATE TABLE public.planned_hearing_schedule
 (
-  id UUID CONSTRAINT planned_hearing_schedule_pk PRIMARY KEY,
+  planned_hearing_schedule_id UUID CONSTRAINT planned_hearing_schedule_pk PRIMARY KEY,
   planned_hearing_id UUID NOT NULL
-    CONSTRAINT planned_hearing_schedule_planned_hearing_fk REFERENCES public.planned_hearing (id) ON DELETE CASCADE,
+    CONSTRAINT planned_hearing_schedule_planned_hearing_fk
+      REFERENCES public.planned_hearing (planned_hearing_id) ON DELETE CASCADE,
   planned_start_datetime TIMESTAMP WITHOUT TIME ZONE,
   planned_end_datetime TIMESTAMP WITHOUT TIME ZONE,
   planned_duration_minutes INTEGER,
@@ -102,10 +103,10 @@ CREATE INDEX idx_planned_hearing_schedule_planned_hearing_id
 -- How each party attends each planned hearing day (in person, video, ...), as List Assist planned it.
 CREATE TABLE public.planned_hearing_party
 (
-  id UUID CONSTRAINT planned_hearing_party_pk PRIMARY KEY,
+  planned_hearing_party_id UUID CONSTRAINT planned_hearing_party_pk PRIMARY KEY,
   planned_hearing_schedule_id UUID NOT NULL
     CONSTRAINT planned_hearing_party_planned_hearing_schedule_fk
-      REFERENCES public.planned_hearing_schedule (id) ON DELETE CASCADE,
+      REFERENCES public.planned_hearing_schedule (planned_hearing_schedule_id) ON DELETE CASCADE,
   hearing_party_id INTEGER NOT NULL
     CONSTRAINT planned_hearing_party_hearing_party_fk REFERENCES public.hearing_party (id) ON DELETE CASCADE,
   planned_subchannel_key VARCHAR(64) NOT NULL

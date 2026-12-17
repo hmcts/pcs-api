@@ -2205,7 +2205,7 @@ class NotificationServiceTest {
         void shouldEmailUnrepresentedDefendant() {
             when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(true);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             assertScheduledEmailTo(PARTY_EMAIL);
         }
@@ -2215,7 +2215,7 @@ class NotificationServiceTest {
         void shouldNotEmailDefendantWhoDoesNotWantEmail() {
             when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(false);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             verify(schedulerClient, never()).scheduleIfNotExists(any());
         }
@@ -2225,7 +2225,7 @@ class NotificationServiceTest {
         void shouldEmailRepresentedDefendantsLegalRep() {
             representBy(party, LEGAL_REP_EMAIL);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             assertScheduledEmailTo(LEGAL_REP_EMAIL);
             verify(partyService, never()).canSendEmailNotification(any(), any());
@@ -2237,7 +2237,7 @@ class NotificationServiceTest {
             representBy(party, LEGAL_REP_EMAIL);
             when(partyService.canSendEmailNotification(party, PartyRole.CLAIMANT)).thenReturn(true);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.CLAIMANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.CLAIMANT, false);
 
             assertScheduledEmailTo(PARTY_EMAIL);
         }
@@ -2250,7 +2250,7 @@ class NotificationServiceTest {
                 .thenReturn("change-template");
             representBy(party, LEGAL_REP_EMAIL);
 
-            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
             SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
@@ -2259,11 +2259,40 @@ class NotificationServiceTest {
         }
 
         @Test
+        @DisplayName("Should email a party who needs Welsh with the Welsh notice of hearing template")
+        void shouldEmailWelshNoticeOfHearing() {
+            when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.NOTICE_OF_HEARING_WELSH))
+                .thenReturn("welsh-template");
+
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, true);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getTemplateId()).isEqualTo("welsh-template");
+        }
+
+        @Test
+        @DisplayName("Should email a party who needs Welsh with the Welsh hearing change notice template")
+        void shouldEmailWelshHearingChangeNotice() {
+            when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(true);
+            when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE_WELSH)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE_WELSH))
+                .thenReturn("welsh-change-template");
+
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, true);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getTemplateId()).isEqualTo("welsh-change-template");
+        }
+
+        @Test
         @DisplayName("Should not email a hearing change notice until its template is configured")
         void shouldNotEmailHearingChangeNoticeWithoutATemplate() {
             when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(false);
 
-            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             verify(schedulerClient, never()).scheduleIfNotExists(any());
             verify(templateConfiguration, never()).getTemplateId(any());
