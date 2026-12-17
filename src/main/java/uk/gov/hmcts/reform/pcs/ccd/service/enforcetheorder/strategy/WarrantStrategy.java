@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
@@ -24,7 +24,7 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
     private final WarrantDetailsMapper warrantDetailsMapper;
 
     @Override
-    public void process(EnforcementOrderEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
+    public void process(EnforcementApplicationEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
         processWarrant(enforcementOrder, enforcementOrderEntity);
         riskProfileService.processRisk(enforcementOrder, enforcementOrderEntity);
         statementOfTruthService.processStatementOfTruth(
@@ -32,13 +32,14 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
         processSelectedDefendants(enforcementOrderEntity, enforcementOrder);
     }
 
-    private void processWarrant(EnforcementOrder enforcementOrder, EnforcementOrderEntity enforcementOrderEntity) {
+    private void processWarrant(EnforcementOrder enforcementOrder,
+                                EnforcementApplicationEntity enforcementOrderEntity) {
         WarrantEntity warrantEntity = warrantDetailsMapper.toEntity(enforcementOrder,
                                                                     enforcementOrderEntity);
         enforcementOrderEntity.setWarrantDetails(warrantEntity);
     }
 
-    private void processSelectedDefendants(EnforcementOrderEntity enforcementOrderEntity,
+    private void processSelectedDefendants(EnforcementApplicationEntity enforcementOrderEntity,
                                            EnforcementOrder enforcementOrder) {
         List<SelectedDefendantEntity> selectedDefendantsEntities =
             selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder);

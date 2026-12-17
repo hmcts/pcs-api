@@ -21,4 +21,16 @@ public class ClaimantContactTabDetails {
 
     @CCD(label = "Contact phone number")
     private String phoneNumber;
+
+    @CCD(label = "Contact by email")
+    private String contactByEmail;
+
+    @CCD(label = "Contact by post")
+    private String contactByPost;
+
+    @CCD(label = "Contact by text message")
+    private String contactByText;
+
+    @CCD(label = "Text message number")
+    private String textMessageNumber;
 }

@@ -98,6 +98,8 @@ export class CYAStore {
           qaObject = { question: 'Selected options', answer: fieldName };
         } else if (typeof fieldName === 'string') {
           qaObject = { question: this.getMappedQuestion(fieldName), answer: 'Checked' };
+        } else if (fieldName?.question) {
+          qaObject = { question: this.getMappedQuestion(fieldName.question), answer: fieldName.option };
         }
         break;
       case 'select':
@@ -139,7 +141,7 @@ export class CYAStore {
 
     }
 
-    if (qaObject) {
+    if (qaObject?.question) {
       const normalizedQuestion = this.normalizeText(qaObject.question);
       const shouldSkipNormalization = skipNormalization.has(qaObject.question);
 
@@ -386,6 +388,13 @@ export class CYAPageValidation {
 
   private async extractCleanAnswer(answerCell: any): Promise<string> {
     try {
+      // Multi-select answers render as a nested table with one row per selected option
+      const multiSelectCells = answerCell.locator('table tbody td');
+      if (await multiSelectCells.count() > 0) {
+        const values = (await multiSelectCells.allTextContents()).map((v: string) => v.trim()).filter(Boolean);
+        if (values.length > 0) return values.join(', ');
+      }
+
       const answerElement = answerCell.locator('span.text-16, .text-16, button, a').first();
       if (await answerElement.isVisible()) {
         const text = await answerElement.textContent();
@@ -451,7 +460,7 @@ export class CYAPageValidation {
         return;
       }
 
-      const { pageAnswer, extractedQuestion } = this.findAnswerInExtractedQA(saved.question, extractedQA, saved.answer as string);
+      const { pageAnswer, extractedQuestion } = this.findAnswerInExtractedQA(saved.question, extractedQA, saved.answer);
 
       if (extractedQuestion) {
         validatedExtractedQuestions.add(this.normalizeText(extractedQuestion));
@@ -547,7 +556,7 @@ export class CYAPageValidation {
     return { pageAnswer: '', extractedQuestion: '' };
   }
  
-  private findAnswerInExtractedQA(question: string, extractedQA: QAObject[], answer?: string): {
+  private findAnswerInExtractedQA(question: string, extractedQA: QAObject[], answer?: string | string[]): {
     pageAnswer: string;
     extractedQuestion: string;
   } {
@@ -578,7 +587,7 @@ export class CYAPageValidation {
         this.questionOccurrences.set(cleanQuestion, occurrence + 1);
 
         return {
-          pageAnswer: matches[occurrence].answer as string,
+          pageAnswer: this.answerToString(matches[occurrence].answer),
           extractedQuestion: matches[occurrence].question,
         };
       }
@@ -586,7 +595,7 @@ export class CYAPageValidation {
 
     if (ignoreAnswerInQuestions.includes(cleanQuestion.toLowerCase())) {
       return {
-        pageAnswer: answer as string,
+        pageAnswer: answer === undefined ? '' : this.answerToString(answer),
         extractedQuestion: cleanQuestion,
       };
     }
@@ -679,6 +688,7 @@ export class CYAPageValidation {
   }
 
   private normalizeText(text: string): string {
+    
     if (skipNormalization.has(text)) {
       return text;
     }

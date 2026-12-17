@@ -18,7 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInfo
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
@@ -32,11 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WarrantOfRestitutionMapperTest {
 
     private final WarrantOfRestitutionMapper underTest = new WarrantOfRestitutionMapper();
-    private EnforcementOrderEntity enforcementOrderEntity;
+    private EnforcementApplicationEntity enforcementOrderEntity;
 
     @BeforeEach
     void setUp() {
-        enforcementOrderEntity = new EnforcementOrderEntity();
+        enforcementOrderEntity = new EnforcementApplicationEntity();
     }
 
     @Test
@@ -62,7 +62,7 @@ class WarrantOfRestitutionMapperTest {
                 .additionalInformationSelect(VerticalYesNo.YES)
                 .additionalInformationDetails("additional details")
                 .build();
-        EnforcementOrderEntity warrantOrder = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity warrantOrder = EnforcementApplicationEntity.builder()
                 .riskProfileDetails(riskProfile)
                 .warrantDetails(warrant)
                 .build();
@@ -108,7 +108,7 @@ class WarrantOfRestitutionMapperTest {
         // Given
         RiskProfileEntity riskProfile = new RiskProfileEntity();
         riskProfile.setAnyRiskToBailiff(YesNoNotSure.NO);
-        EnforcementOrderEntity warrantOrder = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity warrantOrder = EnforcementApplicationEntity.builder()
                 .riskProfileDetails(riskProfile)
                 .warrantDetails(WarrantEntity.builder().build())
                 .build();
@@ -129,7 +129,7 @@ class WarrantOfRestitutionMapperTest {
     @Test
     void shouldLeaveRiskFieldsEmptyWhenWarrantHasNoRiskProfile() {
         // Given
-        EnforcementOrderEntity warrantOrder = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity warrantOrder = EnforcementApplicationEntity.builder()
                 .warrantDetails(WarrantEntity.builder()
                         .additionalInformationSelect(VerticalYesNo.NO)
                         .build())

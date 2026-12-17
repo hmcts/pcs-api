@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.W
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
@@ -24,7 +24,8 @@ public class WarrantOfRestitutionMapper {
      * Pre-fills a Warrant of Restitution from a submitted warrant: the risk to the bailiff, the risk categories and
      * details, vulnerable people, property access and additional information.
      */
-    public void prePopulateFieldsFromWarrant(EnforcementOrderEntity warrantOrder, EnforcementOrder currentEnfOrder) {
+    public void prePopulateFieldsFromWarrant(EnforcementApplicationEntity warrantOrder,
+                                             EnforcementOrder currentEnfOrder) {
         WarrantEntity warrant = warrantOrder.getWarrantDetails();
         RiskProfileEntity riskProfile = warrantOrder.getRiskProfileDetails();
 
@@ -96,7 +97,7 @@ public class WarrantOfRestitutionMapper {
     }
 
     public WarrantOfRestitutionEntity toEntity(EnforcementOrder enforcementOrder,
-                                               EnforcementOrderEntity enforcementOrderEntity) {
+                                               EnforcementApplicationEntity enforcementOrderEntity) {
         WarrantOfRestitutionEntity warrantOfRestitutionEntity = WarrantOfRestitutionEntity.builder()
                 .enfApplication(enforcementOrderEntity).build();
         if (enforcementOrder.getWarrantOfRestitutionDetails() != null) {

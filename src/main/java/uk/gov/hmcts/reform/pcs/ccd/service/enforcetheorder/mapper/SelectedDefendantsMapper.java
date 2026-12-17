@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -21,7 +21,7 @@ public class SelectedDefendantsMapper {
 
     private final PartyRepository partyRepository;
 
-    public List<SelectedDefendantEntity> mapToEntities(EnforcementOrderEntity enforcementOrderEntity,
+    public List<SelectedDefendantEntity> mapToEntities(EnforcementApplicationEntity enforcementOrderEntity,
                                                        EnforcementOrder enforcementOrder) {
 
         RawWarrantDetails rawWarrantDetails = enforcementOrder.getRawWarrantDetails();

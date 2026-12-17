@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCateg
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
@@ -95,7 +95,7 @@ class RiskAssessmentPayloadBuilderTest {
         risk.setVulnerablePeoplePresent(YesNoNotSure.YES);
         risk.setVulnerableCategory(VulnerableCategory.VULNERABLE_CHILDREN);
         risk.setVulnerableReasonText("Young children");
-        EnforcementOrderEntity application = enforcementOrder(warrant, risk);
+        EnforcementApplicationEntity application = enforcementOrder(warrant, risk);
 
         RiskAssessmentPayload payload = underTest.build(application);
 
@@ -140,17 +140,17 @@ class RiskAssessmentPayloadBuilderTest {
     void shouldListOnlyTheSelectedDefendantsWhenNotEvictingEveryone() {
         WarrantEntity warrant = new WarrantEntity();
         warrant.setEvictEveryone(VerticalYesNo.NO);
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(warrant, new RiskProfileEntity());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(warrant, new RiskProfileEntity());
         enforcementOrder.addSelectedDefendants(List.of(SelectedDefendantEntity.builder().party(defendant2).build()));
-        EnforcementOrderEntity application = enforcementOrder;
+        EnforcementApplicationEntity application = enforcementOrder;
 
         RiskAssessmentPayload payload = underTest.build(application);
 
         assertThat(payload.getDefendantNames()).isEqualTo("Jo Tenant");
     }
 
-    private EnforcementOrderEntity enforcementOrder(WarrantEntity warrant, RiskProfileEntity risk) {
-        return EnforcementOrderEntity.builder()
+    private EnforcementApplicationEntity enforcementOrder(WarrantEntity warrant, RiskProfileEntity risk) {
+        return EnforcementApplicationEntity.builder()
             .id(ENFORCEMENT_ORDER_ID)
             .pcsCase(pcsCase)
             .warrantDetails(warrant)

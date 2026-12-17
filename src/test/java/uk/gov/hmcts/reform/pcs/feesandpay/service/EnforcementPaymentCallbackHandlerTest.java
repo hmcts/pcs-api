@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
@@ -55,7 +55,7 @@ class EnforcementPaymentCallbackHandlerTest {
     void shouldMoveEnforcementApplicationToCaseProgressionWhenPaymentIsPaid() {
         UUID enforcementApplicationId = UUID.randomUUID();
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
-        EnforcementOrderEntity enforcementOrderEntity =
+        EnforcementApplicationEntity enforcementOrderEntity =
             enforcementOrder(enforcementApplicationId, EnforcementState.PENDING_CASE_ISSUED);
         when(enforcementOrderRepository.findById(enforcementApplicationId))
             .thenReturn(Optional.of(enforcementOrderEntity));
@@ -69,7 +69,7 @@ class EnforcementPaymentCallbackHandlerTest {
     @Test
     void shouldScheduleTheWritOfPossessionWhenAWritApplicationIsPaid() {
         UUID enforcementApplicationId = UUID.randomUUID();
-        EnforcementOrderEntity enforcementOrderEntity = enforcementOrder(
+        EnforcementApplicationEntity enforcementOrderEntity = enforcementOrder(
             enforcementApplicationId, EnforcementState.PENDING_CASE_ISSUED);
         enforcementOrderEntity.getPcsCase().setCaseReference(CASE_REFERENCE);
         enforcementOrderEntity.setWritDetails(new WritEntity());
@@ -85,7 +85,7 @@ class EnforcementPaymentCallbackHandlerTest {
     @Test
     void shouldScheduleTheWarrantAndRiskAssessmentWhenAWarrantApplicationIsPaid() {
         UUID enforcementApplicationId = UUID.randomUUID();
-        EnforcementOrderEntity enforcementOrderEntity = enforcementOrder(
+        EnforcementApplicationEntity enforcementOrderEntity = enforcementOrder(
             enforcementApplicationId, EnforcementState.PENDING_CASE_ISSUED);
         enforcementOrderEntity.getPcsCase().setCaseReference(CASE_REFERENCE);
         enforcementOrderEntity.setWarrantDetails(new WarrantEntity());
@@ -105,7 +105,7 @@ class EnforcementPaymentCallbackHandlerTest {
     @Test
     void shouldNotScheduleTheRiskAssessmentWhenTheWarrantHasNoRiskProfile() {
         UUID enforcementApplicationId = UUID.randomUUID();
-        EnforcementOrderEntity enforcementOrderEntity = enforcementOrder(
+        EnforcementApplicationEntity enforcementOrderEntity = enforcementOrder(
             enforcementApplicationId, EnforcementState.PENDING_CASE_ISSUED);
         enforcementOrderEntity.getPcsCase().setCaseReference(CASE_REFERENCE);
         enforcementOrderEntity.setWarrantDetails(new WarrantEntity());
@@ -124,7 +124,7 @@ class EnforcementPaymentCallbackHandlerTest {
     void shouldNotScheduleTheWritOfPossessionWhenAlreadyInCaseProgression() {
         UUID enforcementApplicationId = UUID.randomUUID();
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
-        EnforcementOrderEntity enforcementOrderEntity = enforcementOrder(
+        EnforcementApplicationEntity enforcementOrderEntity = enforcementOrder(
             enforcementApplicationId, EnforcementState.CASE_PROGRESSION);
         enforcementOrderEntity.setWritDetails(new WritEntity());
         when(enforcementOrderRepository.findById(enforcementApplicationId))
@@ -139,7 +139,7 @@ class EnforcementPaymentCallbackHandlerTest {
     void shouldNotChangeStateWhenPaymentIsPaidButStateIsNotPendingCaseIssued() {
         UUID enforcementApplicationId = UUID.randomUUID();
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
-        EnforcementOrderEntity enforcementOrderEntity =
+        EnforcementApplicationEntity enforcementOrderEntity =
             enforcementOrder(enforcementApplicationId, EnforcementState.CASE_PROGRESSION);
         when(enforcementOrderRepository.findById(enforcementApplicationId))
             .thenReturn(Optional.of(enforcementOrderEntity));
@@ -178,8 +178,8 @@ class EnforcementPaymentCallbackHandlerTest {
             .build();
     }
 
-    private static EnforcementOrderEntity enforcementOrder(UUID id, EnforcementState state) {
-        EnforcementOrderEntity entity = new EnforcementOrderEntity();
+    private static EnforcementApplicationEntity enforcementOrder(UUID id, EnforcementState state) {
+        EnforcementApplicationEntity entity = new EnforcementApplicationEntity();
         entity.setId(id);
         entity.setState(state);
         entity.setPcsCase(new PcsCaseEntity());

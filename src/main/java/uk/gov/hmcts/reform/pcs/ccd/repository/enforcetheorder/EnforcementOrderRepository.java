@@ -4,13 +4,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
-public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrderEntity, UUID> {
+public interface EnforcementOrderRepository extends JpaRepository<EnforcementApplicationEntity, UUID> {
 
     /**
      * Whether the case has an application in one of the given states that is a warrant. An application is a warrant
@@ -18,7 +18,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
      */
     @Query("""
         select case when count(e) > 0 then true else false end
-        from EnforcementOrderEntity e
+        from EnforcementApplicationEntity e
           join e.warrantDetails
         where e.pcsCase.id = :pcsCaseId
           and e.state in :states
@@ -32,7 +32,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
      */
     @Query("""
         select e
-        from EnforcementOrderEntity e
+        from EnforcementApplicationEntity e
           join fetch e.warrantDetails
           left join fetch e.riskProfileDetails r
           left join fetch r.riskCategories
@@ -40,6 +40,6 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
           and e.state in :states
         order by e.createdAt desc
         """)
-    List<EnforcementOrderEntity> findWarrantsForCaseNewestFirst(@Param("pcsCaseId") UUID pcsCaseId,
+    List<EnforcementApplicationEntity> findWarrantsForCaseNewestFirst(@Param("pcsCaseId") UUID pcsCaseId,
                                                                 @Param("states") Collection<EnforcementState> states);
 }

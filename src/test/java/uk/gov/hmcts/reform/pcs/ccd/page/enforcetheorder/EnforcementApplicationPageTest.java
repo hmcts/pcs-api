@@ -14,10 +14,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
 
 import java.util.Optional;
@@ -33,7 +33,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforceme
 class EnforcementApplicationPageTest extends BasePageTest {
 
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
     @Mock
     private WarrantOfRestitutionMapper warrantOfRestitutionMapper;
     @InjectMocks
@@ -66,7 +66,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
 
         // Then
         assertThat(response.getErrors()).isNull();
-        verify(enforcementOrderService).createEnforcementOrder(TEST_CASE_REFERENCE);
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -125,7 +125,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
                 "You cannot continue with this application because your "
                     + "application to transfer to the High Court was unsuccessful"
             );
-        verify(enforcementOrderService, never()).createEnforcementOrder(TEST_CASE_REFERENCE);
+        verify(enforcementOrderService, never()).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -135,7 +135,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
                 .enforcementOrder(EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType(WARRANT_OF_RESTITUTION))
                 .build();
 
-        EnforcementOrderEntity warrant = EnforcementOrderEntity.builder().build();
+        EnforcementApplicationEntity warrant = EnforcementApplicationEntity.builder().build();
 
         when(enforcementOrderService.findLatestWarrant(TEST_CASE_REFERENCE)).thenReturn(Optional.of(warrant));
         // When
