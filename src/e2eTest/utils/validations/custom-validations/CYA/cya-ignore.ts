@@ -19,9 +19,16 @@ export const cyaIgnoreQuestions = [
   //'Do you know the underlessee or mortgagee’s correspondence address?',
   //'Do you know the underlessee or mortgagee’s name?',
   'Do you want to resume your claim using your saved answers?',
-  'Do you know the underlessee or mortgagee’s address for service?',
+  //'Do you know the underlessee or mortgagee’s address for service?',
   'Add document',
   'Review date',
   'Select an address',
-  'Next step'
+  'I certify that:',
+  'What is the total amount that the defendants owe you?',
+  'How much do you want to reclaim?',
+  'How much did you spend on Land Registry fees?',
+  'Enter the amount that you want the defendants to repay',
+  'Next step',
+  'TEMPORARY TEST ONLY - Has the claim been transferred to the High Court?',
+  'TEMPORARY TEST ONLY - Was the general application to transfer to the High Court successful?',
 ];

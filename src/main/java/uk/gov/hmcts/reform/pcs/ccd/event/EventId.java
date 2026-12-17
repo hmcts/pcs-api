@@ -7,6 +7,8 @@ public enum EventId {
     resumePossessionClaim,
     enforceTheOrder,
     enterBreathingSpace,
+    liftBreathingSpace,
+    decideEnforcement,
     respondPossessionClaim,
     submitDefendantResponse,
     makeAnApplication,
@@ -39,8 +41,14 @@ public enum EventId {
     legalRepresentativeContactDetails,
     deleteDraftResponse,
     addJudicialNote,
-    // Must match the system event id CCD data-store sends for CFV moves
+    submitDraftOrder,
     DocumentUpdated,
     resumeEnforcementOrder,
-    deleteDraftApplication
+    deleteDraftApplication,
+    citizenCreatePossessionClaim,
+    citizenMakePossessionClaim,
+    enforcementPayment,
+    MarkForDisposal,
+    ConfirmDisposal,
+    deleteThisCase
 }

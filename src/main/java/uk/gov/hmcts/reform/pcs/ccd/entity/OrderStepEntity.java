@@ -72,7 +72,10 @@ public class OrderStepEntity {
     /** On the issuing step, the order's wording as issued. */
     private String orderHtml;
 
-    /** Court staff's query on returning the order to its judge, kept as a closed message. */
+    /**
+     * Kept as a closed message: court staff's query on returning the order to its judge, or the judge's message for
+     * court staff on submitting it for review.
+     */
     @ManyToOne(fetch = LAZY)
     @JoinColumn(name = "message_entry_id")
     private CaseMessageEntryEntity messageEntry;

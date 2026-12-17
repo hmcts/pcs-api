@@ -8,7 +8,6 @@ import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
-import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -17,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.documentremoval.DocumentRemovalDetails
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.removedocument.SelectDocumentToRemovePage;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentRemovalService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentSelectionService;
+import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 
 import java.util.UUID;
 
@@ -24,8 +24,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ManageDocumentStates.MANAGE_DOCUMENT_STATES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.removeDocument;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 
 @Component
 @AllArgsConstructor
@@ -33,6 +31,7 @@ public class RemoveDocument implements CCDConfig<PCSCase, State, UserRole> {
 
     private final DocumentSelectionService documentSelectionService;
     private final DocumentRemovalService documentRemovalService;
+    private final ConfirmationPanelBuilder confirmationPanelBuilder;
     private final SelectDocumentToRemovePage selectDocumentToRemovePage;
 
     @Override
@@ -42,7 +41,6 @@ public class RemoveDocument implements CCDConfig<PCSCase, State, UserRole> {
                 .decentralisedEvent(removeDocument.name(), this::submit, this::start)
                 .forStates(MANAGE_DOCUMENT_STATES)
                 .name("Manage documents: Remove")
-                .showCondition(ShowConditions.featureFlagsEnabled(RELEASE_1_DOT_2, CASEWORKER_EVENTS))
                 .grant(Permission.CRU, CASEWORKER_ROLES)
                 .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
                 .showSummary()
@@ -73,23 +71,21 @@ public class RemoveDocument implements CCDConfig<PCSCase, State, UserRole> {
         documentRemovalService.removeDocument(UUID.fromString(details.getSelectedDocumentId()), reason);
 
         return SubmitResponse.<State>builder()
-            .confirmationBody(buildConfirmationMarkdown(details, eventPayload.caseReference(),caseName))
+            .confirmationBody(buildConfirmationMarkdown(details, eventPayload.caseReference(), caseData))
             .build();
     }
 
-    private String buildConfirmationMarkdown(DocumentRemovalDetails details, long caseReference, String caseName) {
+    private String buildConfirmationMarkdown(DocumentRemovalDetails details, long caseReference, PCSCase caseData) {
+
+        String confirmationPanel = confirmationPanelBuilder.buildStandardConfirmationPanel(
+            "%s removed".formatted(details.getSelectedDocumentFileName()), caseData, caseReference);
+
         return """
             ---
-            <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3">
-            <span class="govuk-panel__title govuk-!-font-size-36">%s removed </span><br>
-            <span class="govuk-panel__body govuk-!-font-size-24">Case number: %s</span><br>
-            <span class="govuk-panel__body govuk-!-font-size-24">Property address: %s</span>
-            <span class="govuk-panel__body govuk-!-font-size-24">%s</span>
-            </div>
+            %s
 
             <h3 class="govuk-heading-s">What happens next</h3>
             <p class="govuk-body govuk-!-margin-bottom-6">The document will no longer appear in case file view.</p>
-            """.formatted(details.getSelectedDocumentFileName(), caseReference,
-                          details.getPropertyAddressSummary(),caseName);
+            """.formatted(confirmationPanel);
     }
 }

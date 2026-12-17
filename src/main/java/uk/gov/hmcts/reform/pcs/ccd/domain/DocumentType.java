@@ -32,18 +32,32 @@ public enum DocumentType implements HasLabel {
     POLICE_REPORT("Police report"),
     CLAIM("Claim"),
     DEFENDANT_ACCESS_CODE("Defendant access code"),
+    // What a print-ready letter carried after its coversheet and access code letters, as posted.
+    POSTED_EVIDENCE("Evidence as posted"),
     DOCUMENTS_SUPPORTING_A_COUNTERCLAIM("Documents supporting a Counterclaim"),
     GAS_SAFETY_REPORT("Gas safety report"),
     ELECTRICAL_INSTALLATION_CONDITION("Electrical installation condition"),
     DEFENDANT_RESPONSE("Defendant response"),
     COUNTERCLAIM("Counterclaim"),
     NOTICE_OF_HEARING("Notice of hearing"),
+    HEARING_CHANGE_NOTICE("Hearing change notice"),
     WITH_NOTICE_ORDER("With notice order"),
     WITHOUT_NOTICE_ORDER("Without notice order"),
     ORDER("Order"),
     NOTICE_OF_ALLOCATION_TO_TRACK("Notice of allocation to track"),
     GENERAL_APPLICATION("General application"),
+    WRIT_OF_POSSESSION("Writ of possession"),
+    WARRANT_OF_POSSESSION("Warrant of possession"),
+    RISK_ASSESSMENT("Risk assessment"),
     OTHER("Other document");
 
     private final String label;
+
+    /**
+     * Documents kept for posting or as a record of what was posted, which no user sees in case file view: access
+     * code letters and the evidence of posted letters as printed.
+     */
+    public static boolean isPostalRecord(DocumentType type) {
+        return type == DEFENDANT_ACCESS_CODE || type == POSTED_EVIDENCE;
+    }
 }

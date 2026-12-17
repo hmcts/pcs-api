@@ -1,27 +1,23 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder;
 
 import org.junit.jupiter.api.BeforeEach;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
-import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,7 +32,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDat
 class EnforcementApplicationPageTest extends BasePageTest {
 
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
     @Mock
     private WarrantOfRestitutionMapper warrantOfRestitutionMapper;
     @InjectMocks
@@ -45,54 +41,6 @@ class EnforcementApplicationPageTest extends BasePageTest {
     @BeforeEach
     void setUp() {
         setPageUnderTest(enforcementApplicationPage);
-    }
-
-    @Test
-    void shouldSetFormattedDefendantNames_SingleDefendant() {
-        // Given
-        PCSCase caseData = createCaseWithDefendants(createDefendant("John", "Doe"));
-        caseData.setEnforcementOrder(EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType(WARRANT));
-
-        // When
-        callMidEventHandler(caseData);
-
-        // Then
-        assertThat(caseData.getFormattedDefendantNames())
-                .isEqualTo("John Doe<br>");
-    }
-
-    @Test
-    void shouldSetFormattedDefendantNames_MultipleDefendant() {
-        // Given
-        PCSCase caseData = createCaseWithDefendants(
-                createDefendant("John", "Doe"),
-                createDefendant("Test", "Testing"),
-                createDefendant("Third", "Def")
-        );
-        caseData.setEnforcementOrder(EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType(WARRANT));
-
-        // When
-        callMidEventHandler(caseData);
-
-        // Then
-        assertThat(caseData.getFormattedDefendantNames())
-                .isEqualTo("John Doe<br>\n"
-                        + "Test Testing<br>\n"
-                        + "Third Def<br>");
-    }
-
-    @Test
-    void shouldSetFormattedDefendantNames_NoDefendants() {
-        // Given
-        PCSCase caseData = PCSCase.builder()
-                .enforcementOrder(EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType(WARRANT))
-                .build();
-
-        // When
-        callMidEventHandler(caseData);
-
-        // Then
-        assertThat(caseData.getFormattedDefendantNames()).isNull();
     }
 
     @Test
@@ -117,6 +65,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
 
         // Then
         assertThat(response.getErrors()).isNull();
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -170,12 +119,12 @@ class EnforcementApplicationPageTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         // Then
-        assertThat(response.getErrors())
-            .singleElement()
+        assertThat(response.getErrorMessageOverride())
             .isEqualTo(
                 "You cannot continue with this application because your "
                     + "application to transfer to the High Court was unsuccessful"
             );
+        verify(enforcementOrderService, never()).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -213,19 +162,6 @@ class EnforcementApplicationPageTest extends BasePageTest {
         verify(warrantOfRestitutionMapper, never()).prePopulateFieldsFromWarrantDetails(any(), any());
     }
 
-    private PCSCase createCaseWithDefendants(Party... defendants) {
-        EnforcementOrder enforcementOrder = EnforcementOrder.builder().build();
-        List<ListValue<Party>> defendantList = new ArrayList<>();
-
-        for (Party defendant : defendants) {
-            defendantList.add(ListValue.<Party>builder().value(defendant).build());
-        }
-
-        PCSCase caseData = PCSCase.builder().enforcementOrder(enforcementOrder).build();
-        caseData.setAllDefendants(defendantList);
-        return caseData;
-    }
-
     private PCSCase createCaseWithEnforcementType(WritDetails writDetails, SelectEnforcementType enforcementType) {
         EnforcementOrder enforcementOrder = EnforcementOrder.builder()
             .chooseEnforcementType(EnforcementDataUtil.buildEnforcementTypes(enforcementType))
@@ -235,11 +171,5 @@ class EnforcementApplicationPageTest extends BasePageTest {
         return PCSCase.builder()
             .enforcementOrder(enforcementOrder)
             .build();
-    }
-
-    private Party createDefendant(String firstName, String lastName) {
-        return Party.builder()
-                .firstName(firstName)
-                .lastName(lastName).build();
     }
 }

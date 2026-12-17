@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.pcs.document.model.hearingnotice;
 
-import lombok.Builder;
 import lombok.Data;
+import lombok.experimental.SuperBuilder;
 import uk.gov.hmcts.reform.docassembly.domain.FormPayload;
 
 /**
@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.docassembly.domain.FormPayload;
  * {@code CV-PCS-HNO-ENG-Hearing-Notice.docx}.
  */
 @Data
-@Builder
+@SuperBuilder
 public class HearingNoticePayload implements FormPayload {
 
     private String recipientName;

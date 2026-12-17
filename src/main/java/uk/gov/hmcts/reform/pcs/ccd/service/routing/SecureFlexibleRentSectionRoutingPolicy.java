@@ -5,14 +5,14 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy.RENT_ARREARS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds.RENT_ARREARS_OR_BREACH_OF_TENANCY;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType.FLEXIBLE_TENANCY;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType.SECURE_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.FLEXIBLE_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.SECURE_TENANCY;
 
 /**
  * Routing policy for Secure and Flexible Tenancy.
@@ -41,7 +41,7 @@ public class SecureFlexibleRentSectionRoutingPolicy implements RentSectionRoutin
     }
 
     @Override
-    public boolean supports(TenancyLicenceType tenancyType) {
+    public boolean supports(CombinedLicenceType tenancyType) {
         return SECURE_TENANCY == tenancyType || FLEXIBLE_TENANCY == tenancyType;
     }
 }

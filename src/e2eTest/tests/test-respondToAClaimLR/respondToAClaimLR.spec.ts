@@ -1,6 +1,8 @@
+import axios from 'axios';
+import { expect } from '@playwright/test';
 import {initializeExecutor, performAction, performValidation} from '@utils/controller';
 import { test } from '@utils/test-fixtures';
-import { createCaseApiData, submitCaseApiData } from '@data/api-data';
+import { createCaseApiData, createCaseEventTokenApiData, getCaseApiData, submitCaseApiData } from '@data/api-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { user } from '@data/user-data';
 import { caseSummary, home } from '@data/page-data';
@@ -39,6 +41,11 @@ test.beforeEach(async ({ page, context }, testInfo) => {
     });
   }
   await performAction('updatePaymentAPI');
+  const caseApi = axios.create(createCaseEventTokenApiData.createCaseEventTokenApiInstance());
+  await expect.poll(async () => {
+    const { data } = await caseApi.get(getCaseApiData.getCaseApiEndPoint());
+    return data.state;
+  }, { message: `Case ${caseInfo.id} should be issued after payment confirmation` }).toBe('CASE_ISSUED');
   await performAction('getCaseAPI', 'Link Solicitor');
 
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
@@ -57,8 +64,10 @@ test.afterEach(async () => {
 
 test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
   test('Trigger respond event @healthCheck', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.amendRepresentativeDetails);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.amendRepresentativeDetails,
+      nextPage: contactDetailsLR.mainHeader
+    });
     await performAction('selectRespondToClaimContactPreferences', {
       representativeReference: contactDetailsLR.defendantLegalRepresentativeReferenceTextInput,
       notifications: contactDetailsLR.yesRadioOption,
@@ -66,14 +75,18 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       phoneNumber: contactDetailsLR.noRadioOption
     });
     await performAction('clickButton', 'Close and Return to case details');
-    await performAction('select', caseSummary.nextStepEventList, 'Respond to claim');
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: 'Respond to claim',
+      nextPage: startNow.mainHeader
+    });
     await performValidation('mainHeader', startNow.mainHeader);
   });
 
   test('Update LR Details @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.amendRepresentativeDetails);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.amendRepresentativeDetails,
+      nextPage: contactDetailsLR.mainHeader
+    });
     await performAction('selectRespondToClaimContactPreferences', {
       representativeReference: contactDetailsLR.defendantLegalRepresentativeReferenceTextInput,
       notifications: contactDetailsLR.yesRadioOption,
@@ -86,8 +99,9 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
   });
 
   async function deleteDraftResponsePrerequisite(): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.amendRepresentativeDetails);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.amendRepresentativeDetails
+    });
     await performAction('selectRespondToClaimContactPreferences', {
       representativeReference: contactDetailsLR.defendantLegalRepresentativeReferenceTextInput,
       notifications: contactDetailsLR.yesRadioOption,
@@ -95,8 +109,10 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       phoneNumber: contactDetailsLR.noRadioOption
     });
     await performAction('clickButton', 'Close and Return to case details');
-    await performAction('select', caseSummary.nextStepEventList, 'Respond to claim');
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: 'Respond to claim',
+      nextPage: startNow.mainHeader
+    });
     await performValidation('mainHeader', startNow.mainHeader);
     await performAction('clickButton', startNow.startNowButton);
     await performAction('clickButton', home.saveForLater);
@@ -104,8 +120,9 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
 
   test('Trigger Delete Draft Response event - Yes option selected', async () => {
     await deleteDraftResponsePrerequisite();
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftResponse);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftResponse
+    });
     await performAction('deleteDraftResponseOption', {
       question: deleteDraftResponse.areYouSureToDeleteQuestion,
       option: deleteDraftResponse.yesRadioOption,
@@ -120,8 +137,9 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
 
   test('Trigger Delete Draft Response event - No option selected', async () => {
     await deleteDraftResponsePrerequisite();
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftResponse);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftResponse
+    });
     await performAction('deleteDraftResponseOption', {
       question: deleteDraftResponse.areYouSureToDeleteQuestion,
       option: deleteDraftResponse.noRadioOption,
@@ -134,8 +152,9 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
   });
 
   test('As a Defendant Solicitor I should not see the Respond to a claim event from event drop down after successful response submission @verifyLink @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.amendRepresentativeDetails);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.amendRepresentativeDetails
+    });
     await performAction('selectRespondToClaimContactPreferences', {
       representativeReference: contactDetailsLR.defendantLegalRepresentativeReferenceTextInput,
       notifications: contactDetailsLR.yesRadioOption,
@@ -153,6 +172,6 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
           text: 'Respond to the claim.',
         });
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
-    await performAction('validateDropDownValues', ['Select action', 'Amend representative’s details', 'Make an application', 'Manage support', 'Request support', 'Upload additional documents']);
+    await performAction('validateDropDownValues', ['Select action', 'Amend representative’s details', 'Make an application', 'Manage support', 'Request support', 'Submit draft order', 'Upload additional documents']);
   });
 });

@@ -130,8 +130,10 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
   }, async () => {
     let fileName = confirmIfTheseDocumentsRelateToAnApplication.uploadDocHiddenOption[0];
     let appType = CaseManagementCommonUtils.getGenApplicationType(defendantUserDetails.length)[0];
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.uploadAdditionalDocuments);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.uploadAdditionalDocuments,
+      nextPage: uploadAdditionalDocumentsInformationCL.mainHeader
+    });
     await performValidation('mainHeader', uploadAdditionalDocumentsInformationCL.mainHeader);
     await performAction('reTryOnCallBackError', uploadAdditionalDocumentsInformationCL.continueButton, confirmIfTheseDocumentsRelateToAnApplication.mainHeader as string);
     await performValidation('mainHeader', confirmIfTheseDocumentsRelateToAnApplication.mainHeader);
@@ -241,8 +243,10 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
       description: 'The skipped test will be enabled again after the completion of Ticket https://tools.hmcts.net/jira/browse/HDPI-7755',
     },
   }, async ({ page }) => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.uploadAdditionalDocuments);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.uploadAdditionalDocuments,
+      nextPage: uploadAdditionalDocumentsInformationCL.mainHeader
+    });
     await performAction('uploadAdditionalDocumentsInfo');
     await performValidation('mainHeader', confirmIfTheseDocumentsRelateToAnApplication.mainHeader);
     await performAction('verifyDocumentRelatesToApplication', {
@@ -275,8 +279,10 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     }).toPass({
       timeout: VERY_LONG_TIMEOUT,
     });
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.uploadAdditionalDocuments);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.uploadAdditionalDocuments,
+      nextPage: uploadAdditionalDocumentsInformationCL.mainHeader
+    });
     await performAction('uploadAdditionalDocumentsInfo');
     await performValidation('mainHeader', confirmIfTheseDocumentsRelateToAnApplication.mainHeader);
     await performValidation('elementNotToBeVisible', {
@@ -291,8 +297,10 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
       description: 'The skipped test will be enabled again after the completion of Ticket https://tools.hmcts.net/jira/browse/HDPI-7755',
     },
   }, async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.uploadAdditionalDocuments);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.uploadAdditionalDocuments,
+      nextPage: uploadAdditionalDocumentsInformationCL.mainHeader
+    });
     await performAction('uploadAdditionalDocumentsInfo');
     await performValidation('mainHeader', uploadYourDocuments.mainHeader);
     await performAction('uploadFiles', {

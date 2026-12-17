@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.task;
 
 import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedule;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,9 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ClaimPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -28,15 +31,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class BulkPrintScheduledTaskTest {
 
-    @Mock
-    private FeatureToggleService featureToggleService;
     @Mock
     private ClaimActivityLogRepository claimActivityLogRepository;
     @Mock
@@ -46,10 +46,28 @@ class BulkPrintScheduledTaskTest {
     @Mock
     private GenAppPackSender genAppPackSender;
 
+    @Mock
+    private HearingNoticePackSender hearingNoticePackSender;
+    @Mock
+    private OrderPackSender orderPackSender;
+
+    private static final String DEFAULT_SCHEDULE = "DAILY|15:00|Europe/London";
+
     @Test
-    @DisplayName("Builds the task with the nightly default schedule")
-    void shouldBuildTaskWithNightlyDefaultSchedule() {
-        assertThat(component("DAILY|02:00", null).bulkPrintTask()).isNotNull();
+    @DisplayName("Builds the task with the daily default schedule")
+    void shouldBuildTaskWithDailyDefaultSchedule() {
+        assertThat(component(DEFAULT_SCHEDULE, null).bulkPrintTask()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Default schedule runs at 3pm UK time in both GMT and BST")
+    void shouldRunDefaultScheduleAtThreePmUkTimeAcrossClockChanges() {
+        Schedule schedule = Schedules.parseSchedule(DEFAULT_SCHEDULE);
+
+        assertThat(schedule.getInitialExecutionTime(Instant.parse("2026-01-15T09:00:00Z")))
+            .isEqualTo(Instant.parse("2026-01-15T15:00:00Z"));
+        assertThat(schedule.getInitialExecutionTime(Instant.parse("2026-07-15T09:00:00Z")))
+            .isEqualTo(Instant.parse("2026-07-15T14:00:00Z"));
     }
 
     @Test
@@ -60,22 +78,10 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    @DisplayName("Does nothing when the flag is off")
-    void shouldDoNothingWhenFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(false);
-
-        runSweep(null);
-
-        verifyNoInteractions(claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender);
-    }
-
-    @Test
     @DisplayName("Dispatches both senders per case from the full backlog when no lookback")
     void shouldDispatchBothSendersPerCaseWhenNoLookback() {
         UUID caseA = UUID.randomUUID();
         UUID caseB = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseA, caseB));
 
@@ -95,8 +101,6 @@ class BulkPrintScheduledTaskTest {
     @DisplayName("Applies the lookback cutoff when configured")
     void shouldApplyLookbackCutoffWhenConfigured() {
         UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatusCreatedAfter(
             eq(ClaimActivityType.DOCUMENTS_CREATED), eq(ClaimActivityStatus.SUCCESS), any(LocalDateTime.class)))
             .thenReturn(List.of(caseId));
@@ -116,8 +120,6 @@ class BulkPrintScheduledTaskTest {
     void shouldIsolateFailingPhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
             .thenReturn(List.of(failingCase, healthyCase));
@@ -133,27 +135,9 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    @DisplayName("Skips the gen-app phase when Release 1.3 is off")
-    void shouldSkipGenAppPhaseWhenRelease13Off() {
-        UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
-            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
-
-        runSweep(null);
-
-        verify(claimPackSender).sendClaimPacks(caseId);
-        verify(defencePackSender).sendDefencePacks(caseId);
-        verify(genAppPackSender, never()).sendGenAppPacks(any());
-    }
-
-    @Test
     @DisplayName("A gen-app pack failure isolates to that phase; claim and defence still run")
     void shouldIsolateFailingGenAppPhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(failingCase));
         doThrow(new RuntimeException("boom")).when(genAppPackSender).sendGenAppPacks(failingCase);
@@ -165,6 +149,43 @@ class BulkPrintScheduledTaskTest {
         verify(genAppPackSender).sendGenAppPacks(failingCase);
     }
 
+    @Test
+    void shouldPostHearingNotices() {
+        UUID caseId = UUID.randomUUID();
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
+
+        runSweep(null);
+
+        verify(hearingNoticePackSender).sendHearingNoticePacks(caseId);
+    }
+
+    @Test
+    void shouldPostIssuedOrders() {
+        UUID caseId = UUID.randomUUID();
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
+
+        runSweep(null);
+
+        verify(orderPackSender).sendOrderPacks(caseId);
+    }
+
+    @Test
+    void shouldIsolateFailingHearingNoticePhaseAndContinue() {
+        UUID failingCase = UUID.randomUUID();
+        UUID healthyCase = UUID.randomUUID();
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
+            .thenReturn(List.of(failingCase, healthyCase));
+        doThrow(new RuntimeException("boom")).when(hearingNoticePackSender).sendHearingNoticePacks(failingCase);
+
+        assertThatCode(() -> runSweep(null)).doesNotThrowAnyException();
+
+        verify(hearingNoticePackSender).sendHearingNoticePacks(healthyCase);
+        verify(claimPackSender).sendClaimPacks(healthyCase);
+    }
+
     private void runSweep(Integer lookbackHours) {
         RecurringTask<Void> task = component("DAILY|02:00", lookbackHours).bulkPrintTask();
         task.execute(null, null);
@@ -172,7 +193,7 @@ class BulkPrintScheduledTaskTest {
 
     private BulkPrintScheduledTask component(String schedule, Integer lookbackHours) {
         return new BulkPrintScheduledTask(
-            featureToggleService, claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
-            schedule, lookbackHours);
+            claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
+            hearingNoticePackSender, orderPackSender, schedule, lookbackHours);
     }
 }

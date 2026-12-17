@@ -1,0 +1,32 @@
+{# XUI renders this tab as markdown and fills in ${...} as case fields, so stored text goes through plaintext.
+   Keep it free of blank lines: a blank line ends XUI's HTML block and the rest renders as markdown. #}
+{% macro detail(text) %}{% if text is not null %}<br><span class="govuk-body-s govuk-!-margin-0" style="color:#505a5f">{{ text | plaintext }}</span>{% endif %}{% endmacro %}
+<div class="govuk-width-container">
+  <h2 class="govuk-heading-m govuk-!-margin-top-4">Notifications</h2>
+  {% if notifications is empty %}
+  <p class="govuk-body">No notifications recorded.</p>
+  {% else %}
+  <table class="govuk-table">
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header govuk-!-font-size-16">Date</th>
+        <th scope="col" class="govuk-table__header govuk-!-font-size-16">To</th>
+        <th scope="col" class="govuk-table__header govuk-!-font-size-16">Channel</th>
+        <th scope="col" class="govuk-table__header govuk-!-font-size-16">Subject</th>
+        <th scope="col" class="govuk-table__header govuk-!-font-size-16">Status</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for n in notifications %}
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell govuk-!-font-size-16">{% if n.when is not null %}{{ n.when | date("d MMM yyyy, h:mm a") }}{% else %}Not recorded{% endif %}</td>
+        <td class="govuk-table__cell govuk-!-font-size-16">{% if n.to is not null %}{{ n.to | plaintext }}{% else %}Not recorded{% endif %}{{ detail(n.toDetail) }}</td>
+        <td class="govuk-table__cell govuk-!-font-size-16">{{ n.channel }}</td>
+        <td class="govuk-table__cell govuk-!-font-size-16">{% if n.subject is not null %}{{ n.subject | plaintext }}{% else %}Not recorded{% endif %}{{ detail(n.subjectDetail) }}{% if n.body is not null %}<details class="govuk-details govuk-!-margin-top-1 govuk-!-margin-bottom-0"><summary class="govuk-details__summary"><span class="govuk-details__summary-text govuk-!-font-size-14">Show email</span></summary><div class="govuk-details__text govuk-!-font-size-14">{{ n.body | plaintext }}</div></details>{% endif %}</td>
+        <td class="govuk-table__cell govuk-!-font-size-16"><strong class="govuk-tag govuk-tag--{{ n.statusColour }}">{{ n.status | default("Unknown") }}</strong>{{ detail(n.statusDetail) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>

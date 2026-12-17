@@ -5,7 +5,6 @@ import path from 'path';
 import Axios from 'axios';
 
 const INPUT_FILES_DIR = path.join(__dirname, '../../data/inputFiles');
-const MANIFEST_PATH = path.join(__dirname, '../../.auth/test-documents.json');
 
 const UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_DELAY_MS = 2_000;
@@ -27,30 +26,10 @@ export interface CcdDocument {
 }
 
 /**
- * Every document the case payloads reference, uploaded once per run by the setup
- * project. `slot` distinguishes two uploads of the same file where a payload needs
- * two genuinely different documents in one collection.
+ * Marks a document in a payload that is uploaded when the payload is sent. The
+ * filename stays real, so checks that read it from the payload still match.
  */
-export const TEST_DOCUMENT_SLOTS: readonly { file: string; slot?: string }[] = [
-  { file: 'tenancy.pdf' },
-  { file: 'NoticeDetails.pdf' },
-  { file: 'rentArrears.pdf' },
-  { file: 'rentArrears.pdf', slot: 'second' },
-  { file: 'witnessStatement.pdf' },
-  { file: 'rentStatement.pdf' },
-  { file: 'NoticeDetails.pdf' },
-  { file: 'energyPerformance.pdf' },
-  { file: 'gasSafety.pdf' },
-  { file: 'electricalReport.pdf' },
-  { file: 'noticeForService.pdf' },
-  { file: 'legalAidCertificate.pdf' },
-  { file: 'otherDocument.pdf' },
-  { file: 'inspectionOrReport.pdf' },
-  { file: 'licence.pdf' },
-  { file: 'possessionNoticeWithOutNotice.pdf' },
-];
-
-const slotKey = (file: string, slot?: string): string => (slot ? `${file}#${slot}` : file);
+const PENDING_UPLOAD_PREFIX = 'pending-test-upload:';
 
 const mimeTypeFor = (fileName: string): string =>
   MIME_TYPES[path.extname(fileName).toLowerCase()] ?? 'application/octet-stream';
@@ -112,53 +91,56 @@ export async function uploadTestDocument(fileName: string): Promise<CcdDocument>
 }
 
 /**
- * Uploads every slot in {@link TEST_DOCUMENT_SLOTS} and writes the manifest the
- * worker processes read. Called by the setup project, once, after the IDAM and
- * S2S tokens are in place.
+ * A document for a case payload. Each one becomes its own DM Store upload when
+ * the payload is sent ({@link withUploadedTestDocuments}): pcs-api records each
+ * DM Store file once, so cases and collections can't share a file.
  */
-export async function uploadTestDocuments(): Promise<void> {
-
-  console.log(`\nAS PART OF GLOBAL SETUP UPLOAD TEST DOCUMENTS AND GENERATE MANIFEST\n`);
-
-  if (!process.env.CDAM_URL) {
-    throw new Error('CDAM_URL is not set (applyPlaywrightServiceUrls should have defaulted it)');
+export function testDocument(file: string): CcdDocument {
+  if (!fs.existsSync(path.join(INPUT_FILES_DIR, file))) {
+    throw new Error(`Test document '${file}' not found in ${INPUT_FILES_DIR}`);
   }
-
-  const uploads = await Promise.all(
-    TEST_DOCUMENT_SLOTS.map(async ({ file, slot }) => [slotKey(file, slot), await uploadTestDocument(file)] as const)
-  );
-
-  fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
-  fs.writeFileSync(MANIFEST_PATH, JSON.stringify(Object.fromEntries(uploads), null, 2), 'utf8');
-  console.log(`\n✅ UPLOADED ${uploads.length} TEST DOCUMENTS TO CDAM`);
-}
-
-let manifest: Record<string, CcdDocument> | undefined;
-
-/**
- * The document uploaded for a slot this run. Case payloads call this instead of
- * hardcoding a dm-store UUID, so nothing depends on a document someone uploaded
- * by hand months ago.
- */
-export function testDocument(file: string, slot?: string): CcdDocument {
-  if (!manifest) {
-    if (!fs.existsSync(MANIFEST_PATH)) {
-      throw new Error(
-        `No uploaded test documents found at ${MANIFEST_PATH}. Run the 'setup' project first (it uploads them).`
-      );
-    }
-    manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) as Record<string, CcdDocument>;
-  }
-
-  const key = slotKey(file, slot);
-  const document = manifest[key];
-  if (!document) {
-    throw new Error(`No uploaded test document for '${key}'. Add it to TEST_DOCUMENT_SLOTS in uploadDocument.utils.ts`);
-  }
-  return document;
+  return {
+    document_url: `${PENDING_UPLOAD_PREFIX}${file}`,
+    document_binary_url: `${PENDING_UPLOAD_PREFIX}${file}/binary`,
+    document_filename: file,
+  };
 }
 
 /** A {@link testDocument} wrapped as a CCD collection item. */
-export const testDocumentListValue = (file: string, slot?: string): { value: CcdDocument } => ({
-  value: testDocument(file, slot),
+export const testDocumentListValue = (file: string): { value: CcdDocument } => ({
+  value: testDocument(file),
 });
+
+const isPendingUpload = (value: unknown): value is CcdDocument =>
+  typeof (value as CcdDocument | null)?.document_url === 'string'
+  && (value as CcdDocument).document_url.startsWith(PENDING_UPLOAD_PREFIX);
+
+/**
+ * A copy of the payload with every {@link testDocument} in it uploaded, each
+ * separately and in parallel. Call it once per send: sending the same payload
+ * again uploads new files. The payload itself is left unchanged.
+ */
+export async function withUploadedTestDocuments<T>(payload: T): Promise<T> {
+  const uploads: Promise<void>[] = [];
+
+  const copy = (value: unknown): unknown => {
+    if (isPendingUpload(value)) {
+      const document = { ...value };
+      uploads.push(uploadTestDocument(value.document_filename).then(uploaded => {
+        Object.assign(document, uploaded);
+      }));
+      return document;
+    }
+    if (Array.isArray(value)) {
+      return value.map(copy);
+    }
+    if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]));
+    }
+    return value;
+  };
+
+  const result = copy(payload) as T;
+  await Promise.all(uploads);
+  return result;
+}

@@ -3,7 +3,8 @@ package uk.gov.hmcts.reform.pcs.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -29,8 +30,8 @@ public class PartyAccessCodeLinkService {
     private final PcsCaseService pcsCaseService;
     private final PartyAccessCodeLinkValidator validator;
     private final CaseRoleAssignmentService caseRoleAssignmentService;
+    private final SystemEventExecutor systemEventExecutor;
 
-    @Transactional
     public void linkPartyByAccessCode(
             long caseReference,
             String accessCode,
@@ -38,6 +39,14 @@ public class PartyAccessCodeLinkService {
     ) {
         String idamUserId = IdamUserIds.normalise(userInfo.getUid());
 
+        systemEventExecutor.execute(
+            caseReference,
+            UUID.randomUUID(),
+            context -> linkParty(caseReference, accessCode, idamUserId)
+        );
+    }
+
+    private SystemEventResult linkParty(long caseReference, String accessCode, String idamUserId) {
         PcsCaseEntity caseEntity = findCase(caseReference);
 
         // An unknown case goes through the same access code check as a known one, against an id with no
@@ -50,7 +59,7 @@ public class PartyAccessCodeLinkService {
             throw new IllegalStateException("Access code matched for an unknown case");
         }
 
-        UUID partyId = pac.getPartyId();
+        UUID partyId = pac.getParty().getId();
 
         List<PartyEntity> defendantPartyEntities = caseEntity.getClaims().getFirst()
             .getClaimParties().stream()
@@ -72,6 +81,8 @@ public class PartyAccessCodeLinkService {
         partyEntity.setIdamId(idamUserId);
 
         caseRoleAssignmentService.assignRasRole(caseReference, idamUserId, UserRole.DEFENDANT);
+
+        return SystemEventResult.withoutStateTransition("defendantLinkedToCase", "Defendant linked to case");
     }
 
     private PcsCaseEntity findCase(long caseReference) {

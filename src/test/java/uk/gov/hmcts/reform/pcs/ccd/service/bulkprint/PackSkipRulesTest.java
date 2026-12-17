@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
@@ -62,24 +60,10 @@ class PackSkipRulesTest {
             featureToggleService, new CaseFlagService(null, null, null, null, null), UTC_CLOCK, Duration.ofHours(24));
     }
 
-    @Test
-    @DisplayName("Does not skip any pack when the rollout flag is off")
-    void shouldNotSkipWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        PcsCaseEntity pcsCase = welshCaseWithExpectedGenAppAndHwf();
-        ClaimEntity claim = pcsCase.getClaims().getFirst();
-        GenAppEntity genApp = welshGenApp();
-
-        assertThat(underTest.shouldSkipClaimPack(pcsCase, claim)).isFalse();
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
-        assertThat(underTest.shouldSkipGenAppPack(pcsCase, genApp)).isFalse();
-    }
-
     @ParameterizedTest
     @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
     @DisplayName("Skips the claim pack when the claim requires translation")
     void shouldSkipClaimPackWhenTranslationRequired(LanguageUsed languageUsed) {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder().languageUsed(languageUsed).genAppExpected(VerticalYesNo.NO).build();
         PcsCaseEntity pcsCase = caseWith(claim);
 
@@ -89,7 +73,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips the claim pack when a gen app is expected and no translation is required")
     void shouldSkipClaimPackWhenGenAppExpected() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
             .genAppExpected(VerticalYesNo.YES)
@@ -102,7 +85,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips the claim pack when translation is required and a gen app is expected")
     void shouldSkipClaimPackWhenTranslationAndGenAppExpected() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.WELSH)
             .genAppExpected(VerticalYesNo.YES)
@@ -115,7 +97,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Does not skip an English claim with no expected gen app")
     void shouldNotSkipEnglishClaimWithNoGenAppExpected() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
             .genAppExpected(VerticalYesNo.NO)
@@ -128,7 +109,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips the claim pack when an Active PF0026 case flag is present")
     void shouldSkipClaimPackWhenActiveCaseFlag() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder().languageUsed(LanguageUsed.ENGLISH).build();
         PcsCaseEntity pcsCase = caseWith(claim);
         pcsCase.setCaseFlags(List.of(welshCaseFlag("Active")));
@@ -139,7 +119,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips a Wales claim pack when an Active PF0026 case flag is present")
     void shouldSkipAWalesClaimPackWithAnActiveCaseFlag() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder().languageUsed(LanguageUsed.ENGLISH).build();
         PcsCaseEntity pcsCase = caseWith(claim);
         pcsCase.setLegislativeCountry(LegislativeCountry.WALES);
@@ -151,7 +130,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips a Wales claim pack when a gen app is expected")
     void shouldSkipAWalesClaimPackWhenAGenAppIsExpected() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
             .genAppExpected(VerticalYesNo.YES)
@@ -165,7 +143,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Does not skip a Wales claim in English with no flag and no expected gen app")
     void shouldNotSkipAWalesEnglishClaimWithNoFlagOrGenApp() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
             .genAppExpected(VerticalYesNo.NO)
@@ -179,7 +156,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips the claim pack when an Active PF0026 party flag is present")
     void shouldSkipClaimPackWhenActivePartyFlag() {
-        enableRelease13();
         PartyEntity claimant = partyWithFlag(welshPartyFlag("Active"));
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
@@ -193,7 +169,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Does not skip the claim pack for an inactive or missing PF0026 flag")
     void shouldNotSkipClaimPackWhenFlagInactiveOrMissing() {
-        enableRelease13();
         PartyEntity claimant = partyWithFlag(welshPartyFlag("Inactive"));
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
@@ -209,7 +184,6 @@ class PackSkipRulesTest {
     @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
     @DisplayName("Skips the defence pack when a submitted defence requires translation")
     void shouldSkipDefencePackWhenSubmittedDefenceNeedsTranslation(LanguageUsed languageUsed) {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
@@ -222,7 +196,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips the defence pack when an issued counterclaim requires translation")
     void shouldSkipDefencePackWhenIssuedCounterClaimNeedsTranslation() {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
@@ -234,9 +207,9 @@ class PackSkipRulesTest {
     }
 
     @Test
-    @DisplayName("Skips the defence pack when an issued counterclaim has an HWF reference")
-    void shouldSkipDefencePackWhenIssuedCounterClaimHasHwf() {
-        enableRelease13();
+    @DisplayName("Does not skip the defence pack when an issued counterclaim has only an HWF reference "
+        + "and no translation (HDPI-9007: HWF alone does not hold the defence pack for RTAC Pro)")
+    void shouldNotSkipDefencePackWhenIssuedCounterClaimHasOnlyHwf() {
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
@@ -244,13 +217,12 @@ class PackSkipRulesTest {
             .counterClaims(List.of(issuedCounterClaim(LanguageUsed.ENGLISH, "HWF-123")))
             .build();
 
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isTrue();
+        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
     }
 
     @Test
-    @DisplayName("Skips the defence pack when translation and issued-counterclaim HWF both apply")
+    @DisplayName("Skips the defence pack when translation is required, even when an issued counterclaim has HWF")
     void shouldSkipDefencePackWhenTranslationAndHwf() {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
@@ -264,7 +236,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Does not skip an English submitted defence with no issued-counterclaim HWF")
     void shouldNotSkipEnglishDefenceWithoutHwf() {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
@@ -278,7 +249,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Does not skip a draft defence that would need translation once submitted")
     void shouldNotSkipCreatedDefenceNeedingTranslation() {
-        enableRelease13();
         DefendantResponseEntity draft = DefendantResponseEntity.builder()
             .status(DefendantResponseStatus.CREATED)
             .languageUsed(LanguageUsed.WELSH)
@@ -293,9 +263,8 @@ class PackSkipRulesTest {
     }
 
     @Test
-    @DisplayName("Skips the defence pack when a pending-review counterclaim has an HWF reference")
-    void shouldSkipDefencePackWhenPendingReviewCounterClaimHasHwf() {
-        enableRelease13();
+    @DisplayName("Does not skip the defence pack when a pending-review counterclaim has only an HWF reference")
+    void shouldNotSkipDefencePackWhenPendingReviewCounterClaimHasOnlyHwf() {
         CounterClaimEntity pendingReview = CounterClaimEntity.builder()
             .status(CounterClaimState.PENDING_REVIEW)
             .languageUsed(LanguageUsed.ENGLISH)
@@ -308,13 +277,12 @@ class PackSkipRulesTest {
             .counterClaims(List.of(pendingReview))
             .build();
 
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isTrue();
+        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
     }
 
     @Test
-    @DisplayName("Does not skip a payment-pending counterclaim that has an HWF reference")
-    void shouldNotSkipPaymentPendingCounterClaimWithHwf() {
-        enableRelease13();
+    @DisplayName("Does not skip the defence pack when a counterclaim awaiting its HWF decision has only HWF")
+    void shouldNotSkipPendingCounterClaimWithOnlyHwf() {
         CounterClaimEntity pending = CounterClaimEntity.builder()
             .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
             .languageUsed(LanguageUsed.ENGLISH)
@@ -330,27 +298,27 @@ class PackSkipRulesTest {
         assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
     }
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "\t"})
-    @DisplayName("Does not treat a blank issued-counterclaim HWF reference as populated")
-    void shouldNotSkipBlankIssuedCounterClaimHwf(String hwfReferenceNumber) {
-        enableRelease13();
+    @Test
+    @DisplayName("Skips the defence pack when a counterclaim awaiting its HWF decision needs translation")
+    void shouldSkipPendingCounterClaimNeedingTranslation() {
+        CounterClaimEntity pending = CounterClaimEntity.builder()
+            .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
+            .languageUsed(LanguageUsed.WELSH)
+            .build();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
             .defendantResponses(List.of(submittedDefence(LanguageUsed.ENGLISH)))
-            .counterClaims(List.of(issuedCounterClaim(LanguageUsed.ENGLISH, hwfReferenceNumber)))
+            .counterClaims(List.of(pending))
             .build();
 
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
+        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isTrue();
     }
 
     @ParameterizedTest
     @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
     @DisplayName("Skips a gen-app pack when the application requires translation and has no HWF")
     void shouldSkipGenAppPackWhenTranslationRequired(LanguageUsed languageUsed) {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).build();
         GenAppEntity genApp = GenAppEntity.builder().languageUsed(languageUsed).build();
 
@@ -360,7 +328,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips a gen-app pack when translation is required even if HWF is provided")
     void shouldSkipGenAppPackWhenTranslationAndHwf() {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).build();
         GenAppEntity genApp = GenAppEntity.builder()
             .languageUsed(LanguageUsed.WELSH)
@@ -373,7 +340,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Does not skip an English gen app that has HWF")
     void shouldNotSkipEnglishGenAppWithHwf() {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).build();
         GenAppEntity genApp = GenAppEntity.builder()
             .languageUsed(LanguageUsed.ENGLISH)
@@ -386,7 +352,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips a gen-app pack when an Active PF0026 flag is present")
     void shouldSkipGenAppPackWhenActiveTranslationFlag() {
-        enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .caseFlags(List.of(welshCaseFlag("Active")))
@@ -399,7 +364,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Skips the claim pack when a gen app is expected and the claim was issued under 24 hours ago")
     void shouldSkipClaimPackWhenGenAppExpectedWithinHoldPeriod() {
-        enableRelease13();
         enableRelease14();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(23));
         PcsCaseEntity pcsCase = caseWith(claim);
@@ -410,7 +374,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Releases the claim pack when a gen app is expected and 24 hours have passed since issue")
     void shouldNotSkipClaimPackWhenGenAppHoldPeriodExpired() {
-        enableRelease13();
         enableRelease14();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(24));
         claim.setClaimParties(List.of(claimParty(PartyEntity.builder().id(UUID.randomUUID()).build(),
@@ -423,7 +386,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Still skips the claim pack for translation after the gen app hold period has expired")
     void shouldSkipClaimPackWhenTranslationRequiredAfterGenAppHoldPeriodExpired() {
-        enableRelease13();
         ClaimEntity claim = ClaimEntity.builder()
             .languageUsed(LanguageUsed.WELSH)
             .genAppExpected(VerticalYesNo.YES)
@@ -437,7 +399,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Keeps holding the claim pack after 24 hours when release 1.4 is off")
     void shouldSkipClaimPackAfterGenAppHoldPeriodWhenRelease14Off() {
-        enableRelease13();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(24));
         PcsCaseEntity pcsCase = caseWith(claim);
 
@@ -447,7 +408,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Keeps holding the claim pack after 24 hours when the claimant has an issued gen app")
     void shouldSkipClaimPackAfterGenAppHoldPeriodWhenClaimantGenAppIssued() {
-        enableRelease13();
         enableRelease14();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(24));
         PcsCaseEntity pcsCase =
@@ -459,7 +419,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Releases the claim pack after 24 hours when the claimant gen app is not yet issued")
     void shouldNotSkipClaimPackAfterGenAppHoldPeriodWhenClaimantGenAppPending() {
-        enableRelease13();
         enableRelease14();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(24));
         PcsCaseEntity pcsCase =
@@ -471,7 +430,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Releases the claim pack when the claimant gen app was submitted after the 24 hour hold ended")
     void shouldNotSkipClaimPackWhenClaimantGenAppSubmittedAfterHoldPeriod() {
-        enableRelease13();
         enableRelease14();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(25));
         PcsCaseEntity pcsCase =
@@ -483,7 +441,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Releases the claim pack after 24 hours when only other claimants or defendants have issued gen apps")
     void shouldNotSkipClaimPackAfterGenAppHoldPeriodWhenOnlyOtherPartiesHaveIssuedGenApps() {
-        enableRelease13();
         enableRelease14();
         PartyEntity claimCreator = PartyEntity.builder().id(UUID.randomUUID()).build();
         PartyEntity secondClaimant = PartyEntity.builder().id(UUID.randomUUID()).build();
@@ -507,7 +464,6 @@ class PackSkipRulesTest {
     @Test
     @DisplayName("Throws IllegalStateException when checking the gen app hold for a claim with no claimants")
     void shouldThrowExceptionWhenClaimHasNoClaimants() {
-        enableRelease13();
         enableRelease14();
         ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(24));
         PcsCaseEntity pcsCase = caseWith(claim);
@@ -515,10 +471,6 @@ class PackSkipRulesTest {
         assertThatThrownBy(() -> underTest.shouldSkipClaimPack(pcsCase, claim))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageStartingWith("No claimants found for claim");
-    }
-
-    private void enableRelease13() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
     }
 
     private void enableRelease14() {
