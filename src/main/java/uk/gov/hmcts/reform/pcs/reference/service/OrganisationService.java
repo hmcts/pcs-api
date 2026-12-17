@@ -134,6 +134,21 @@ public class OrganisationService {
         }
     }
 
+    /**
+     * The whole organisation record for the current user, with a failed lookup raised rather than
+     * reported as "no organisation" - so a caller can tell a user who is not set up in My HMCTS from
+     * an rd-professional outage.
+     *
+     * @return The organisation details, or null if the user genuinely has no organisation
+     */
+    public OrganisationDetailsResponse requireOrganisationDetailsForCurrentUser() {
+        String userId = resolveProfessionalUserId();
+        if (userId == null) {
+            return null;
+        }
+        return this.getCachedRequiredOrganisationDetails(userId);
+    }
+
     public OrganisationDetailsResponse getOrganisationDetails(String userId) {
         try {
             return this.getCachedOrganisationDetails(userId);
