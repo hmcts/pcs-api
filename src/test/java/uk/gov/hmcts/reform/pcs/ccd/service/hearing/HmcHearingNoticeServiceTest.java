@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -13,6 +14,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HmcHearingNoticePayload;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticeEmailScheduler;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticeEmailTaskData;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticeEmailTaskData.NoticeEmail;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingPersistenceService;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
@@ -23,6 +27,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -60,6 +65,8 @@ class HmcHearingNoticeServiceTest {
     private HmcHearingService hmcHearingService;
     @Mock
     private HmcHearingPersistenceService hmcHearingPersistenceService;
+    @Mock
+    private NewHearingNoticeEmailScheduler newHearingNoticeEmailScheduler;
     @Spy
     private SystemEventExecutor systemEventExecutor = new ImmediateSystemEventExecutor();
 
@@ -119,7 +126,67 @@ class HmcHearingNoticeServiceTest {
 
         underTest.generateAndAttach(TASK);
 
-        verifyNoInteractions(documentGenerator, systemEventExecutor, documentImportService);
+        verifyNoInteractions(documentGenerator, systemEventExecutor, documentImportService,
+                             newHearingNoticeEmailScheduler);
+    }
+
+    @Test
+    void shouldScheduleEachRecipientsNoticeToBeEmailedInItsLanguage() {
+        HmcHearingNoticeRenderContext welshDefendant = new HmcHearingNoticeRenderContext(DEFENDANT_ID,
+            HmcHearingNoticePayload.builder().recipientName("Dan Defendant").build(),
+            HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID, "Hearing Notice 3 Welsh - Defendant 1", 3);
+        when(persistenceService.buildNoticeContexts(TASK)).thenReturn(List.of(CLAIMANT_CONTEXT, welshDefendant));
+        when(documentGenerator.generate(any(HmcHearingNoticeRenderContext.class))).thenReturn("url");
+        when(persistenceService.attachNotices(eq(TASK), eq(3), anyMap())).thenReturn(Set.of(CLAIMANT_ID, DEFENDANT_ID));
+
+        underTest.generateAndAttach(TASK);
+
+        ArgumentCaptor<NewHearingNoticeEmailTaskData> scheduled =
+            ArgumentCaptor.forClass(NewHearingNoticeEmailTaskData.class);
+        verify(newHearingNoticeEmailScheduler).schedule(scheduled.capture());
+        assertThat(scheduled.getValue().getCaseReference()).isEqualTo(CASE_REFERENCE);
+        assertThat(scheduled.getValue().getHmcHearingId()).isEqualTo("2000000123");
+        assertThat(scheduled.getValue().getPlannedHearingVersion()).isEqualTo(1);
+        assertThat(scheduled.getValue().getNotices())
+            .extracting(NoticeEmail::partyId, NoticeEmail::welsh)
+            .containsExactly(tuple(CLAIMANT_ID, false), tuple(DEFENDANT_ID, true));
+        assertThat(scheduled.getValue().getNotices().get(1).personalisation())
+            .containsEntry("recipientName", "Dan Defendant");
+    }
+
+    @Test
+    void shouldEmailOnlyTheRecipientsWhoseNoticeWasAttached() {
+        stubContexts();
+        when(documentGenerator.generate(any(HmcHearingNoticeRenderContext.class))).thenReturn("url");
+        when(persistenceService.attachNotices(eq(TASK), eq(3), anyMap())).thenReturn(Set.of(CLAIMANT_ID));
+
+        underTest.generateAndAttach(TASK);
+
+        ArgumentCaptor<NewHearingNoticeEmailTaskData> scheduled =
+            ArgumentCaptor.forClass(NewHearingNoticeEmailTaskData.class);
+        verify(newHearingNoticeEmailScheduler).schedule(scheduled.capture());
+        assertThat(scheduled.getValue().getNotices()).extracting(NoticeEmail::partyId).containsExactly(CLAIMANT_ID);
+    }
+
+    @Test
+    void shouldEmailNobodyWhenNoNoticeWasAttached() {
+        stubContexts();
+        when(documentGenerator.generate(any(HmcHearingNoticeRenderContext.class))).thenReturn("url");
+        when(persistenceService.attachNotices(eq(TASK), eq(3), anyMap())).thenReturn(Set.of());
+
+        underTest.generateAndAttach(TASK);
+
+        verifyNoInteractions(newHearingNoticeEmailScheduler);
+    }
+
+    @Test
+    void shouldEmailNobodyWhenGeneratingTheNoticesFails() {
+        stubContexts();
+        when(documentGenerator.generate(CLAIMANT_CONTEXT)).thenThrow(new IllegalStateException("Docmosis down"));
+
+        assertThatThrownBy(() -> underTest.generateAndAttach(TASK)).isInstanceOf(IllegalStateException.class);
+
+        verifyNoInteractions(newHearingNoticeEmailScheduler);
     }
 
     @Test
@@ -134,6 +201,7 @@ class HmcHearingNoticeServiceTest {
 
         verify(documentImportService).deleteDocument("claimant url");
         verify(documentImportService).deleteDocument("defendant url");
+        verifyNoInteractions(newHearingNoticeEmailScheduler);
     }
 
     @Test
@@ -191,7 +259,8 @@ class HmcHearingNoticeServiceTest {
             .hasMessageContaining("hearing venue");
 
         verify(hmcHearingPersistenceService).refresh(anyLong(), any(), any(), any(UUID.class));
-        verifyNoInteractions(documentGenerator, systemEventExecutor, documentImportService);
+        verifyNoInteractions(documentGenerator, systemEventExecutor, documentImportService,
+                             newHearingNoticeEmailScheduler);
     }
 
     @Test
