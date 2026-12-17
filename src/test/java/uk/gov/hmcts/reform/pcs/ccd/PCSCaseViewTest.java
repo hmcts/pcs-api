@@ -76,12 +76,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mock.Strictness.LENIENT;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -671,6 +673,35 @@ class PCSCaseViewTest {
             assertThat(fields.getClaimTaskListShown()).isEqualTo(YesOrNo.YES);
             assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.YES);
             assertThat(fields.getDefendantsStatus()).isEqualTo("DONE");
+        }
+
+        @Test
+        void shouldWorkSectionStatusesOutFromTheDraftBeforeTheCaseTabViewFillsInViewOnlyValues() {
+            // Given
+            PCSCase draft = PCSCase.builder().build();
+            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(Optional.of(draft));
+            doAnswer(invocation -> {
+                draft.setClaimGroundSummaries(List.of());
+                return null;
+            }).when(caseTabView).setDraftCaseTabFields(any(PCSCase.class), eq(draft), any(PcsCaseEntity.class));
+            AtomicReference<List<?>> groundSummariesSeen = new AtomicReference<>();
+            when(draftProgressService.sectionStatuses(
+                eq(CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class)))
+                .thenAnswer(invocation -> {
+                    groundSummariesSeen.set(((PCSCase) invocation.getArgument(2)).getClaimGroundSummaries());
+                    return taskList.statuses(
+                        invocation.getArgument(2), Set.of(), section -> new TaskList.QuestionProgress(0, 0));
+                });
+
+            // When
+            underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            assertThat(groundSummariesSeen.get()).isNull();
+            assertThat(draft.getClaimGroundSummaries()).isNotNull();
         }
 
         @Test

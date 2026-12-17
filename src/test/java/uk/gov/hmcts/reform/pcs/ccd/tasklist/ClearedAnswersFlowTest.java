@@ -168,6 +168,35 @@ class ClearedAnswersFlowTest {
         assertThat(submitPayload.getAdditionalDocuments()).isNull();
     }
 
+    void shouldLeaveOutAnswersOfAPageThatOnlyBecomesHiddenOnceAnotherHiddenPageIsStripped() {
+        // Given: the upload answer hides the notice page, whose answer alone shows the reasons page
+        // Given: the upload answer hides the notice page, and the reasons page is shown only by the notice answer
+        TaskList<PCSCase> chained = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        chained.setEventPages(() -> new EventPages(
+            Map.of("noticePage", Set.of("noticeServed"),
+                   REASONS_PAGE, Set.of("additionalReasonsForPossession")),
+            Map.of("noticePage", "wantToUploadDocuments=\"YES\"",
+                   REASONS_PAGE, "noticeServed=\"YES\"")));
+        TaskListRegistry chainedRegistry = new TaskListRegistry();
+        chainedRegistry.register(resumePossessionClaim, chained);
+        DraftProgressService chainedService = new DraftProgressService(
+            draftCaseDataService, merger, objectMapper, chainedRegistry, securityContextService, featureFlagView,
+            new TaskListSummaryRenderer(objectMapper, new AddressFormatter(), new MoneyFormatter()),
+            TestClaimRoutingFlags.create());
+        storedDraft.set("""
+            {"wantToUploadDocuments":"NO","noticeServed":"YES",
+             "additionalReasonsForPossession":{"hasReasons":"YES","reasons":"old reason"}}""");
+
+        // When
+        PCSCase submitPayload = PCSCase.builder().build();
+        chainedService.mergeSavedAnswersForSubmit(
+            CASE_REFERENCE, resumePossessionClaim, submitPayload);
+
+        // Then
+        assertThat(submitPayload.getNoticeServed()).isNull();
+        assertThat(submitPayload.getAdditionalReasonsForPossession()).isNull();
+    }
+
     @Test
     void shouldKeepAnswersOfAPageThatIsStillShown() {
         // Given

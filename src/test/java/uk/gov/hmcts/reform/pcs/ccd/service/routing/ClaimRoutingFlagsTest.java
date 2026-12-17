@@ -14,6 +14,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrou
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -170,6 +172,30 @@ class ClaimRoutingFlagsTest {
 
         assertThat(caseData.getShowASBQuestionsPageWales()).isNotEqualTo(YesOrNo.YES);
         assertThat(ClaimRoutingFlags.hasAntisocialBehaviourGroundWales(caseData)).isFalse();
+    }
+
+    @Test
+    void shouldNotReadTheSecureContractGroundsOnceTheContractTypeIsStandard() {
+        PCSCase caseData = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimantTypePrivateLandlord(YesOrNo.NO)
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                .occupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT).build())
+            .secureContractGroundsForPossessionWales(SecureContractGroundsForPossessionWales.builder()
+                .discretionaryGrounds(Set.of(SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157))
+                .build())
+            .groundsForPossessionWales(GroundsForPossessionWales.builder()
+                .discretionaryGrounds(Set.of(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160))
+                .build())
+            .build();
+        underTest.applyTo(caseData);
+        assertThat(caseData.getShowASBQuestionsPageWales()).isEqualTo(YesOrNo.YES);
+
+        caseData.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        underTest.applyTo(caseData);
+
+        assertThat(caseData.getShowASBQuestionsPageWales()).isEqualTo(YesOrNo.NO);
     }
 
     private static PCSCase.PCSCaseBuilder assuredTenancy() {

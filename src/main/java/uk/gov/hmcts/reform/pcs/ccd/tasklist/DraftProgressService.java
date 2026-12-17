@@ -127,10 +127,16 @@ public class DraftProgressService {
                 String payloadJson = objectMapper.writeValueAsString(caseData);
                 JsonNode liveFlags = asJson(liveFlagValues);
                 ObjectNode merged = mergeWithDerivedRouting(draft, payloadJson, liveFlags);
-                Set<String> hiddenPages = pages.hiddenPages(withLiveFlags(merged, liveFlags),
-                                                            currentPageSet(currentPageId));
-                Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
-                if (!hiddenKeys.isEmpty()) {
+                Set<String> hiddenPages = Set.of();
+                while (true) {
+                    Set<String> nowHidden = pages.hiddenPages(withLiveFlags(merged, liveFlags),
+                                                              currentPageSet(currentPageId));
+                    if (nowHidden.equals(hiddenPages)) {
+                        break;
+                    }
+                    hiddenPages = nowHidden;
+                    Set<String> hiddenKeys = forSubmit
+                        ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
                     pages.removeAnswers(draft, hiddenKeys);
                     merged = mergeWithDerivedRouting(draft, payloadJson, liveFlags);
                 }

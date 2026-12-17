@@ -330,15 +330,18 @@ public class ClaimRoutingFlags {
         return WalesGroundsRouting.of(asb, otherBreach || estateManagement || !mandatory.isEmpty());
     }
 
-    /** Whether the antisocial behaviour ground is chosen, of the standard or the secure contract's grounds. */
+    /** Whether the antisocial behaviour ground is chosen, in the grounds of the chosen contract type. */
     public static boolean hasAntisocialBehaviourGroundWales(PCSCase caseData) {
+        OccupationLicenceDetailsWales details = caseData.getOccupationLicenceDetailsWales();
+        OccupationLicenceTypeWales type = details == null ? null : details.getOccupationLicenceTypeWales();
+        if (type == OccupationLicenceTypeWales.SECURE_CONTRACT) {
+            SecureContractGroundsForPossessionWales secure = caseData.getSecureContractGroundsForPossessionWales();
+            return secure != null && discretionaryOf(caseData, secure)
+                .contains(SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157);
+        }
         GroundsForPossessionWales standard = caseData.getGroundsForPossessionWales();
-        SecureContractGroundsForPossessionWales secure = caseData.getSecureContractGroundsForPossessionWales();
         return standard != null
-                && discretionaryOf(caseData, standard).contains(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157)
-            || secure != null
-                && discretionaryOf(caseData, secure)
-                    .contains(SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157);
+            && discretionaryOf(caseData, standard).contains(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157);
     }
 
     /** The private landlord's list is only read while the claim is a private landlord one. */
