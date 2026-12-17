@@ -928,6 +928,32 @@ class ClaimFormPayloadBuilderTest {
         }
 
         @Test
+        void secureOrFlexibleOtherGround_descriptionAndReasonShown() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
+            pcsCase.setTenancyLicence(TenancyLicenceEntity.builder()
+                .type(CombinedLicenceType.SECURE_TENANCY)
+                .build());
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.getClaimGrounds().add(ClaimGroundEntity.builder()
+                .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_OTHER)
+                .code("OTHER")
+                .description("secure other description")
+                .reason("secure other reason")
+                .claim(claim)
+                .build());
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.isShowDescriptionOfGrounds()).isTrue();
+            assertThat(payload.getOtherGroundsDescription()).isEqualTo("secure other description");
+            assertThat(payload.getGroundsWithReasons())
+                .extracting(ClaimFormGround::getNameAndNumber, ClaimFormGround::getReasonFreeText)
+                .containsExactly(tuple("Other", "secure other reason"));
+            // Like assured, secure/flexible never hits the "Why is the claimant claiming possession?" row.
+            assertThat(payload.getWhyClaimingPossessionGrounds()).isEmpty();
+        }
+
+        @Test
         void issueDateSealedMappedFromClaimIssuedDate() {
             PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
             pcsCase.getClaims().getFirst().setClaimIssuedDate(LocalDateTime.of(2026, 2, 12, 9, 0));
