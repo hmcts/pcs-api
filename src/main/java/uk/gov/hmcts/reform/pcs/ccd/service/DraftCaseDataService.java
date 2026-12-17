@@ -110,32 +110,27 @@ public class DraftCaseDataService {
     }
 
     /**
-     * Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. The adoption
-     * runs in its own transaction so that losing a race (to a colleague creating the organisation's draft, or
-     * to this user's other tab adopting) does not poison the caller's. When someone else got there first the
-     * organisation's row is returned instead.
+     * Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. Only the row's
+     * id is read in the caller's context, and the adoption is a single conditional update in its own
+     * transaction, so the caller never holds a stale copy and losing a race (to a colleague creating the
+     * organisation's draft, or to this user's other tab adopting) does not poison the caller's transaction.
+     * Whatever happened, the organisation's row is then read in the caller's context.
      */
     private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
                                                               String organisationId) {
-        Optional<DraftCaseDataEntity> legacyDraft = findUserKeyedDraft(caseReference, eventId, userId);
-        if (legacyDraft.isEmpty()) {
+        Optional<Integer> legacyDraftId = draftCaseDataRepository.findUserKeyedDraftId(
+            caseReference, eventId, userId);
+        if (legacyDraftId.isEmpty()) {
             return Optional.empty();
         }
-        Integer legacyDraftId = legacyDraft.get().getId();
         try {
-            Optional<DraftCaseDataEntity> adopted = adoptionTransaction.execute(
-                status -> draftCaseDataRepository.findById(legacyDraftId)
-                    .map(draft -> {
-                        draft.setOrganisationId(organisationId);
-                        return draftCaseDataRepository.saveAndFlush(draft);
-                    }));
-            return adopted.isPresent() ? adopted : findOrganisationDraft(caseReference, eventId, organisationId);
-        } catch (DataIntegrityViolationException | OptimisticLockingFailureException | OptimisticLockException e) {
-            String conflict = e instanceof DataIntegrityViolationException ? "integrity violation" : "optimistic lock";
+            adoptionTransaction.executeWithoutResult(status -> draftCaseDataRepository
+                .adoptUserKeyedDraft(legacyDraftId.get(), organisationId));
+        } catch (DataIntegrityViolationException e) {
             log.info("Adoption conflict ({}) for case {}; using the organisation's draft instead",
-                     conflict, caseReference);
-            return findOrganisationDraft(caseReference, eventId, organisationId);
+                     e.getClass().getSimpleName(), caseReference);
         }
+        return findOrganisationDraft(caseReference, eventId, organisationId);
     }
 
     private Optional<DraftCaseDataEntity> findOrganisationDraft(long caseReference, EventId eventId,

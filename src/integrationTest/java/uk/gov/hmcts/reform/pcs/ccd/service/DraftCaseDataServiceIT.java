@@ -24,6 +24,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /** Not transactional: adoption runs in its own transaction, so the rows must be committed to be seen. */
 @PcsCcdEventTest
@@ -123,6 +126,38 @@ class DraftCaseDataServiceIT extends AbstractPostgresContainerIT {
         assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID))
             .extracting(DraftCaseDataEntity::getIdamUserId, DraftCaseDataEntity::getOrganisationId)
             .containsExactlyInAnyOrder(tuple("colleague", ORG_X), tuple(USER_ID, null));
+    }
+
+    @Test
+    void shouldPatchAnAdoptedLegacyDraftOnTheFirstAttempt() {
+        saveDraft(null);
+        actingAs(ORG_X, false);
+        clearInvocations(draftCaseDataRepository);
+
+        underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EVENT_ID, "{\"added\":\"answer\"}");
+
+        verify(draftCaseDataRepository, times(1)).save(any());
+        assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID))
+            .singleElement()
+            .satisfies(draft -> {
+                assertThat(draft.getOrganisationId()).isEqualTo(ORG_X);
+                assertThat(draft.getCaseData()).contains("owner").contains("added");
+            });
+    }
+
+    @Test
+    void shouldPatchAnAdoptedLegacyDraftInsideAnOuterTransaction() {
+        saveDraft(null);
+        actingAs(ORG_X, false);
+        clearInvocations(draftCaseDataRepository);
+
+        transactionTemplate.executeWithoutResult(status ->
+            underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EVENT_ID, "{\"added\":\"answer\"}"));
+
+        verify(draftCaseDataRepository, times(1)).save(any());
+        assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID))
+            .singleElement()
+            .satisfies(draft -> assertThat(draft.getCaseData()).contains("owner").contains("added"));
     }
 
     private void actingAs(String organisationId, boolean citizen) {

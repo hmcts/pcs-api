@@ -49,6 +49,19 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
+    @Query("select d.id from DraftCaseDataEntity d where d.caseReference = :caseReference "
+        + "and d.eventId = :eventId and d.idamUserId = :userId "
+        + "and d.organisationId is null and d.partyId is null")
+    Optional<Integer> findUserKeyedDraftId(@Param("caseReference") long caseReference,
+                                           @Param("eventId") EventId eventId,
+                                           @Param("userId") String userId);
+
+    /** Version is bumped by hand: a bulk update bypasses the @Version handling. */
+    @Modifying
+    @Query("update DraftCaseDataEntity d set d.organisationId = :organisationId, d.version = d.version + 1 "
+        + "where d.id = :id and d.organisationId is null")
+    int adoptUserKeyedDraft(@Param("id") int id, @Param("organisationId") String organisationId);
+
     boolean existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
