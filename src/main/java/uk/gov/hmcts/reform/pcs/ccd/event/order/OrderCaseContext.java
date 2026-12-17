@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
@@ -40,7 +41,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.toDoma
 /**
  * The case as the order journeys show it: its property, its main claim's parties, its open applications, the drafts
  * the parties have filed, the hearings an order can be made at, with the orders already made at each, and the court
- * managing it.
+ * managing it, and its latest issued order.
  */
 @Component
 @AllArgsConstructor
@@ -64,7 +65,8 @@ class OrderCaseContext {
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
-        Map<Integer, List<OrderStart.MadeOrder>> madeAt = ordersMadeAtHearings(pcsCase);
+        List<OrderEntity> made = orderRepository.findByPcsCaseIdAndStateIn(pcsCase.getId(), MADE);
+        Map<Integer, List<OrderStart.MadeOrder>> madeAt = ordersMadeAtHearings(made);
         return new OrderStart.CaseContext(
             pcsCase.getCaseReference(),
             addressMapper.toAddressUK(pcsCase.getPropertyAddress()),
@@ -92,7 +94,8 @@ class OrderCaseContext {
                 .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate(),
                     madeAt.getOrDefault(hearing.getId(), List.of())))
                 .toList(),
-            court(pcsCase)
+            court(pcsCase),
+            lastOrder(made)
         );
     }
 
@@ -100,18 +103,29 @@ class OrderCaseContext {
      * The orders made at each of the case's hearings, by hearing id, earliest first: sent for review, returned to their
      * judge or issued, each as its latest step left it.
      */
-    private Map<Integer, List<OrderStart.MadeOrder>> ordersMadeAtHearings(PcsCaseEntity pcsCase) {
-        return orderRepository.findByPcsCaseIdAndStateIn(pcsCase.getId(), MADE).stream()
+    private Map<Integer, List<OrderStart.MadeOrder>> ordersMadeAtHearings(List<OrderEntity> made) {
+        return made.stream()
             .filter(order -> order.getHearing() != null)
-            .map(order -> {
-                OrderStepEntity latest = orderSteps.latest(order);
-                return Map.entry(order.getHearing().getId(), new OrderStart.MadeOrder(order.getId(),
-                    latest.getOrderType(), order.getState(), latest.getCreatedAt(),
-                    order.getDocument() == null ? null : order.getDocument().getDocumentId()));
-            })
+            .map(order -> Map.entry(order.getHearing().getId(), madeOrder(order)))
             .sorted(Comparator.comparing(entry -> entry.getValue().on()))
             .collect(Collectors.groupingBy(Map.Entry::getKey, LinkedHashMap::new,
                 Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    }
+
+    /** The case's latest issued order whose document is on the case, at a hearing or not, for the judge to open. */
+    private OrderStart.MadeOrder lastOrder(List<OrderEntity> made) {
+        return made.stream()
+            .filter(order -> order.getState() == OrderState.ISSUED && order.getDocument() != null)
+            .map(this::madeOrder)
+            .max(Comparator.comparing(OrderStart.MadeOrder::on))
+            .orElse(null);
+    }
+
+    /** A made order as its latest step left it. */
+    private OrderStart.MadeOrder madeOrder(OrderEntity order) {
+        OrderStepEntity latest = orderSteps.latest(order);
+        return new OrderStart.MadeOrder(order.getId(), latest.getOrderType(), order.getState(), latest.getCreatedAt(),
+            order.getDocument() == null ? null : order.getDocument().getDocumentId());
     }
 
     /** The court managing the case, as an order names where the judge sits. */

@@ -10,9 +10,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingChange;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
@@ -44,6 +49,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -60,6 +66,7 @@ class HearingNoticePersistenceServiceTest {
     private static final int HEARING_ID = 7;
     private static final int BASE_LOCATION = 20262;
     private static final String COURT_NAME = "Cardiff Civil and Family Justice Centre";
+    private static final String WELSH_COURT_NAME = "Canolfan Cyfiawnder Sifil a Theulu Caerdydd";
     private static final String PORTAL_URL = "https://pcs.aat.platform.hmcts.net";
     private static final LocalDateTime ORIGINAL_LISTING = LocalDateTime.of(2026, 8, 15, 15, 40);
     private static final HearingNoticeTaskData NOTICE_OF_HEARING = HearingNoticeTaskData.builder()
@@ -92,6 +99,7 @@ class HearingNoticePersistenceServiceTest {
     private final AddressUK defendantAddress = AddressUK.builder().addressLine1("1 Renters Way")
         .postTown("Cardiff").postCode("CF10 1AA").build();
     private PcsCaseEntity pcsCase;
+    private CourtVenue courtVenue;
 
     @BeforeEach
     void setUp() {
@@ -107,8 +115,9 @@ class HearingNoticePersistenceServiceTest {
         pcsCase = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).claims(List.of(claim))
             .baseLocation(BASE_LOCATION).documents(new ArrayList<>()).build();
 
-        CourtVenue courtVenue = mock(CourtVenue.class);
+        courtVenue = mock(CourtVenue.class);
         lenient().when(courtVenue.courtName()).thenReturn(COURT_NAME);
+        lenient().when(courtVenue.welshCourtName()).thenReturn(WELSH_COURT_NAME);
         lenient().when(locationReferenceService.getCourtVenues(List.of(BASE_LOCATION)))
             .thenReturn(List.of(courtVenue));
         lenient().when(documentNameService.appendPartyPostfix(anyString(), any(), any()))
@@ -272,9 +281,9 @@ class HearingNoticePersistenceServiceTest {
         underTest.attachNoticesAndQueueEmails(NOTICE_OF_HEARING, HEARING_DATE,
             documentUrls(claimant, defendant1, defendant2));
 
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant2, PartyRole.DEFENDANT);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, false);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT, false);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant2, PartyRole.DEFENDANT, false);
     }
 
     @Test
@@ -361,9 +370,9 @@ class HearingNoticePersistenceServiceTest {
 
         assertThat(hearing.getNoticeDocuments()).extracting(DocumentEntity::getType)
             .containsOnly(DocumentType.HEARING_CHANGE_NOTICE);
-        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
-        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
-        verify(notificationService, never()).sendHearingNoticeEmail(any(), any(), any());
+        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, false);
+        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT, false);
+        verify(notificationService, never()).sendHearingNoticeEmail(any(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -377,8 +386,8 @@ class HearingNoticePersistenceServiceTest {
         assertThat(buildNoticeContexts(hearing, task)).extracting(HearingNoticeRenderContext::partyId)
             .containsExactly(defendant1.getId(), defendant2.getId());
         underTest.attachNoticesAndQueueEmails(task, HEARING_DATE, documentUrls(claimant, defendant1));
-        verify(notificationService, never()).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
+        verify(notificationService, never()).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, false);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT, false);
     }
 
     @Test
@@ -390,6 +399,91 @@ class HearingNoticePersistenceServiceTest {
 
         assertThat(buildNoticeContexts(hearing)).extracting(HearingNoticeRenderContext::partyId)
             .containsExactly(defendant2.getId());
+    }
+
+    @Test
+    void shouldGiveAPartyWhoNeedsWelshAWelshNoticeAndEmail() {
+        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
+        defendant1.setDefendantFlags(List.of(welshPartyFlag("Active")));
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        hearing.setNoticeWording(HearingNoticeWording.ADJ);
+
+        List<HearingNoticeRenderContext> contexts = buildNoticeContexts(hearing);
+
+        assertThat(contexts).extracting(HearingNoticeRenderContext::templateId).containsExactly(
+            "CV-PCS-HNO-ENG-Hearing-Notice-Adjourned.docx",
+            "CV-PCS-HNO-WEL-Hearing-Notice-Adjourned.docx",
+            "CV-PCS-HNO-ENG-Hearing-Notice-Adjourned.docx");
+        assertThat(contexts.get(1).filename()).isEqualTo("Notice of hearing 1 Welsh");
+        assertThat(contexts.get(1).payload().getHearingDate()).isEqualTo("15 Awst 2026");
+        assertThat(contexts.get(1).payload().getCourtName()).isEqualTo(WELSH_COURT_NAME);
+        assertThat(contexts.get(0).payload().getCourtName()).isEqualTo(COURT_NAME);
+
+        underTest.attachNoticesAndQueueEmails(NOTICE_OF_HEARING, HEARING_DATE,
+            documentUrls(claimant, defendant1, defendant2));
+
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, false);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT, true);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant2, PartyRole.DEFENDANT, false);
+    }
+
+    @Test
+    void shouldGiveEveryPartyAWelshNoticeWhenTheCaseNeedsWelsh() {
+        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
+        pcsCase.setCaseFlags(List.of(welshCaseFlag("Active")));
+        defendant2.setDefendantFlags(List.of(welshPartyFlag("Inactive")));
+
+        assertThat(buildNoticeContexts(hearing(VerticalYesNo.YES, VerticalYesNo.NO)))
+            .extracting(HearingNoticeRenderContext::templateId)
+            .containsOnly("CV-PCS-HNO-WEL-Hearing-Notice.docx");
+    }
+
+    @Test
+    void shouldNotUseWelshForAnInactiveWelshFlag() {
+        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
+        defendant1.setDefendantFlags(List.of(welshPartyFlag("Inactive")));
+        pcsCase.setCaseFlags(List.of(welshCaseFlag("Inactive")));
+
+        assertThat(buildNoticeContexts(hearing(VerticalYesNo.YES, VerticalYesNo.NO)))
+            .extracting(HearingNoticeRenderContext::templateId)
+            .containsOnly("CV-PCS-HNO-ENG-Hearing-Notice.docx");
+    }
+
+    @Test
+    void shouldUseTheEnglishCourtNameWhenThereIsNoWelshOne() {
+        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
+        when(courtVenue.welshCourtName()).thenReturn(null);
+        pcsCase.setCaseFlags(List.of(welshCaseFlag("Active")));
+
+        assertThat(buildNoticeContexts(hearing(VerticalYesNo.YES, VerticalYesNo.NO)))
+            .extracting(context -> context.payload().getCourtName()).containsOnly(COURT_NAME);
+    }
+
+    @Test
+    void shouldBuildAWelshAdjournedNotice() {
+        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
+        claimant.setDefendantFlags(List.of(welshPartyFlag("Active")));
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        hearing.setHearingDate(LocalDateTime.of(2026, 9, 1, 10, 0));
+        hearing.setNoticeNumber(2);
+
+        HearingNoticeRenderContext context =
+            buildNoticeContexts(hearing, changeNotice(HearingChange.ADJOURNED, 2, null)).getFirst();
+
+        assertThat(context.templateId()).isEqualTo("CV-PCS-HNO-WEL-Hearing-Change-Notice.docx");
+        assertThat(context.filename()).isEqualTo("Hearing change notice 2 Welsh");
+        assertThat(HearingNoticePersistenceService.noticeNumberOf(context.filename() + " - Claimant.pdf"))
+            .hasValue(2);
+        assertThat(context.payload()).isInstanceOfSatisfying(HearingChangeNoticePayload.class, change -> {
+            assertThat(change.getHearingDate()).isEqualTo("15 Awst 2026");
+            assertThat(change.getHearingChange()).isEqualTo("wedi'i ohirio");
+            assertThat(change.getNextSteps()).isEqualTo(
+                "Bydd y gwrandawiad nawr yn cael ei gynnal ar 1 Medi 2026 am 10am yn " + WELSH_COURT_NAME + ".");
+        });
+
+        underTest.attachNoticesAndQueueEmails(changeNotice(HearingChange.ADJOURNED, 2, null),
+            hearing.getHearingDate(), documentUrls(claimant));
+        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, true);
     }
 
     private List<HearingNoticeRenderContext> buildNoticeContexts(HearingEntity hearing) {
@@ -437,5 +531,22 @@ class HearingNoticePersistenceServiceTest {
 
     private static PartyEntity party() {
         return PartyEntity.builder().id(UUID.randomUUID()).build();
+    }
+
+    private static CaseFlagEntity welshCaseFlag(String status) {
+        CaseFlagEntity flag = new CaseFlagEntity();
+        applyWelshFlag(flag, status);
+        return flag;
+    }
+
+    private static CasePartyFlagEntity welshPartyFlag(String status) {
+        CasePartyFlagEntity flag = new CasePartyFlagEntity();
+        applyWelshFlag(flag, status);
+        return flag;
+    }
+
+    private static void applyWelshFlag(BaseCaseFlag flag, String status) {
+        flag.setDefaultStatus(status);
+        flag.setFlagRefData(FlagRefDataEntity.builder().flagCode("PF0026").build());
     }
 }

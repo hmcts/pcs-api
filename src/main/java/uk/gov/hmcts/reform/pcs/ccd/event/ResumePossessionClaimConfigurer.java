@@ -91,6 +91,7 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
     private final DefendantsDetails defendantsDetails;
     private final NoRentArrearsGroundsForPossessionReason noRentArrearsGroundsForPossessionReason;
     private final AdditionalReasonsForPossession additionalReasonsForPossession;
+    private final SecureOrFlexibleGroundsForPossession secureOrFlexibleGroundsForPossession;
     private final SecureOrFlexibleGroundsForPossessionReasons secureOrFlexibleGroundsForPossessionReasons;
     private final MediationAndSettlement mediationAndSettlement;
     private final ClaimantCircumstancesPage claimantCircumstancesPage;
@@ -158,7 +159,7 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(privateLandlordOtherContractReasonsWalesPage)
             .add(reasonsForPossessionWales)
             .add(asbQuestionsWales)
-            .add(new SecureOrFlexibleGroundsForPossession())
+            .add(secureOrFlexibleGroundsForPossession)
             .add(new RentArrearsOrBreachOfTenancyGround())
             .add(secureOrFlexibleGroundsForPossessionReasons)
             .add(introductoryDemotedOrOtherGroundsForPossession)

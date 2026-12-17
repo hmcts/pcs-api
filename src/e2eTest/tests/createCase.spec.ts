@@ -951,6 +951,7 @@ test.describe('[Create Case - England]', async () => {
       mandatoryAbsolute:[whatAreYourGroundsForPossession.mandatoryAbsoluteGrounds.condition1],
       mandatoryAccommodation: [whatAreYourGroundsForPossession.mandatoryWithAccommodation.charitableLandlords, whatAreYourGroundsForPossession.mandatoryWithAccommodation.landlordsWorks],
       discretionaryAccommodation: [whatAreYourGroundsForPossession.discretionaryWithAccommodation.adapted, whatAreYourGroundsForPossession.discretionaryWithAccommodation.tied],
+      other: whatAreYourGroundsForPossession.otherAdditionalGrounds
     });
     await performValidation('mainHeader', rentArrearsOrBreachOfTenancyGround.mainHeader);
     await performAction('selectRentArrearsOrBreachOfTenancy', {
@@ -961,6 +962,7 @@ test.describe('[Create Case - England]', async () => {
       , [whatAreYourGroundsForPossession.discretionary.deteriorationOfFurniture4, whatAreYourGroundsForPossession.mandatoryAbsoluteGrounds.condition1,
         whatAreYourGroundsForPossession.mandatoryWithAccommodation.charitableLandlords, whatAreYourGroundsForPossession.mandatoryWithAccommodation.landlordsWorks,
         whatAreYourGroundsForPossession.discretionaryWithAccommodation.adapted, whatAreYourGroundsForPossession.discretionaryWithAccommodation.tied,
+        whatAreYourGroundsForPossession.otherAdditionalGrounds,
         reasonsForPossession.breachOfTenancy
       ]);
     await performAction('selectPreActionProtocol', preactionProtocol.yesRadioOption);
