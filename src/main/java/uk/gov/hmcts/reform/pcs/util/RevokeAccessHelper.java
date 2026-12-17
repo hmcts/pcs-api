@@ -68,7 +68,7 @@ public class RevokeAccessHelper {
     public void closeDefendantsSelfRepresentation(PcsCaseEntity caseEntity, PartyEntity defendantParty) {
         if (defendantParty.getIdamId() != null) {
             scheduleDefendantRoleRevocation(caseEntity.getCaseReference(), defendantParty.getIdamId());
-            draftCaseDataRepository.deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNull(
+            draftCaseDataRepository.deleteByCaseReferenceAndEventIdAndIdamUserId(
                 caseEntity.getCaseReference(), respondPossessionClaim,
                 defendantParty.getIdamId()
             );

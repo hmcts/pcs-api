@@ -45,6 +45,7 @@ public class DraftCaseDataService {
     private final DraftCaseJsonMerger draftCaseJsonMerger;
     private final SecurityContextService securityContextService;
     private final TransactionTemplate transactionTemplate;
+    private final TransactionTemplate adoptionTransaction;
 
     private static final int LAST_WRITE_WINS_ATTEMPTS = 3;
 
@@ -60,6 +61,8 @@ public class DraftCaseDataService {
         this.draftCaseJsonMerger = draftCaseJsonMerger;
         this.securityContextService = securityContextService;
         this.transactionTemplate = transactionTemplate;
+        this.adoptionTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        this.adoptionTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     private String getCurrentUserId() {
@@ -112,33 +115,38 @@ public class DraftCaseDataService {
      */
     private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
                                                               String organisationId) {
-        TransactionTemplate adoption = new TransactionTemplate(transactionTemplate.getTransactionManager());
-        adoption.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            return adoption.execute(status -> findUserKeyedDraft(caseReference, eventId, userId)
+            return adoptionTransaction.execute(status -> findUserKeyedDraft(caseReference, eventId, userId)
                 .map(draft -> {
                     draft.setOrganisationId(organisationId);
                     return draftCaseDataRepository.saveAndFlush(draft);
                 }));
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException | OptimisticLockingFailureException e) {
             log.info("Organisation draft created concurrently for case {}; using it instead of adopting",
                      caseReference);
+            transactionTemplate.executeWithoutResult(status -> deleteUserKeyedDraft(caseReference, eventId, userId));
             return draftCaseDataRepository
                 .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
                     caseReference, eventId, organisationId);
         }
     }
 
+    private void deleteUserKeyedDraft(long caseReference, EventId eventId, String userId) {
+        draftCaseDataRepository
+            .deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                caseReference, eventId, userId);
+    }
+
     /** Counts a not-yet-adopted draft too, so the dashboard matches what opening will find. */
     private boolean draftExists(long caseReference, EventId eventId, String userId,
                                 Optional<String> organisationId) {
-        boolean userKeyedExists = draftCaseDataRepository
-            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
-                caseReference, eventId, userId);
-        return userKeyedExists || organisationId
+        return organisationId
             .map(orgId -> draftCaseDataRepository
                 .existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId))
-            .orElse(false);
+            .orElse(false)
+            || draftCaseDataRepository
+                .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                    caseReference, eventId, userId);
     }
 
     /**
@@ -489,11 +497,13 @@ public class DraftCaseDataService {
         deleteUnsubmittedCaseDataInternal(
             DraftCaseData.builder().caseReference(caseReference).eventId(eventId).userId(userId).build(),
             () -> organisationId.ifPresentOrElse(
-                orgId -> draftCaseDataRepository
-                    .deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId),
-                () -> draftCaseDataRepository
-                    .deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
-                        caseReference, eventId, userId))
+                orgId -> {
+                    draftCaseDataRepository
+                        .deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+                            caseReference, eventId, orgId);
+                    deleteUserKeyedDraft(caseReference, eventId, userId);
+                },
+                () -> deleteUserKeyedDraft(caseReference, eventId, userId))
         );
     }
 

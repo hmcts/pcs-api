@@ -54,8 +54,6 @@ class DraftCaseDataRepositoryIT extends AbstractPostgresContainerIT {
 
         draftCaseDataRepository.deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
             CASE_REFERENCE, EVENT_ID, USER_ID);
-        draftCaseDataRepository.deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNull(
-            CASE_REFERENCE, EVENT_ID, USER_ID);
 
         assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID)).hasSize(2);
     }

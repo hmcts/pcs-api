@@ -35,7 +35,7 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     void deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String organisationId);
 
-    void deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNull(
+    void deleteByCaseReferenceAndEventIdAndIdamUserId(
         long caseReference, EventId eventId, String idamUserId);
 
     void deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyId(
