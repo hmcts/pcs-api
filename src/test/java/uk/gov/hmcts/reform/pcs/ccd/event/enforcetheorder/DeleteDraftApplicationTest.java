@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
@@ -32,7 +32,7 @@ class DeleteDraftApplicationTest extends BaseEventTest {
     private DraftCaseDataService draftCaseDataService;
 
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
 
     @InjectMocks
     private DeleteDraftApplication deleteDraftApplication;

@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestSupportEnvironment;
 
@@ -27,7 +27,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.ShowConditionsEnf
 @AllArgsConstructor
 public class EnforcementApplicationPage implements CcdPageConfiguration {
 
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementOrderService;
     private final WarrantOfRestitutionMapper warrantOfRestitutionMapper;
 
     private static final String STUB_GA_SUCCESSFUL_CONDITION =
@@ -132,7 +132,7 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
             populateWarrantRestDetails(enforcementOrder, details.getId());
         }
         if (CollectionUtils.isEmpty(errors)) {
-            enforcementOrderService.createEnforcementOrder(details.getId());
+            enforcementOrderService.createEnforcementApplication(details.getId());
         }
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(data)

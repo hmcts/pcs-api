@@ -1,4 +1,10 @@
-import { LoginAction, NavigateToUrlAction, CreateCaseAPIAction, CreateCaseAction } from "@utils/actions/custom-actions";
+import {
+  LoginAction,
+  NavigateToUrlAction,
+  CreateCaseAPIAction,
+  CreateCaseAction,
+  signOutAction
+} from "@utils/actions/custom-actions";
 import { CaseManagementAction } from "@utils/actions/custom-actions/custom-actions-caseManagement";
 import { ErrorValidationAction } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementErrorValidation.action";
 import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
@@ -10,11 +16,11 @@ import { ClickSummaryAction } from "@utils/actions/element-actions/clickSummary.
 import { RetryOnCallBackError } from "@utils/actions/element-actions/reTryOnCallBackError.action";
 import { IAction } from "@utils/interfaces";
 
-
 export class ActionCMRegistry {
   private static actions: Map<string, IAction> = new Map<string, IAction>([
     ['check', new CheckAction()],
     ['uncheck', new CheckAction()],
+    ['signOutAction', new signOutAction()],
     ['clickButton', new ClickButtonAction()],
     ['clickSummary', new ClickSummaryAction()],
     ['clickLink', new ClickLinkAction()],
@@ -43,6 +49,7 @@ export class ActionCMRegistry {
     ['fetchCurrentUserAPI', new CreateCaseAPIAction()],
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
     ['validateCaseFileViewFolders', new CreateCaseAction()],
     ['validateCaseFileViewIndividualFolder', new CreateCaseAction()],
     ['validateDefendantDetails', new CaseManagementAction()],
@@ -103,6 +110,9 @@ export class ActionCMRegistry {
     ['confirmAddJudicialNotes', new CaseManagementAction()],
     ['validateJudgeNotesTab', new CaseManagementAction()],
     ['errorValidationAddJudicialNotes', new ErrorValidationAction()],
+    ['recordWarrantReturn', new CaseManagementAction()],
+    ['validateEvictionDetails', new CaseManagementAction()],
+    ['errorValidationRecordWarrantReturn', new ErrorValidationAction()],
     ['validateFullPartyDetails', new CaseManagementAction()],
     ['confirmRemoveParty', new CaseManagementAction()],
     ['validateEnterBreathingSpacePage', new CaseManagementAction()],
@@ -121,6 +131,15 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['errorValidationSendReplyMessages', new ErrorValidationAction()],
+    ['sendOrReplyMessage', new CaseManagementAction()],
+    ['sendNewMessage', new CaseManagementAction()],
+    ['confirmSentMessage', new CaseManagementAction()],
+    ['verifyOpenMessageDetails', new CaseManagementAction()],
+    ['selectReplyToMessage', new CaseManagementAction()],
+    ['replyToMessageWithDetails', new CaseManagementAction()],
+    ['confirmReplyMessage', new CaseManagementAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
     ['decideEnforcementDecision', new CaseManagementAction()],
     ['confirmEnforcementDecision', new CaseManagementAction()],
     ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
