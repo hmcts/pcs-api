@@ -17,6 +17,7 @@ import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnlistedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimTaskListFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
@@ -87,7 +88,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 
@@ -620,7 +620,28 @@ class PCSCaseViewTest {
         }
 
         @Test
+        void shouldGateSectionsOnAboutYouWhenThereIsNoDraft() {
+            // Given
+            taskList = ClaimTaskListSections.taskList();
+            taskList.getSections().forEach(section -> section.addPage("page-" + section.getId()));
+            lenient().when(taskListRegistry.find(resumePossessionClaim)).thenReturn(Optional.of(taskList));
+            givenDraftProgress(Set.of(), new TaskList.QuestionProgress(1, 0));
+
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
+            assertThat(fields.getAboutYouStatus()).isEqualTo("AVAILABLE");
+            assertThat(fields.getDefendantsStatus()).isEqualTo("NOT_AVAILABLE_YET");
+            assertThat(fields.getCheckAndSubmitStatus()).isEqualTo("NOT_AVAILABLE_YET");
+        }
+
+        @Test
         void shouldSetTheTaskListFieldsAndNoMarkdownWhenThereIsNoDraft() {
+            // Given
+            givenDraftProgress(Set.of(), new TaskList.QuestionProgress(1, 0));
+
             // When
             PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
 
@@ -631,7 +652,6 @@ class PCSCaseViewTest {
             assertThat(fields.getDefendantsStatus()).isEqualTo("AVAILABLE");
             assertThat(fields.getDefendantsEntryPage()).isEqualTo("defendantsDetails");
             assertThat(pcsCase.getNextStepsMarkdown()).isNull();
-            verifyNoInteractions(draftProgressService);
         }
 
         @Test

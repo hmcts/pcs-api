@@ -258,7 +258,7 @@ public class DraftProgressService {
         Set<String> clearedKeys = new HashSet<>();
         clearedByCallback.forEach(pointer -> clearedKeys.add(JsonPointer.compile(pointer).getMatchingProperty()));
         Set<String> unsaved = pages.pagesOwning(clearedKeys, pageId);
-        if (changesAnAnswer(caseReference, eventId, pages, ownedKeys, after)) {
+        if (changesAnAnswer(pages, ownedKeys, saved, after)) {
             unsaved.addAll(terminalPagesToWithdraw(eventId, pageId, caseData));
         }
 
@@ -437,11 +437,7 @@ public class DraftProgressService {
      * answer counts: the members of a complex key that are read-only, and the options of a list, are filled in by
      * the service and are the same for any user.
      */
-    private boolean changesAnAnswer(long caseReference, EventId eventId, EventPages pages, Set<String> keys,
-                                    JsonNode after) {
-        JsonNode saved = draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
-            .map(this::readTree)
-            .orElse(null);
+    private boolean changesAnAnswer(EventPages pages, Set<String> keys, JsonNode saved, JsonNode after) {
         return keys.stream().anyMatch(key -> replacesAnAnswer(
             answerOf(saved == null ? null : saved.get(key), pages.editableMembers(key)),
             answerOf(after.get(key), pages.editableMembers(key))));

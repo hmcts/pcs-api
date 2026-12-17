@@ -283,7 +283,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             ? taskListRegistry.find(resumePossessionClaim)
             : Optional.empty();
         if (taskList.isPresent()) {
-            setTaskListFields(taskList.get(), pcsCase, caseReference, draft);
+            setTaskListFields(pcsCase, caseReference, draft);
             return;
         }
 
@@ -324,17 +324,15 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     /**
      * The task list is drawn on the Next steps tab from fixed labels, which these fields choose between.
      */
-    private void setTaskListFields(TaskList<PCSCase> taskList, PCSCase pcsCase, long caseReference,
-                                   Optional<PCSCase> draft) {
+    private void setTaskListFields(PCSCase pcsCase, long caseReference, Optional<PCSCase> draft) {
         PCSCase answers = draft
             .<PCSCase>map(draftAnswers -> draftAnswers.toBuilder()
                 .legislativeCountry(pcsCase.getLegislativeCountry())
                 .featureFlags(pcsCase.getFeatureFlags())
                 .build())
             .orElse(pcsCase);
-        List<SectionStatus<PCSCase>> statuses = draft.isPresent()
-            ? draftProgressService.sectionStatuses(caseReference, resumePossessionClaim, answers)
-            : taskList.statuses(answers, Set.of(), section -> TaskList.QuestionProgress.NONE);
+        List<SectionStatus<PCSCase>> statuses =
+            draftProgressService.sectionStatuses(caseReference, resumePossessionClaim, answers);
 
         ClaimTaskListFields fields = new ClaimTaskListFields();
         TaskListTab.apply(TaskListTab.values(statuses), fields);
