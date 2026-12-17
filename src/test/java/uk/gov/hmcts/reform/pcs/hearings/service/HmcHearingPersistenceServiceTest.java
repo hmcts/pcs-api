@@ -426,7 +426,9 @@ class HmcHearingPersistenceServiceTest {
         GetHearingResponse reply = reply();
         reply.setRequestDetails(null);
 
-        assertThatThrownBy(() -> underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY))
+        HmcHearingResponse message = notification(CASE_REFERENCE);
+
+        assertThatThrownBy(() -> underTest.save(message, reply, IDEMPOTENCY_KEY))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("no request or hearing details");
         verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
@@ -437,7 +439,9 @@ class HmcHearingPersistenceServiceTest {
         GetHearingResponse reply = reply();
         reply.setHearingDetails(null);
 
-        assertThatThrownBy(() -> underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY))
+        HmcHearingResponse message = notification(CASE_REFERENCE);
+
+        assertThatThrownBy(() -> underTest.save(message, reply, IDEMPOTENCY_KEY))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("no request or hearing details");
         verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
