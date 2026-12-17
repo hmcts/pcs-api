@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -73,64 +74,20 @@ class HmcHearingNoticeSchedulerTest {
         assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(now);
     }
 
-    @Test
-    void shouldScheduleStandardHearingForThreePmTodayWhenItIsEarlier() {
-        // given
-        Instant now = Instant.parse("2027-01-11T14:59:00Z");
-
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        "before 3pm in winter runs at 3pm today,                 2027-01-11T14:59:00Z, 2027-01-11T15:00:00Z",
+        "at exactly 3pm runs at 3pm today,                       2027-01-11T15:00:00Z, 2027-01-11T15:00:00Z",
+        "after 3pm in winter runs at 3pm tomorrow,               2027-01-11T15:01:00Z, 2027-01-12T15:00:00Z",
+        "after 3pm UK time in summer runs at 3pm UK tomorrow,    2027-07-12T14:30:00Z, 2027-07-13T14:00:00Z",
+        "clocks going forward overnight keeps 3pm UK time,       2027-03-27T16:00:00Z, 2027-03-28T14:00:00Z"
+    })
+    void shouldScheduleStandardHearingForTheNextThreePmUkTime(String scenario, Instant now, Instant expected) {
         // when
         SchedulableInstance scheduled = schedule(now, STANDARD_SEND_TIME, "Standard");
 
         // then
-        assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(Instant.parse("2027-01-11T15:00:00Z"));
-    }
-
-    @Test
-    void shouldScheduleStandardHearingForThreePmTodayWhenItIsExactlyThreePm() {
-        // given
-        Instant now = Instant.parse("2027-01-11T15:00:00Z");
-
-        // when
-        SchedulableInstance scheduled = schedule(now, STANDARD_SEND_TIME, "Standard");
-
-        // then
-        assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(now);
-    }
-
-    @Test
-    void shouldScheduleStandardHearingForThreePmTomorrowWhenThreePmHasPassed() {
-        // given
-        Instant now = Instant.parse("2027-01-11T15:01:00Z");
-
-        // when
-        SchedulableInstance scheduled = schedule(now, STANDARD_SEND_TIME, "Standard");
-
-        // then
-        assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(Instant.parse("2027-01-12T15:00:00Z"));
-    }
-
-    @Test
-    void shouldScheduleStandardHearingForThreePmUkTimeInSummer() {
-        // given
-        Instant now = Instant.parse("2027-07-12T14:30:00Z");
-
-        // when
-        SchedulableInstance scheduled = schedule(now, STANDARD_SEND_TIME, "Standard");
-
-        // then
-        assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(Instant.parse("2027-07-13T14:00:00Z"));
-    }
-
-    @Test
-    void shouldKeepThreePmUkTimeWhenClocksGoForwardOvernight() {
-        // given
-        Instant now = Instant.parse("2027-03-27T16:00:00Z");
-
-        // when
-        SchedulableInstance scheduled = schedule(now, STANDARD_SEND_TIME, "Standard");
-
-        // then
-        assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(Instant.parse("2027-03-28T14:00:00Z"));
+        assertThat(scheduled.getNextExecutionTime(now)).isEqualTo(expected);
     }
 
     @Test

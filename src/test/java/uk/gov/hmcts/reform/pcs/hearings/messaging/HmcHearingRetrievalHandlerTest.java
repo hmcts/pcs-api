@@ -158,10 +158,11 @@ class HmcHearingRetrievalHandlerTest {
         // given
         when(hmcHearingService.getHearing(CASE_REF, HEARING_ID))
             .thenThrow(new IllegalStateException("HMC unavailable"));
+        HmcHearingResponse message = message("LISTED", "FIXED");
 
         // when
         // then
-        assertThatThrownBy(() -> handler.handle(message("LISTED", "FIXED")))
+        assertThatThrownBy(() -> handler.handle(message))
             .isInstanceOf(IllegalStateException.class);
         assertThat(logAppender.list).isEmpty();
         verifyNoInteractions(hmcHearingNoticeScheduler);

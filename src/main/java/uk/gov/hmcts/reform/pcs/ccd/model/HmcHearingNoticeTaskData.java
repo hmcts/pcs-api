@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -115,7 +116,9 @@ public class HmcHearingNoticeTaskData {
         if (day.getHearingEndDateTime() == null) {
             return null;
         }
-        return (int) Duration.between(day.getHearingStartDateTime(), day.getHearingEndDateTime()).toMinutes();
+        // HMC sends UTC times
+        return (int) Duration.between(day.getHearingStartDateTime().toInstant(ZoneOffset.UTC),
+                                      day.getHearingEndDateTime().toInstant(ZoneOffset.UTC)).toMinutes();
     }
 
     /** One listed day of the hearing. Duration is null when HMC sent no end time. */
