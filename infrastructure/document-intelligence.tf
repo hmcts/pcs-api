@@ -6,11 +6,6 @@ locals {
   ]
 }
 
-data "azurerm_resource_group" "pcs" {
-  count = local.document_intelligence_enabled ? 1 : 0
-  name  = "${var.product}-${var.env}"
-}
-
 data "azurerm_user_assigned_identity" "pcs" {
   count               = local.document_intelligence_enabled ? 1 : 0
   name                = "${var.product}-${var.env}-mi"
@@ -39,7 +34,7 @@ module "document_intelligence" {
   component   = "document-intelligence"
   common_tags = var.common_tags
 
-  existing_resource_group_name = data.azurerm_resource_group.pcs[0].name
+  existing_resource_group_name = "${var.product}-${var.env}"
   location                     = var.location
 
   create_ai_foundry             = false
