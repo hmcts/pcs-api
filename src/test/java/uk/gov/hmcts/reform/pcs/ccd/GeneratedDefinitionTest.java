@@ -140,8 +140,9 @@ class GeneratedDefinitionTest {
      */
     @Test
     void onlyKnownFieldsOnRoleLessTabsAreReadableByEveryProfile() {
-        // featureFlags declares no access, so its readers are exactly the profiles the SDK grants to undeclared fields.
-        Set<String> everyProfile = readers.get("featureFlags");
+        // formattedDefendantNames declares no access, so its readers are exactly the
+        // profiles the SDK grants to undeclared fields.
+        Set<String> everyProfile = readers.get("formattedDefendantNames");
         assertThat(everyProfile).hasSizeGreaterThan(PARTY_VISIBLE_PROFILES.size());
         List<String> everyoneReadable = new ArrayList<>();
         tabs.forEach((tabId, tabRows) -> {
@@ -191,6 +192,28 @@ class GeneratedDefinitionTest {
     void declaredFieldAccessIsNotWidenedByRoleLessTabs() {
         assertThat(readers.get("dashboardData")).containsExactlyInAnyOrderElementsOf(DEFENDANT_PROFILES);
         assertThat(readers.get("caseFileView")).containsExactlyInAnyOrderElementsOf(DOCUMENT_PROFILES);
+    }
+
+    @Test
+    void requiredClaimUploadsAreMandatoryOnResumePossessionClaim() {
+        Map<String, String> showConditionByUpload = Map.of(
+            "tenancy_TenancyLicenceDocuments", "tenancy_HasCopyOfTenancyLicence=\"YES\"",
+            "rentArrears_StatementDocuments", "",
+            "notice_Documents", "notice_AbleToUploadDocument=\"Yes\"",
+            "walesDocs_EnergyPerformance", "walesDocs_HasEnergyPerformanceCertificate=\"YES\"",
+            "walesDocs_GasSafetyReport", "walesDocs_HasGasSafetyReport=\"YES\"",
+            "walesDocs_ElectricalInstallation", "walesDocs_HasElectricalInstallationConditionReport=\"YES\""
+        );
+        Map<String, JsonNode> rowByField = new HashMap<>();
+        rows(DEFINITION_DIR.resolve("CaseEventToFields/resumePossessionClaim.json"))
+            .forEach(row -> rowByField.put(row.get("CaseFieldID").asText(), row));
+
+        showConditionByUpload.forEach((fieldId, showCondition) -> {
+            assertThat(rowByField).as(fieldId).containsKey(fieldId);
+            JsonNode row = rowByField.get(fieldId);
+            assertThat(row.path("DisplayContext").asText()).as(fieldId).isEqualTo("MANDATORY");
+            assertThat(row.path("FieldShowCondition").asText("")).as(fieldId).isEqualTo(showCondition);
+        });
     }
 
     /** data-store rule: tab role blank or held, and at least one field the user can read. */

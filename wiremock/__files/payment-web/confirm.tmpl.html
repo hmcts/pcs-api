@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" class="govuk-template govuk-template--rebranded">
+<head>
+  <meta charset="utf-8">
+  <title>Confirm your payment - GOV.UK Pay</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/payment-web/assets/govuk-frontend.min.css">
+  <style>
+    .payment-summary { border-top: 5px solid #1d70b8; background: #f3f2f1; padding: 15px 20px; margin-bottom: 30px; }
+    
+  </style>
+</head>
+<body class="govuk-template__body govuk-frontend-supported">
+  <a href="#main-content" class="govuk-skip-link">Skip to main content</a>
+  <header class="govuk-header" data-module="govuk-header">
+    <div class="govuk-header__container govuk-width-container">
+      <div class="govuk-header__logo">
+        <a href="https://www.gov.uk/" class="govuk-header__link govuk-header__link--homepage">
+          <span class="govuk-header__logotype-text" style="font-weight:700;font-size:30px;color:#fff">GOV.UK</span>
+        </a>
+      </div>
+    </div>
+  </header>
+  <div class="govuk-width-container">
+    <div class="govuk-phase-banner">
+      <p class="govuk-phase-banner__content">
+        <strong class="govuk-tag govuk-phase-banner__content__tag">Test service</strong>
+        <span class="govuk-phase-banner__text">This is a test payment service.</span>
+      </p>
+    </div>
+  </div>
+  <div class="govuk-width-container govuk-main-wrapper">
+    <div class="govuk-grid-row govuk-!-margin-bottom-9">
+      <main class="govuk-grid-column-two-thirds" id="main-content" role="main">
+{{formData request.body 'form' urlDecode=true}}        <div class="govuk-notification-banner" role="region" aria-labelledby="govuk-notification-banner-title" data-module="govuk-notification-banner">
+          <div class="govuk-notification-banner__header">
+            <h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">Important</h2>
+          </div>
+          <div class="govuk-notification-banner__content">
+            <p class="govuk-notification-banner__heading">This is a test page. No money will be taken.</p>
+            <p class="govuk-body">Contact the service you’re trying to pay for if you are trying to make a payment.</p>
+          </div>
+        </div>
+        <h1 class="govuk-heading-xl govuk-!-margin-bottom-6">Confirm your payment</h1>
+        <div class="payment-summary">
+          <h2 class="govuk-heading-m">Payment summary</h2>
+          <p id="payment-description" class="govuk-body">card payment</p>
+          <p class="govuk-body govuk-!-margin-bottom-0">
+            Total amount:
+            <span id="amount" class="govuk-!-font-size-36 govuk-!-font-weight-bold">£{{#if form.amount}}{{replace (replace (replace (replace (replace form.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</span>
+          </p>
+        </div>
+        <h2 class="govuk-heading-m">Card details</h2>
+        <dl class="govuk-summary-list">
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Card number</dt><dd class="govuk-summary-list__value" id="card-number">{{regexExtract form.cardNo '(\d{4})$' 'last'}}************{{last.0}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Expiry date</dt><dd class="govuk-summary-list__value" id="expiry-date">{{#if form.expiryMonth}}{{replace (replace (replace (replace (replace form.expiryMonth '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}/{{#if form.expiryYear}}{{replace (replace (replace (replace (replace form.expiryYear '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Name on card</dt><dd class="govuk-summary-list__value" id="cardholder-name">{{#if form.cardholderName}}{{replace (replace (replace (replace (replace form.cardholderName '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Billing address</dt><dd class="govuk-summary-list__value" id="address">{{#if form.addressLine1}}{{replace (replace (replace (replace (replace form.addressLine1 '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}, {{#if form.addressLine2}}{{replace (replace (replace (replace (replace form.addressLine2 '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}{{#if form.addressLine2}}, {{/if}}{{#if form.addressCity}}{{replace (replace (replace (replace (replace form.addressCity '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}, {{#if form.addressPostcode}}{{replace (replace (replace (replace (replace form.addressPostcode '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}, {{#if form.addressCountry}}{{replace (replace (replace (replace (replace form.addressCountry '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Confirmation email</dt><dd class="govuk-summary-list__value" id="email">{{#if form.email}}{{replace (replace (replace (replace (replace form.email '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+        </dl>
+        <p class="govuk-body"><a href="/payment-web/card-payment/confirm?return={{urlEncode form.return}}&sr={{urlEncode form.sr}}" id="confirm" role="button" draggable="false" class="govuk-button" data-module="govuk-button">Confirm payment</a></p>
+        <p class="govuk-body"><a class="govuk-link" id="cancel-payment" href="/payment-web/card-payment/cancel?return={{urlEncode form.return}}&amount={{urlEncode form.amount}}">Cancel payment</a></p>
+      </main>
+    </div>
+  </div>
+  <footer class="govuk-footer">
+    <div class="govuk-width-container">
+      <div class="govuk-footer__meta">
+        <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
+          <p class="govuk-body-s">A local stand-in for GOV.UK Pay, served by WireMock. No money will be taken.</p>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

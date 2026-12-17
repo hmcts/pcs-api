@@ -30,6 +30,7 @@ public class FeatureFlagView {
                                     .bailiffManagementEnabled(getFlag(FeatureFlag.BAILIFF_MANAGEMENT))
                                     .hearingAndNotificationTabsEnabled(
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
+                                    .recordWarrantReturnEnabled(getFlag(FeatureFlag.RECORD_WARRANT_RETURN))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
                                     .build());
     }

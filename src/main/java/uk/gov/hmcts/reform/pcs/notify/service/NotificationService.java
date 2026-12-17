@@ -45,13 +45,13 @@ import uk.gov.service.notify.SendEmailResponse;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.function.Function;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
@@ -293,6 +293,14 @@ public class NotificationService {
                 NotificationClaimType.GENERAL_APPLICATION,
                 notificationPersonalisationFactory.forParty(applicantPartyEntity, genAppEntity.getPcsCase())
         );
+    }
+
+    public void sendWritOfPossessionEmail(PartyEntity claimant) {
+        sendEmail(partyRecipient(claimant), EmailTemplate.WRIT_OF_POSSESSION, NotificationClaimType.ENFORCEMENT);
+    }
+
+    public void sendWarrantOfPossessionEmail(PartyEntity claimant) {
+        sendEmail(partyRecipient(claimant), EmailTemplate.WARRANT_OF_POSSESSION, NotificationClaimType.ENFORCEMENT);
     }
 
     public void sendNoticeOfChangeCompletedEmailNotification(PartyEntity defendant) {
@@ -708,6 +716,17 @@ public class NotificationService {
         );
     }
 
+    /**
+     * Sends an email whose template has no personalisation fields.
+     */
+    public EmailNotificationResponse sendEmail(
+        NotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType
+    ) {
+        return sendEmail(recipient, template, claimType, Map::of);
+    }
+
     public EmailNotificationResponse sendEmail(
         NotificationRecipient recipient,
         EmailTemplate template,
@@ -802,9 +821,13 @@ public class NotificationService {
             throw new PartyNotFoundException("No claimant party found for claim: " + claim.getId());
         }
 
+        return claimantRecipient(claim, claimant);
+    }
+
+    NotificationRecipient claimantRecipient(ClaimEntity claim, PartyEntity claimantParty) {
         return new NotificationRecipient(
-            claimant.getEmailAddress(),
-            claimant,
+            claimantParty.getEmailAddress(),
+            claimantParty,
             claim.getPcsCase(),
             claim,
             PartyRole.CLAIMANT

@@ -20,6 +20,7 @@ public class FeatureFlags {
     private VerticalYesNo caseManagementR2Enabled;
     private VerticalYesNo bailiffManagementEnabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
+    private VerticalYesNo recordWarrantReturnEnabled;
     private VerticalYesNo manageHearingR2Enabled;
 
 }

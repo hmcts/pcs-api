@@ -1,0 +1,13 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The warrant was issued in error.
+
+No further action will be taken on this warrant and it has been closed.
+
+HM Courts and Tribunals Service
+
+{% include "notify/en/includes/footer" %}
+
+
