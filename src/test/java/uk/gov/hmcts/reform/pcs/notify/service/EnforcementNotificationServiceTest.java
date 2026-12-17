@@ -3,19 +3,31 @@ package uk.gov.hmcts.reform.pcs.notify.service;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
-import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
+import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
+import uk.gov.hmcts.reform.pcs.notify.template.EnforcementEmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -24,12 +36,20 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDat
 @ExtendWith(MockitoExtension.class)
 class EnforcementNotificationServiceTest {
 
+    private static final long CASE_REFERENCE = 1234567812345678L;
+
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private EmailService emailService;
     @Mock
     private PartyService partyService;
     @Mock
     private CaseFlagService caseFlagService;
+    @Mock
+    private CaseNameFormatter caseNameFormatter;
+    @Mock
+    private CaseReferenceFormatter caseReferenceFormatter;
 
     @InjectMocks
     private EnforcementNotificationService underTest;
@@ -38,25 +58,33 @@ class EnforcementNotificationServiceTest {
     @DisplayName("A warrant sends the warrant submitted email in English when there is no Welsh flag")
     void givenWarrantAndNoWelshFlag_whenSendApplicationSubmittedEmail_thenSendEnglishWarrantEmail() {
         EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
-        PartyEntity claimant = claimantFor(order);
+        NotificationRecipient recipient = recipientFor(order);
 
         underTest.sendApplicationSubmittedEmail(order);
 
-        verify(notificationService).sendEnforcementEmail(
-            claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.ENGLISH);
+        ArgumentCaptor<TemplatePersonalisation> personalisation =
+            ArgumentCaptor.forClass(TemplatePersonalisation.class);
+        verify(emailService).sendEmail(eq(recipient), eq(EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED),
+                                       eq(EmailTemplateLanguage.ENGLISH), personalisation.capture(),
+                                       eq(NotificationClaimType.ENFORCEMENT));
+        assertThat(personalisation.getValue().toMap())
+            .containsEntry("salutationName", "Claimant Name")
+            .containsEntry("caseNumber", "1234-5678-1234-5678")
+            .containsEntry("caseName", "Claimant v Defendant");
     }
 
     @Test
     @DisplayName("A claimant or case with a Welsh communications flag gets the Welsh email")
     void givenWelshCommunicationsFlag_whenSendApplicationSubmittedEmail_thenSendWelshEmail() {
         EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
-        PartyEntity claimant = claimantFor(order);
-        when(caseFlagService.shouldReceiveWelshCommunications(claimant, order.getPcsCase())).thenReturn(true);
+        NotificationRecipient recipient = recipientFor(order);
+        when(caseFlagService.shouldReceiveWelshCommunications(recipient.party(), order.getPcsCase())).thenReturn(true);
 
         underTest.sendApplicationSubmittedEmail(order);
 
-        verify(notificationService).sendEnforcementEmail(
-            claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
+        verify(emailService).sendEmail(eq(recipient), eq(EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED),
+                                       eq(EmailTemplateLanguage.WELSH), any(),
+                                       eq(NotificationClaimType.ENFORCEMENT));
     }
 
     @Test
@@ -64,21 +92,31 @@ class EnforcementNotificationServiceTest {
     void givenTypeWithoutTemplate_whenSendApplicationSubmittedEmail_thenDoNotSendEmail() {
         underTest.sendApplicationSubmittedEmail(order(SelectEnforcementType.WRIT_OF_RESTITUTION));
 
-        verifyNoInteractions(notificationService, partyService, caseFlagService);
+        verifyNoInteractions(emailService, notificationService, partyService, caseFlagService);
     }
 
     private static EnforcementOrderEntity order(SelectEnforcementType enforcementType) {
         EnforcementOrderEntity order = new EnforcementOrderEntity();
-        order.setPcsCase(new PcsCaseEntity());
+        order.setPcsCase(mock(PcsCaseEntity.class));
         order.setEnforcementOrder(EnforcementOrder.builder()
                                       .chooseEnforcementType(buildEnforcementTypes(enforcementType))
                                       .build());
         return order;
     }
 
-    private PartyEntity claimantFor(EnforcementOrderEntity order) {
+    private NotificationRecipient recipientFor(EnforcementOrderEntity order) {
+        PcsCaseEntity pcsCase = order.getPcsCase();
+        ClaimEntity mainClaim = mock(ClaimEntity.class);
         PartyEntity claimant = new PartyEntity();
-        when(partyService.getPrimaryClaimantPartyEntity(order.getPcsCase())).thenReturn(claimant);
-        return claimant;
+        NotificationRecipient recipient =
+            new NotificationRecipient("claimant@example.com", claimant, pcsCase, mainClaim, PartyRole.CLAIMANT);
+        when(pcsCase.getCaseReference()).thenReturn(CASE_REFERENCE);
+        when(pcsCase.getMainClaim()).thenReturn(mainClaim);
+        when(partyService.getPrimaryClaimantPartyEntity(pcsCase)).thenReturn(claimant);
+        when(partyService.getPartyName(claimant)).thenReturn("Claimant Name");
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(CASE_REFERENCE)).thenReturn("1234-5678-1234-5678");
+        when(caseNameFormatter.formatCaseName(pcsCase)).thenReturn("Claimant v Defendant");
+        when(notificationService.claimantRecipient(mainClaim, claimant)).thenReturn(recipient);
+        return recipient;
     }
 }

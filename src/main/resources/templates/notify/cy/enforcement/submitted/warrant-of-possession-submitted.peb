@@ -1,0 +1,30 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+We've received your application for a warrant of possession.
+
+## What happens next
+
+You do not need to do anything else.
+
+We aim to review your case within 10 working days and we'll contact you again once we have made a decision.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+{# TODO HDPI-9859: replace the three [CY] lines below with the Welsh translation #}
+[CY] We've received your application for a warrant of possession.
+
+## [CY] What happens next
+
+[CY] You do not need to do anything else. We aim to review your case within 10 working days and we'll contact you again once we have made a decision.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}
