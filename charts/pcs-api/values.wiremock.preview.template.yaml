@@ -193,6 +193,7 @@ wiremock:
               "laCaseStatus": "LISTED",
               "listingStatus": "FIXED",
               "requestVersion": 1,
+              "responseVersion": 1,
               "hearingDaySchedule": [
                 {
                   "hearingStartDateTime": "2027-01-11T10:00:00",
