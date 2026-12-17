@@ -80,10 +80,6 @@ public class CaseTitleService {
             </p>%s""".formatted(formatPropertyAddress(pcsCase), caseBundleLink(pcsCase));
     }
 
-    /**
-     * Every address line is shown, because postcode lookups can often put the street in line 2 or 3.
-     * Country is left out, as the property is always in England or Wales.
-     */
     private String formatPropertyAddress(PCSCase pcsCase) {
         return addressFormatter.formatFullAddressWithoutCountry(pcsCase.getPropertyAddress(), COMMA_DELIMITER);
     }
