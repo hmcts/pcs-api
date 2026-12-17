@@ -34,6 +34,7 @@ import {
   missedPayments,
   cannotApplyForWarrantInfo,
   checkYourAnswersEnforcement,
+  breathingSpaceNotSure,
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import { serviceRequest } from '@data/page-data';
@@ -182,14 +183,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.noRadioOption,
-          nextPage: missedPayments.mainHeader
-        });
-      });
-
-      await test.step(`Then the user provides the missed payment details`, async () => {
-        await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
-        await performAction('missedPayments', {
-          option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader
+          nextPage: confirmDefendantsDOB.mainHeader
         });
       });
 
@@ -373,8 +367,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
         nextPage: defendantInBreathingSpace.mainHeader
       });
-    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-    await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
+    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
     await performAction('confirmDefendantsDOB', {
       question: confirmDefendantsDOB.defendantsDOBQuestion,
       option: confirmDefendantsDOB.noRadioOption,
@@ -456,8 +449,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
         nextPage: defendantInBreathingSpace.mainHeader
       });
-    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-    await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
+    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
     await performAction('confirmDefendantsDOB', {
       question: confirmDefendantsDOB.defendantsDOBQuestion,
       option: confirmDefendantsDOB.noRadioOption,
@@ -569,9 +561,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         nextPage: changeNameAddress.mainHeader
       });
       await performValidation('mainHeader', changeNameAddress.mainHeader);
-      await performAction('clickButton', changeNameAddress.continueButton);
-      await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
-
       await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
     });
 
@@ -602,9 +591,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         nextPage: defendantInBreathingSpace.mainHeader
       });
       await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
-      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.yesRadioOption, nextPage: missedPayments.mainHeader});
-      await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
-      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
+      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
       await performAction('confirmDefendantsDOB', {
         question: confirmDefendantsDOB.defendantsDOBQuestion,
         option: confirmDefendantsDOB.noRadioOption,
@@ -706,8 +693,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         additionalDefendents: submitCaseApiData.submitCasePayload().additionalDefendants,
         nextPage: defendantInBreathingSpace.mainHeader
       });
-      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
+      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
       await performAction('confirmDefendantsDOB', {
         question: confirmDefendantsDOB.defendantsDOBQuestion,
         option: confirmDefendantsDOB.noRadioOption,
@@ -784,15 +770,9 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       nextPage: defendantInBreathingSpace.mainHeader
     });
     await performAction('isDefendantInBreathingSpace', {
-      option: defendantInBreathingSpace.noRadioOption,
-      nextPage: missedPayments.mainHeader
+      option: defendantInBreathingSpace.imNotSureRadioOption,
+      nextPage: breathingSpaceNotSure.mainHeader
     });
-    await performAction('missedPayments', {
-      option: missedPayments.noRadioOption,
-      nextPage: cannotApplyForWarrantInfo.mainHeader
-    });
-    await performAction('cannotApplyForWarrantInfo');
-    await performAction('errorValidationCannotApplyForWarrantPage', cannotApplyForWarrantInfo.errorValidation);
   });
 });
 
