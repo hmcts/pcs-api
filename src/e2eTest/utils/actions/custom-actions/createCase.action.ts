@@ -1224,7 +1224,7 @@ export class CreateCaseAction implements IAction {
         break;
 
       case 'Claimant registration and licensing':
-        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(submitPayLoad.isExemptLandlord));
+        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(await resolveLdFlagged(submitPayLoad.isExemptLandlord)));
         break;
 
       case 'Claimant circumstances':
@@ -1702,11 +1702,7 @@ export class CreateCaseAction implements IAction {
         this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments,'Claimant', caseFile.claimantIndex as number || 1, 'Other document');
         if (ccPayload)
           this.readDocFilesFromPayLoad(userInputFiles, ccPayload.event_data.possessionClaimResponse?.defendantResponses?.defendantDocuments, caseFile.partyType as string || 'Defendant', caseFile.defendantIndex as number)
-        if (caseFile.caseWorkerAmend) {
-          let oldFile = this.getFileNameByType(submitPayLoad?.additionalDocuments, 'Other document');
-          oldFile = CaseManagementCommonUtils.renameDocument(oldFile as string, ``, ``, `Claimant ${caseFile.claimantIndex || 1}`);
-          userInputFiles = this.updateFiles(userInputFiles, file as string, oldFile as string, caseFile.caseWorkerAmend as string);
-        } else if (file) {
+        if (file) {
           userInputFiles.push(...(Array.isArray(file) ? file : [file]));
         }
         break;

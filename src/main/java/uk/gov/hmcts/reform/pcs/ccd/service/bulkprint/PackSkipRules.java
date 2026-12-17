@@ -33,10 +33,9 @@ import java.util.stream.Stream;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 /**
- * Selector-time skip rules for bulk-print packs. When {@link FeatureFlag#RELEASE_1_DOT_3} is on, the claim pack is
- * held back silently when it needs translation or has a follow-on gen app (until its hold period after claim issue
- * ends), and the defence pack is held back only when it needs translation — no {@code PACK_SENT} or
- * {@code PACK_FAILED} row is written. Flag off keeps current send behaviour.
+ * Selector-time skip rules for bulk-print packs. The claim pack is held back silently when it needs translation or
+ * has a follow-on gen app (until its hold period after claim issue ends), and the defence pack is held back only when
+ * it needs translation — no {@code PACK_SENT} or {@code PACK_FAILED} row is written.
  * When {@link FeatureFlag#RELEASE_1_DOT_4} is on, claimants are excluded from every pack type.
  */
 @Service
@@ -61,28 +60,15 @@ public class PackSkipRules {
     }
 
     public boolean shouldSkipClaimPack(PcsCaseEntity pcsCase, ClaimEntity claim) {
-        if (!release13Enabled()) {
-            return false;
-        }
         return skipIfPresent(pcsCase, "claim", claimPackSkipReason(pcsCase, claim));
     }
 
     public boolean shouldSkipDefencePack(PcsCaseEntity pcsCase) {
-        if (!release13Enabled()) {
-            return false;
-        }
         return skipIfPresent(pcsCase, "defence", defencePackSkipReason(pcsCase));
     }
 
     public boolean shouldSkipGenAppPack(PcsCaseEntity pcsCase, GenAppEntity genApp) {
-        if (!release13Enabled()) {
-            return false;
-        }
         return skipIfPresent(pcsCase, "gen-app", genAppPackSkipReason(pcsCase, genApp));
-    }
-
-    public boolean shouldSkipHearingNoticePack(PcsCaseEntity pcsCase, ClaimEntity claim) {
-        return skipWhenTranslationRequired(pcsCase, claim, "hearing notice");
     }
 
     /** An order on a case needing Welsh goes to the Welsh Language Unit, not out to the parties. */
@@ -133,7 +119,7 @@ public class PackSkipRules {
         UUID claimantId = claimants.getFirst().getId();
         LocalDateTime holdDeadline = claim.getClaimIssuedDate().plus(genAppExpectedHold);
         return pcsCase.getGenApps().stream()
-            .filter(genApp -> genApp.getState() == GenAppState.GEN_APP_ISSUED)
+            .filter(genApp -> GenAppState.isIssued(genApp.getState()))
             .filter(genApp -> genApp.getParty().getId().equals(claimantId))
             .anyMatch(genApp -> genApp.getApplicationSubmittedDate().isBefore(holdDeadline));
     }
@@ -161,10 +147,6 @@ public class PackSkipRules {
         }
         log.debug("Skipping {} pack for case {} - {}", packType, pcsCase.getId(), reason.get());
         return true;
-    }
-
-    private boolean release13Enabled() {
-        return featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3);
     }
 
     private boolean release14Enabled() {
