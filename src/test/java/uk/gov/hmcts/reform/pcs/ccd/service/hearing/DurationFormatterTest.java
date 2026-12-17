@@ -47,4 +47,23 @@ class DurationFormatterTest {
         );
     }
 
+    @ParameterizedTest
+    @MethodSource("welshScenarios")
+    void shouldFormatDaysHoursAndMinutesInWelsh(Integer days, Integer hours, Integer minutes, String expected) {
+        assertThat(underTest.formatWelsh(days, hours, minutes)).isEqualTo(expected);
+    }
+
+    private static Stream<Arguments> welshScenarios() {
+        return Stream.of(
+            Arguments.arguments(null, null, null, ""),
+            Arguments.arguments(null, 0, 0, ""),
+            Arguments.arguments(null, 1, 0, "1 awr"),
+            Arguments.arguments(null, 2, 0, "2 oriau"),
+            Arguments.arguments(null, 0, 1, "1 munud"),
+            Arguments.arguments(null, 1, 15, "1 awr 15 munudau"),
+            Arguments.arguments(1, 2, 1, "1 diwrnod 2 oriau 1 munud"),
+            Arguments.arguments(2, 1, 30, "2 dyddiau 1 awr 30 munudau")
+        );
+    }
+
 }
