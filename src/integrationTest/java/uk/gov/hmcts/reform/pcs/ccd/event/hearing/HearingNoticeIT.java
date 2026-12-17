@@ -34,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
+import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.nio.charset.StandardCharsets;
@@ -104,7 +105,8 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
 
     @AfterEach
     void tearDown() {
-        setFlags(false);
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+        flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
         jdbc.update("DELETE FROM scheduled_tasks WHERE task_name IN (?, 'send-email-task')",
             HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
     }
@@ -125,10 +127,14 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("before release 1B, only staff chosen for hearing notices have them sent")
-    void beforeRelease1bOnlyChosenStaffHaveNoticesSent() {
-        Actor chosen = events.registerActor("Chosen", "Administrator", "caseworker-pcs");
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(false));
+    @DisplayName("before case management release 2 and release 1.4, only chosen staff have notices sent and emailed")
+    void beforeCaseManagementR2OnlyChosenStaffHaveNoticesSent() {
+        final Actor chosen = events.registerActor("Chosen", "Administrator", "caseworker-pcs");
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
+        cases.update(reference, pcsCase -> pcsCase.getParties().stream()
+            .filter(party -> IssuedCases.CLAIMANT.equals(party.getOrgName())).findFirst().orElseThrow()
+            .setEmailAddress("claimant@example.com"));
         flags.update(flags.flag(FeatureFlag.HEARING_NOTICES.key()).clearTargets().variationForAll(false)
             .variationForUser(chosen.uid(), true));
 
@@ -139,6 +145,11 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
         addHearing(chosen, HearingNoticeWording.TPL);
         runNoticeJob();
         assertThat(noticesInCaseFile()).hasSize(2);
+        assertThat(emails()).singleElement().satisfies(email -> {
+            assertThat(email.getTemplateId()).isEqualTo("f2025c6f-0287-4d9d-a447-d7815d33f608");
+            assertThat(email.getPersonalisation()).hasEntrySatisfying("caseName",
+                caseName -> assertThat(caseName).asString().isNotBlank());
+        });
     }
 
     private void addHearing(HearingNoticeWording wording) {
@@ -159,6 +170,13 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
             .isWithoutNotice(VerticalYesNo.NO)
             .build());
         events.event(reference, "manageHearing", form).as(actor).submitExpectingSuccess();
+    }
+
+    private List<SendEmailTaskData> emails() {
+        return schedulerClient.getScheduledExecutionsForTask("send-email-task").stream()
+            .map(ScheduledExecution::getRawData)
+            .map(data -> new JacksonSerializer(objectMapper).deserialize(SendEmailTaskData.class, data))
+            .toList();
     }
 
     /** Runs the notice job the event scheduled, as the scheduler would. */
@@ -182,7 +200,7 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     private void setFlags(boolean on) {
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(on));
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.HEARING_NOTICES.key()).clearTargets().variationForAll(false));
     }
