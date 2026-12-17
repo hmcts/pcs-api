@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadDocumentsOptional;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 
@@ -29,7 +30,8 @@ class ClaimantMakeAnApplicationTest extends BaseEventTest {
     @BeforeEach
     void setUp() {
         setEventUnderTest(new ClaimantMakeAnApplication(startEventHandler, submitEventHandler, statementOfTruth,
-            new WhyMakingApplication(mock(FileUploadValidationService.class))));
+            new WhyMakingApplication(mock(FileUploadValidationService.class)),
+            new UploadDocumentsOptional(mock(FileUploadValidationService.class))));
     }
 
     @Test

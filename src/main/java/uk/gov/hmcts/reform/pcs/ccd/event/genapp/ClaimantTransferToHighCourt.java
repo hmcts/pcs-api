@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartTransferToHighCourt;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadDocumentsOptional;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -33,16 +34,19 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
     private final SubmitEventHandler submitEventHandler;
     private final FeatureToggleService featureToggleService;
     private final WhyMakingApplication whyMakingApplication;
+    private final UploadDocumentsOptional uploadDocumentsOptional;
 
     public ClaimantTransferToHighCourt(@Qualifier("genAppStartEventHandler") StartEventHandler startEventHandler,
                                        @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler,
                                        FeatureToggleService featureToggleService,
-                                       WhyMakingApplication whyMakingApplication) {
+                                       WhyMakingApplication whyMakingApplication,
+                                       UploadDocumentsOptional uploadDocumentsOptional) {
 
         this.startEventHandler = startEventHandler;
         this.submitEventHandler = submitEventHandler;
         this.featureToggleService = featureToggleService;
         this.whyMakingApplication = whyMakingApplication;
+        this.uploadDocumentsOptional = uploadDocumentsOptional;
     }
 
     @Override
@@ -71,7 +75,8 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
 
         // TODO: Add other pages for the flow in part 2
         new PageBuilder(eventBuilder)
-            .add(whyMakingApplication);
+            .add(whyMakingApplication)
+            .add(uploadDocumentsOptional);
     }
 
     PCSCase start(EventPayload<PCSCase, State> eventPayload) {

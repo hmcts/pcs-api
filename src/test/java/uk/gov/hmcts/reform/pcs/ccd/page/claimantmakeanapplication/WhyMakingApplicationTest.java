@@ -19,7 +19,6 @@ import uk.gov.hmcts.reform.pcs.ccd.testutil.DocumentTestData;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication.ERROR_MESSAGE;
 import static uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ADDITIONAL_DOCUMENT_REQUIRED;
 import static uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.DISALLOWED_FILE_TYPE_ERROR;
 
@@ -119,13 +118,13 @@ class WhyMakingApplicationTest extends BasePageTest {
     }
 
     @Test
-    @DisplayName("Blocks the flow when the claimant writes a statement")
-    void whenClaimantWritesAStatementThenTheJourneyIsBlocked() {
+    @DisplayName("Continues when the claimant writes a statement")
+    void whenClaimantWritesAStatementThenTheClaimantCanContinue() {
         AboutToStartOrSubmitResponse<PCSCase, State> response =
             callMidEventHandler(caseData(StatementMethod.WRITE_STATEMENT, null));
 
-        assertThat(response.getErrorMessageOverride()).isEqualTo(ERROR_MESSAGE);
         assertThat(response.getErrors()).isNull();
+        assertThat(response.getErrorMessageOverride()).isNull();
     }
 
     @Test
@@ -150,14 +149,14 @@ class WhyMakingApplicationTest extends BasePageTest {
     }
 
     @Test
-    @DisplayName("Blocks the journey when the uploaded statement is valid")
-    void whenAValidStatementIsUploadedThenTheJourneyIsBlocked() {
+    @DisplayName("Continues when the uploaded statement is valid")
+    void whenAValidStatementIsUploadedThenTheClaimantCanContinue() {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(
             caseData(StatementMethod.UPLOAD_STATEMENT,
                      DocumentTestData.additionalDocumentsWithFilenames("statement.pdf")));
 
         assertThat(response.getErrors()).isNull();
-        assertThat(response.getErrorMessageOverride()).isEqualTo(ERROR_MESSAGE);
+        assertThat(response.getErrorMessageOverride()).isNull();
     }
 
     private static PCSCase caseData(StatementMethod statementMethod,

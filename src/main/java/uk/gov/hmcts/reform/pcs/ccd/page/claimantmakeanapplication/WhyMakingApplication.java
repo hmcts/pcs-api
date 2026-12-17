@@ -24,15 +24,11 @@ import java.util.Objects;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ADDITIONAL_DOCUMENT_REQUIRED;
 
-//TODO: placeholder for testing, to be completed in HDPI-9719
 @AllArgsConstructor
 @Component
 public class WhyMakingApplication implements CcdPageConfiguration {
 
     private final FileUploadValidationService fileUploadValidationService;
-
-    static final String ERROR_MESSAGE =
-        "You cannot apply to transfer enforcement of the possession order to the High Court online yet";
 
     private static final String INFO_MARKDOWN = """
         <p class="govuk-body govuk-!-margin-bottom-1">You can explain your reasons for making this application by
@@ -87,7 +83,7 @@ public class WhyMakingApplication implements CcdPageConfiguration {
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
-            .errorMessageOverride(ERROR_MESSAGE)
+            .data(details.getData())
             .build();
     }
 

@@ -793,6 +793,13 @@ public class PCSCase {
     private List<ListValue<AdditionalDocument>> genAppStatementDocuments;
 
     @CCD(
+        label = "Add document",
+        hint = "Upload a document to the system",
+        access = SolicitorAccess.class
+    )
+    private List<ListValue<AdditionalDocument>> genAppSupportingDocuments;
+
+    @CCD(
         access = DefendantAccess.class,
         searchable = false
     )
