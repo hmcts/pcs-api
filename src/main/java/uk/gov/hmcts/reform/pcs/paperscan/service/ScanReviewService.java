@@ -95,6 +95,8 @@ public class ScanReviewService {
     }
 
     private void allocateCaseManagementLocation(PcsCaseEntity pcsCaseEntity, PCSCase reviewed) {
+        reviewed.setRegionId(null);
+        reviewed.setCaseManagementLocationNumber(null);
         pcsCaseService.allocateRegionId(reviewed);
         pcsCaseEntity.setRegionId(reviewed.getRegionId());
         pcsCaseEntity.setBaseLocation(reviewed.getCaseManagementLocationNumber());
@@ -109,9 +111,7 @@ public class ScanReviewService {
     }
 
     private PartyEntity claimantParty(PcsCaseEntity pcsCaseEntity) {
-        return pcsCaseEntity.getParties().stream()
-            .filter(PartyEntity::isClaimCreator)
-            .findFirst()
+        return partyService.findClaimantStub(pcsCaseEntity)
             .orElseGet(() -> {
                 PartyEntity stub = partyService.createUnaffiliatedClaimantStub();
                 pcsCaseEntity.addParty(stub);

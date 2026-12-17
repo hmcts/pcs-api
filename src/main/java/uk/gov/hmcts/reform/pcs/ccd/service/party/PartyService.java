@@ -302,7 +302,7 @@ public class PartyService {
             : null;
     }
 
-    private Optional<PartyEntity> findClaimantStub(PcsCaseEntity pcsCaseEntity) {
+    public Optional<PartyEntity> findClaimantStub(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getParties().stream()
             .filter(PartyEntity::isClaimCreator)
             .findFirst();

@@ -75,16 +75,20 @@ public class PaperScanService {
         scan.setStatus(PaperScanStatus.EXTRACTION_SUBMITTED);
     }
 
+    /**
+     * Returns whether the fields were recorded, which they are not for a scan a caseworker has already reviewed.
+     */
     @Transactional
-    public void recordExtraction(long caseReference, List<ExtractedField> extractedFields) {
+    public boolean recordExtraction(long caseReference, List<ExtractedField> extractedFields) {
         PaperScanEntity scan = load(caseReference);
         if (scan.getStatus() == PaperScanStatus.REVIEWED) {
-            return;
+            return false;
         }
         scan.replaceFields(extractedFields.stream().map(PaperScanService::toEntity).toList());
         scan.setFailureReason(null);
         scan.setStatus(PaperScanStatus.EXTRACTED);
         scan.setExtractedAt(Instant.now(utcClock));
+        return true;
     }
 
     /**

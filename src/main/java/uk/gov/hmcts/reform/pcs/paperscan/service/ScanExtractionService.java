@@ -117,8 +117,9 @@ public class ScanExtractionService {
             .count();
         String summary = "Read %d of %d fields, %d to check".formatted(
             fields.stream().filter(field -> field.outcome().hasUsableValue()).count(), fields.size(), needsAttention);
-        paperScanService.recordExtraction(caseReference, fields);
-        locateProperty(caseReference, fields);
+        if (paperScanService.recordExtraction(caseReference, fields)) {
+            locateProperty(caseReference, fields);
+        }
         moveToReview(caseReference, summary);
     }
 

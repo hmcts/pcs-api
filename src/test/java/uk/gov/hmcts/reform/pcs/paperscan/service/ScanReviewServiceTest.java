@@ -38,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -85,6 +86,7 @@ class ScanReviewServiceTest {
         pcsCaseEntity.addParty(claimantStub);
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        when(partyService.findClaimantStub(pcsCaseEntity)).thenReturn(Optional.of(claimantStub));
         when(partyRepository.save(any(PartyEntity.class))).thenAnswer(call -> call.getArgument(0));
 
         underTest = new ScanReviewService(pcsCaseService, pcsCaseRepository, claimRepository, partyRepository,
@@ -114,6 +116,25 @@ class ScanReviewServiceTest {
         assertThat(pcsCaseEntity.getCaseManagementLocation()).isEqualTo(20262);
         assertThat(pcsCaseEntity.getBaseLocation()).isEqualTo(20262);
         assertThat(pcsCaseEntity.getRegionId()).isEqualTo(4);
+    }
+
+    @Test
+    void shouldClearTheRegionAndCourtWhenTheCorrectedPostcodeHasNoCourt() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.setRegionId(4);
+        reviewed.setCaseManagementLocationNumber(20262);
+        pcsCaseEntity.setRegionId(4);
+        pcsCaseEntity.setBaseLocation(20262);
+        pcsCaseEntity.setCaseManagementLocation(20262);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(pcsCaseEntity.getRegionId()).isNull();
+        assertThat(pcsCaseEntity.getBaseLocation()).isNull();
+        assertThat(pcsCaseEntity.getCaseManagementLocation()).isNull();
     }
 
     @Test

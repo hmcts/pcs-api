@@ -93,11 +93,12 @@ class PaperScanServiceTest {
         when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
 
         // When
-        underTest.recordExtraction(CASE_REFERENCE, List.of(
+        boolean recorded = underTest.recordExtraction(CASE_REFERENCE, List.of(
             new ExtractedField(ScanField.RENT_AMOUNT, "The rent is", "£120.50", 0.93, 2, FieldOutcome.EXTRACTED),
             ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null)));
 
         // Then
+        assertThat(recorded).isTrue();
         assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.EXTRACTED);
         assertThat(scan.getExtractedAt()).isEqualTo(NOW);
         assertThat(scan.getFields()).hasSize(2).allSatisfy(field -> assertThat(field.getPaperScan()).isSameAs(scan));
@@ -160,10 +161,12 @@ class PaperScanServiceTest {
         when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
 
         // When
-        underTest.recordExtraction(CASE_REFERENCE, List.of(ExtractedField.missing(ScanField.RENT_AMOUNT, null, null)));
+        boolean recorded = underTest.recordExtraction(
+            CASE_REFERENCE, List.of(ExtractedField.missing(ScanField.RENT_AMOUNT, null, null)));
         underTest.recordFailure(CASE_REFERENCE, "late");
 
         // Then
+        assertThat(recorded).isFalse();
         assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.REVIEWED);
         assertThat(scan.getFields()).isEmpty();
         assertThat(scan.getFailureReason()).isNull();

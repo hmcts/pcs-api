@@ -38,7 +38,7 @@ public class ScanExtractionTaskComponent {
     public ScanExtractionTaskComponent(
         ScanExtractionService scanExtractionService,
         @Value("${document-intelligence.extraction.max-retries}") int maxRetries,
-        @Value("${document-intelligence.extraction.backoff-delay-seconds}") Duration backoffDelay,
+        @Value("${document-intelligence.extraction.backoff-delay}") Duration backoffDelay,
         @Value("${document-intelligence.extraction.poll-interval}") Duration pollInterval
     ) {
         this.scanExtractionService = scanExtractionService;

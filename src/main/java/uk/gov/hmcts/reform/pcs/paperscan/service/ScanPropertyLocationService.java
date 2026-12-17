@@ -11,11 +11,11 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * Gives a case its property address, country, region and court as soon as the scan has been read, so that caseworkers
@@ -26,9 +26,6 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class ScanPropertyLocationService {
-
-    private static final Pattern POSTCODE = Pattern.compile(
-        "[A-Z]{1,2}\\d[A-Z\\d]? \\d[A-Z]{2}", Pattern.CASE_INSENSITIVE);
 
     private final PcsCaseService pcsCaseService;
     private final EligibilityService eligibilityService;
@@ -41,7 +38,8 @@ public class ScanPropertyLocationService {
             .filter(field -> field.field() == ScanField.PROPERTY_ADDRESS && field.outcome().hasUsableValue())
             .anyMatch(field -> field.field().applyTo(probe, field.text()));
         AddressUK address = probe.getPropertyAddress();
-        if (!read || address.getPostCode() == null || !POSTCODE.matcher(address.getPostCode()).matches()) {
+        if (!read || address.getPostCode() == null
+            || !ScanValueParser.POSTCODE.matcher(address.getPostCode()).matches()) {
             return false;
         }
 

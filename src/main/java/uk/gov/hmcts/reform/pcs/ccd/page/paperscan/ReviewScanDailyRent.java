@@ -27,8 +27,8 @@ public class ReviewScanDailyRent implements CcdPageConfiguration {
             .readonly(PCSCase::getPaperScanDailyRate, "paperScanDailyRate!=\"\"")
             .complex(PCSCase::getRentDetails)
                 .readonly(RentDetails::getFormattedCalculatedDailyCharge)
-                .optional(RentDetails::getPerDayCorrect)
-                .optional(RentDetails::getAmendedDailyCharge, "rentDetails_PerDayCorrect=\"NO\"")
+                .mandatory(RentDetails::getPerDayCorrect)
+                .mandatory(RentDetails::getAmendedDailyCharge, "rentDetails_PerDayCorrect=\"NO\"")
             .done();
     }
 }

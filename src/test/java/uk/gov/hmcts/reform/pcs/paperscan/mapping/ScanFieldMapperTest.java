@@ -287,6 +287,26 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldKeepAHeadingAndItsKeyOnTheSameLineEitherSideOfAGridBoundary() {
+        // Given
+        List<Paragraph> paragraphs = List.of(
+            footer(1, "N119 Particulars of claim (05.26)"),
+            paragraph(null, "3.2 The current rent is and is payable each", 1, 2.476),
+            paragraph(null, "3.3 Any unpaid rent or charge for use and occupation", 1, 2.526));
+        AnalyzeResult result = result(
+            paragraphs,
+            pair("Any unpaid rent or charge for use and occupation should be calculated at", "£3.00", 0.9, 1, 2.524),
+            pair("The current rent is", "£100.00", 0.9, 1, 2.474));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.RENT_AMOUNT).text()).isEqualTo("£100.00");
+        assertThat(field(fields, ScanField.DAILY_RENT).text()).isEqualTo("£3.00");
+    }
+
+    @Test
     void shouldReadNothingFromAnEmptyResult() {
         assertThat(underTest.map(new AnalyzeResult("prebuilt-layout", null, null, null)))
             .hasSize(ScanField.values().length)

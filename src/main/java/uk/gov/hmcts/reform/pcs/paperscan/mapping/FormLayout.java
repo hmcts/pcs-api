@@ -34,7 +34,7 @@ final class FormLayout {
         Pattern.DOTALL);
     private static final Pattern QUESTION_ID = Pattern.compile("^(\\d{1,2}(?:\\.\\d{1,2})?)");
     private static final Map<String, Integer> ORDINALS = Map.of("first", 1, "second", 2, "third", 3);
-    private static final double SAME_LINE = 0.05;
+    private static final double SAME_LINE = 0.04;
 
     record Item(int page, double top, double left, Form form, String section, KeyValuePair pair) {
 
@@ -76,11 +76,36 @@ final class FormLayout {
                 entries.add(Entry.of(pair, formByPage));
             }
         }
-        entries.sort(Comparator.comparingInt(Entry::page)
-                         .thenComparingLong(entry -> Math.round(entry.top() / SAME_LINE))
-                         .thenComparingInt(entry -> entry.pair() == null ? 0 : 1)
-                         .thenComparingDouble(Entry::left));
-        return new FormLayout(placeInSections(entries));
+        return new FormLayout(placeInSections(inReadingOrder(entries)));
+    }
+
+    /**
+     * Orders entries by page and height, then groups those within {@link #SAME_LINE} of the first entry of a line as
+     * one line, where a paragraph comes before a key-value pair and the leftmost comes first.
+     */
+    private static List<Entry> inReadingOrder(List<Entry> entries) {
+        List<Entry> byHeight = new ArrayList<>(entries);
+        byHeight.sort(Comparator.comparingInt(Entry::page).thenComparingDouble(Entry::top));
+
+        List<Entry> ordered = new ArrayList<>();
+        List<Entry> line = new ArrayList<>();
+        for (Entry entry : byHeight) {
+            if (!line.isEmpty() && (entry.page() != line.getFirst().page()
+                || entry.top() - line.getFirst().top() > SAME_LINE)) {
+                ordered.addAll(sortLine(line));
+                line.clear();
+            }
+            line.add(entry);
+        }
+        ordered.addAll(sortLine(line));
+        return ordered;
+    }
+
+    private static List<Entry> sortLine(List<Entry> line) {
+        return line.stream()
+            .sorted(Comparator.comparingInt((Entry entry) -> entry.pair() == null ? 0 : 1)
+                        .thenComparingDouble(Entry::left))
+            .toList();
     }
 
     private static List<Item> placeInSections(List<Entry> entries) {

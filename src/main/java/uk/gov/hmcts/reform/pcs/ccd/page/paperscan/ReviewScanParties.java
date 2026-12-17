@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.page.paperscan;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
@@ -31,6 +32,19 @@ public class ReviewScanParties implements CcdPageConfiguration {
                 .mandatory(DefendantDetails::getNameKnown)
                 .mandatory(DefendantDetails::getFirstName)
                 .mandatory(DefendantDetails::getLastName)
+
+                .readonly(DefendantDetails::getAddressSectionLabel)
+                .mandatory(DefendantDetails::getAddressKnown)
+                .mandatory(DefendantDetails::getAddressSameAsPossession)
+                .complex(DefendantDetails::getCorrespondenceAddress)
+                    .mandatory(AddressUK::getAddressLine1)
+                    .optional(AddressUK::getAddressLine2)
+                    .optional(AddressUK::getAddressLine3)
+                    .mandatory(AddressUK::getPostTown)
+                    .optional(AddressUK::getCounty)
+                    .optional(AddressUK::getCountry)
+                    .mandatoryWithLabel(AddressUK::getPostCode, "Postcode")
+                .done()
             .done()
             .mandatory(PCSCase::getClaimantType)
             .mandatory(PCSCase::getAddAnotherDefendant)
@@ -38,6 +52,18 @@ public class ReviewScanParties implements CcdPageConfiguration {
                 .mandatory(DefendantDetails::getNameKnown)
                 .mandatory(DefendantDetails::getFirstName)
                 .mandatory(DefendantDetails::getLastName)
+                .readonly(DefendantDetails::getAddressSectionLabel)
+                .mandatory(DefendantDetails::getAddressKnown)
+                .mandatory(DefendantDetails::getAddressSameAsPossession)
+                .complex(DefendantDetails::getCorrespondenceAddress)
+                .mandatory(AddressUK::getAddressLine1)
+                .optional(AddressUK::getAddressLine2)
+                .optional(AddressUK::getAddressLine3)
+                .mandatory(AddressUK::getPostTown)
+                .optional(AddressUK::getCounty)
+                .optional(AddressUK::getCountry)
+                .mandatoryWithLabel(AddressUK::getPostCode, "Postcode")
+                .done()
             .done();
     }
 

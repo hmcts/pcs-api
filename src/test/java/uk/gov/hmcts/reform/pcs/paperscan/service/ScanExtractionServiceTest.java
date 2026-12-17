@@ -243,6 +243,7 @@ class ScanExtractionServiceTest {
         when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
             PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
+        when(paperScanService.recordExtraction(CASE_REFERENCE, fields)).thenReturn(true);
         when(mapper.map(result)).thenReturn(fields);
 
         // When
@@ -255,6 +256,24 @@ class ScanExtractionServiceTest {
     }
 
     @Test
+    void shouldNotOverwriteAReviewedAddressWithALateResult() {
+        // Given
+        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
+        List<ExtractedField> fields = List.of(ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null));
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
+        when(mapper.map(result)).thenReturn(fields);
+        when(paperScanService.recordExtraction(CASE_REFERENCE, fields)).thenReturn(false);
+
+        // When
+        underTest.advance(CASE_REFERENCE, 0);
+
+        // Then
+        verifyNoInteractions(propertyLocationService);
+    }
+
+    @Test
     void shouldStillMoveTheCaseToReviewWhenItsPropertyLocationCannotBeWorkedOut() {
         // Given
         AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
@@ -262,6 +281,7 @@ class ScanExtractionServiceTest {
             PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
         when(mapper.map(result)).thenReturn(List.of());
+        when(paperScanService.recordExtraction(anyLong(), any())).thenReturn(true);
         when(propertyLocationService.locate(anyLong(), any())).thenThrow(new IllegalStateException("no court"));
 
         // When
