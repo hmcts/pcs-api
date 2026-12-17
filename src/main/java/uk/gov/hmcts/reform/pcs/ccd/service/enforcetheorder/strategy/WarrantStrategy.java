@@ -29,7 +29,7 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
         riskProfileService.processRisk(enforcementOrder, enforcementOrderEntity);
         statementOfTruthService.processStatementOfTruth(
                 enforcementOrder.getRawWarrantDetails().getWarrantStatementOfTruth(), enforcementOrderEntity);
-        processSelectedDefendants(enforcementOrderEntity);
+        processSelectedDefendants(enforcementOrderEntity, enforcementOrder);
     }
 
     private void processWarrant(EnforcementOrder enforcementOrder,
@@ -39,9 +39,10 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
         enforcementOrderEntity.setWarrantDetails(warrantEntity);
     }
 
-    private void processSelectedDefendants(EnforcementApplicationEntity enforcementOrderEntity) {
+    private void processSelectedDefendants(EnforcementApplicationEntity enforcementOrderEntity,
+                                           EnforcementOrder enforcementOrder) {
         List<SelectedDefendantEntity> selectedDefendantsEntities =
-            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity);
+            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder);
         if (!CollectionUtils.isEmpty(selectedDefendantsEntities)) {
             enforcementOrderEntity.addSelectedDefendants(selectedDefendantsEntities);
         }

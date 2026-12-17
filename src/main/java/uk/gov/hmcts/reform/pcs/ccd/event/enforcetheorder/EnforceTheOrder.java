@@ -139,9 +139,7 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
     private void setEnforcementTypes(long caseReference, EnforcementOrder enforcementOrder) {
         List<SelectEnforcementType> enforcementTypes = new ArrayList<>(List.of(WARRANT, WRIT));
 
-        EnforcementOrder retrievedWarrantOrder =
-                enforcementApplicationService.retrieveEnforcementOrder(caseReference, WARRANT);
-        if (retrievedWarrantOrder != null) {
+        if (enforcementApplicationService.hasWarrant(caseReference)) {
             enforcementTypes.add(WARRANT_OF_RESTITUTION);
             setWarrantRestInfoText(enforcementOrder, CommonPageContent.WARRANT_OF_RESTITUTION_INFO_TEXT);
         } else {

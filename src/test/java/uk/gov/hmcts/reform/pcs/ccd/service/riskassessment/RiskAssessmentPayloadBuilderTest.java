@@ -8,10 +8,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCategory;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -122,18 +120,20 @@ class RiskAssessmentPayloadBuilderTest {
 
     @Test
     void shouldListTheRiskCategoriesTheClaimantTicked() {
-        EnforcementApplicationEntity enforcementOrder = enforcementOrder(new WarrantEntity(), new RiskProfileEntity());
-        enforcementOrder.setEnforcementOrder(EnforcementOrder.builder()
-            .warrantDetails(WarrantDetails.builder()
-                .riskCategories(Set.of(RiskCategory.AGGRESSIVE_ANIMALS, RiskCategory.VIOLENT_OR_AGGRESSIVE))
-                .build())
-            .build());
-        EnforcementApplicationEntity application = enforcementOrder;
+        RiskProfileEntity risk = new RiskProfileEntity();
+        risk.setRiskCategories(Set.of(RiskCategory.AGGRESSIVE_ANIMALS, RiskCategory.VIOLENT_OR_AGGRESSIVE));
 
-        RiskAssessmentPayload payload = underTest.build(application);
+        RiskAssessmentPayload payload = underTest.build(enforcementOrder(new WarrantEntity(), risk));
 
         assertThat(payload.getSelectedPropertyRisks()).isEqualTo(
             RiskCategory.VIOLENT_OR_AGGRESSIVE.getLabel() + "\n" + RiskCategory.AGGRESSIVE_ANIMALS.getLabel());
+    }
+
+    @Test
+    void shouldLeaveTheRiskCategoriesUnsetForAWarrantWithNoneSaved() {
+        RiskAssessmentPayload payload = underTest.build(enforcementOrder(new WarrantEntity(), new RiskProfileEntity()));
+
+        assertThat(payload.getSelectedPropertyRisks()).isNull();
     }
 
     @Test
@@ -155,7 +155,6 @@ class RiskAssessmentPayloadBuilderTest {
             .pcsCase(pcsCase)
             .warrantDetails(warrant)
             .riskProfileDetails(risk)
-            .enforcementOrder(EnforcementOrder.builder().warrantDetails(WarrantDetails.builder().build()).build())
             .selectedDefendants(new ArrayList<>())
             .documents(new ArrayList<>())
             .build();

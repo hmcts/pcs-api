@@ -71,7 +71,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.PCS_SOLICITOR;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT_OF_RESTITUTION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WRIT;
-import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType;
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.BR_DELIMITER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 
@@ -419,9 +418,7 @@ class EnforceTheOrderTest extends BaseEventTest {
     @Test
     void shouldAlsoSetWarrantRestTypeIfWarrantExists() {
         // Given
-        EnforcementOrder warrantEnforcementOrder = buildEnforcementOrderWithSpecifiedType(WARRANT);
-        when(enforcementOrderService.retrieveEnforcementOrder(TEST_CASE_REFERENCE, WARRANT))
-                .thenReturn(warrantEnforcementOrder);
+        when(enforcementOrderService.hasWarrant(TEST_CASE_REFERENCE)).thenReturn(true);
 
         PCSCase caseData = PCSCase.builder()
                 .enforcementOrder(EnforcementOrder.builder().build())
@@ -442,8 +439,7 @@ class EnforceTheOrderTest extends BaseEventTest {
     @Test
     void shouldNotSetWarrantRestTypeIfWarrantDoesntExist() {
         // Given
-        when(enforcementOrderService.retrieveEnforcementOrder(TEST_CASE_REFERENCE, WARRANT))
-                .thenReturn(null);
+        when(enforcementOrderService.hasWarrant(TEST_CASE_REFERENCE)).thenReturn(false);
 
         PCSCase caseData = PCSCase.builder()
                 .enforcementOrder(EnforcementOrder.builder().build())

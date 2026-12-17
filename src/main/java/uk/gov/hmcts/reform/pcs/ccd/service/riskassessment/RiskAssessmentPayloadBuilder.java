@@ -57,7 +57,7 @@ public class RiskAssessmentPayloadBuilder {
             .defendantDatesOfBirth(warrant.getDefendantsDOBDetails())
             .propertyRiskResponse(risk.getAnyRiskToBailiff() == null
                 ? null : risk.getAnyRiskToBailiff().getLabel())
-            .selectedPropertyRisks(selectedRisks(enforcementOrder))
+            .selectedPropertyRisks(selectedRisks(risk))
             .violentAggressiveDetails(risk.getViolentDetails())
             .firearmHistoryDetails(risk.getFirearmsDetails())
             .criminalAntisocialDetails(risk.getCriminalDetails())
@@ -91,10 +91,12 @@ public class RiskAssessmentPayloadBuilder {
             .toList();
     }
 
-    private String selectedRisks(EnforcementApplicationEntity enforcementOrder) {
-        Set<RiskCategory> riskCategories =
-            enforcementOrder.getEnforcementOrder().getWarrantDetails().getRiskCategories();
-        return riskCategories == null ? null : riskCategories.stream()
+    /**
+     * The risk categories saved with the warrant, or null for a warrant submitted before they were saved.
+     */
+    private String selectedRisks(RiskProfileEntity risk) {
+        Set<RiskCategory> riskCategories = risk.getRiskCategories();
+        return riskCategories == null || riskCategories.isEmpty() ? null : riskCategories.stream()
             .sorted()
             .map(RiskCategory::getLabel)
             .collect(Collectors.joining("\n"));

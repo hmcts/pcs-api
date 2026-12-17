@@ -17,12 +17,15 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.REQUESTED_FOR_DELETION;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.SUBMITTED_STATES;
 
 @Service
 @Slf4j
@@ -58,29 +61,29 @@ public class EnforcementApplicationService {
 
         EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCaseEntity)
-                .enforcementOrder(EnforcementOrder.builder().build())
                 .state(AWAITING_SUBMISSION_TO_HMCTS)
                 .build();
         pcsCaseEntity.getEnforcementApplications().add(enforcementApplicationEntity);
         enforcementOrderRepository.save(enforcementApplicationEntity);
     }
 
-    public EnforcementOrder retrieveEnforcementOrder(long caseReference, SelectEnforcementType enforcementType) {
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        Set<EnforcementApplicationEntity> enforcementEntitySet = pcsCaseEntity.getEnforcementApplications();
-        if (CollectionUtils.isEmpty(enforcementEntitySet)) {
-            return null;
-        }
+    /**
+     * Whether the case has a submitted warrant, which makes a Warrant of Restitution available.
+     */
+    public boolean hasWarrant(long caseReference) {
+        UUID pcsCaseId = pcsCaseService.loadCase(caseReference).getId();
+        return enforcementOrderRepository.existsWarrantForCase(pcsCaseId, SUBMITTED_STATES);
+    }
 
-        return enforcementEntitySet
+    /**
+     * The case's most recently submitted warrant, with its warrant and risk profile details loaded.
+     */
+    @Transactional(readOnly = true)
+    public Optional<EnforcementApplicationEntity> findLatestWarrant(long caseReference) {
+        UUID pcsCaseId = pcsCaseService.loadCase(caseReference).getId();
+        return enforcementOrderRepository.findWarrantsForCaseNewestFirst(pcsCaseId, SUBMITTED_STATES)
                 .stream()
-                .filter(entity -> entity.getState() != DRAFT_DISCARDED
-                                && entity.getState() != REQUESTED_FOR_DELETION)
-                .map(EnforcementApplicationEntity::getEnforcementOrder)
-                .filter(order ->
-                        order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))
-                .findFirst()
-                .orElse(null);
+                .findFirst();
     }
 
 
@@ -134,11 +137,11 @@ public class EnforcementApplicationService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
         EnforcementApplicationEntity enfEntity = findDraftEnforcementApplicationEntity(pcsCaseEntity);
-        enfEntity.setEnforcementOrder(enforcementOrder);
+        SelectEnforcementType type =
+                SelectEnforcementType.valueOf(enforcementOrder.getChooseEnforcementType().getValueCode());
+        enfEntity.setType(type);
         enfEntity.setState(PENDING_CASE_ISSUED);
-        strategyFactory.getStrategy(SelectEnforcementType.valueOf(
-                        enforcementOrder.getChooseEnforcementType().getValueCode()))
-                .process(enfEntity, enforcementOrder);
+        strategyFactory.getStrategy(type).process(enfEntity, enforcementOrder);
         enfEntity.setRank(nextRankForType(pcsCaseEntity, enfEntity));
 
         draftCaseDataService.deleteUnsubmittedCaseData(caseReference, EventId.enforceTheOrder);
@@ -168,17 +171,30 @@ public class EnforcementApplicationService {
      * numbered separately.
      */
     private int nextRankForType(PcsCaseEntity pcsCaseEntity, EnforcementApplicationEntity newApplication) {
-        String type = enforcementType(newApplication);
+        SelectEnforcementType type = newApplication.getType();
         long sameType = pcsCaseEntity.getEnforcementApplications().stream()
             .filter(existing -> existing != newApplication)
-            .filter(existing -> type.equals(enforcementType(existing)))
+            .filter(existing -> type == enforcementType(existing))
             .count();
         return (int) sameType + 1;
     }
 
-    private String enforcementType(EnforcementApplicationEntity application) {
-        EnforcementOrder enforcementOrder = application.getEnforcementOrder();
-        return enforcementOrder == null || enforcementOrder.getChooseEnforcementType() == null
-            ? null : enforcementOrder.getChooseEnforcementType().getValueCode();
+    /**
+     * The application's type. Applications submitted before the type column was added have no type recorded, so
+     * theirs comes from the details saved with them. Drafts have neither and return null.
+     */
+    private SelectEnforcementType enforcementType(EnforcementApplicationEntity application) {
+        if (application.getType() != null) {
+            return application.getType();
+        } else if (application.getWarrantDetails() != null) {
+            return SelectEnforcementType.WARRANT;
+        } else if (application.getWritDetails() != null) {
+            return SelectEnforcementType.WRIT;
+        } else if (application.getWarrantOfRestitutionDetails() != null) {
+            return SelectEnforcementType.WARRANT_OF_RESTITUTION;
+        } else if (application.getWritOfRestitutionDetails() != null) {
+            return SelectEnforcementType.WRIT_OF_RESTITUTION;
+        }
+        return null;
     }
 }
