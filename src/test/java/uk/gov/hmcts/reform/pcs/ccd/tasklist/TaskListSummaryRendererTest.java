@@ -344,7 +344,7 @@ class TaskListSummaryRendererTest {
         String html = render();
 
         // Then
-        assertThat(html.lines()).allSatisfy(line -> assertThat(line).isNotBlank().doesNotStartWith(" "));
+        assertThat(html.lines()).isNotEmpty().allSatisfy(line -> assertThat(line).isNotBlank().doesNotStartWith(" "));
     }
 
     private String render() {
