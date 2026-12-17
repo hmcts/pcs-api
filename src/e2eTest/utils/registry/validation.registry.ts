@@ -10,6 +10,7 @@ import {RadioButtonValidation} from "@utils/validations/element-validations/radi
 import {PageContentValidation} from "@utils/validations/element-validations/pageContent.validation";
 import {InputErrorValidation} from "@utils/validations/element-validations/inputError.validation";
 import {DropdownOptionValidation} from "@utils/validations/element-validations/dropdownOption.validation";
+import {HearingStatusValidation} from "@utils/validations/custom-validations/hearingStatus.validation";
 
 export class ValidationRegistry {
   private static validations: Map<string, IValidation> = new Map([
@@ -27,6 +28,9 @@ export class ValidationRegistry {
     ['autoValidatePageContent', new PageContentValidation()],
     ['inputError', new InputErrorValidation()],
     ['dropdownOption', new DropdownOptionValidation()],
+    ['buttonToBeVisible', new VisibilityValidation()],
+    ['buttonNotToBeVisible', new VisibilityValidation()],
+    ['hearingStatus', new HearingStatusValidation()],
   ]);
 
   static getValidation(validationType: string): IValidation {

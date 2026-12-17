@@ -30,6 +30,7 @@ import {YourSupportAction} from '@utils/actions/custom-actions/commonComponent/y
 import {RemoveFileAction} from '@utils/actions/element-actions/removeFile.action';
 import {FetchPINsAndValidateAccessCodeAPIAction} from '@utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
 import { LaunchDarklyAction } from '@utils/actions/custom-actions/launchDarkly.action';
+import { HearingsHmcAction } from '@utils/actions/custom-actions/commonComponent/hearingsHmc.action';
 
 
 
@@ -240,6 +241,11 @@ export class ActionRegistry {
     ['getAllPartyDetails', new CreateCaseAction()],
     ['skipTestIfFlagOff', new LaunchDarklyAction()],
     ['enforceCaseAPI', new CreateCaseAPIAction()],
+    ['clickLinkByAriaLabel', new ClickLinkAction()],
+    ['openHearingsTab', new HearingsHmcAction()],
+    ['requestHearing', new HearingsHmcAction()],
+    ['amendHearingDuration', new HearingsHmcAction()],
+    ['cancelHearing', new HearingsHmcAction()],
   ]);
 
   static getAction(actionName: string): IAction {
