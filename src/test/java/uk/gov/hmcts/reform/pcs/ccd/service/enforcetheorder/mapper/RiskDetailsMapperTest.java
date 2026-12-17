@@ -121,7 +121,7 @@ class RiskDetailsMapperTest {
         @EnumSource(value = YesNoNotSure.class, names = {"NO", "NOT_SURE"})
         @DisplayName("does not persist risk categories or details when no risk to bailiff")
         void doesNotPersistRiskDetailsWhenNoRisk(YesNoNotSure anyRisk) {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             EnforcementOrder order = EnforcementOrder.builder()
                 .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
                 .warrantDetails(WarrantDetails.builder()
@@ -158,7 +158,7 @@ class RiskDetailsMapperTest {
                             .build())
                     .build();
 
-            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+            RiskProfileEntity result = mapper.toEntity(new EnforcementApplicationEntity(), order);
 
             assertThat(result.getRiskCategories()).containsExactly(RiskCategory.VIOLENT_OR_AGGRESSIVE);
             assertThat(result.getViolentDetails()).isEqualTo("Violent");
@@ -185,7 +185,7 @@ class RiskDetailsMapperTest {
                             .build())
                     .build();
 
-            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+            RiskProfileEntity result = mapper.toEntity(new EnforcementApplicationEntity(), order);
 
             assertThat(result.getRiskCategories()).containsExactlyInAnyOrder(RiskCategory.values());
             assertThat(result.getViolentDetails()).isEqualTo("Violent");
@@ -286,7 +286,7 @@ class RiskDetailsMapperTest {
         @EnumSource(value = YesNoNotSure.class, names = {"NO", "NOT_SURE"})
         @DisplayName("does not persist risk categories or details when no risk to bailiff")
         void doesNotPersistRiskDetailsWhenNoRisk(YesNoNotSure anyRisk) {
-            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity orderEntity = new EnforcementApplicationEntity();
             EnforcementOrder order = EnforcementOrder.builder()
                 .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
                 .warrantOfRestitutionDetails(WarrantOfRestitutionDetails.builder()
@@ -323,7 +323,7 @@ class RiskDetailsMapperTest {
                             .build())
                     .build();
 
-            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+            RiskProfileEntity result = mapper.toEntity(new EnforcementApplicationEntity(), order);
 
             assertThat(result.getRiskCategories()).containsExactly(RiskCategory.VIOLENT_OR_AGGRESSIVE);
             assertThat(result.getViolentDetails()).isEqualTo("Violent");
@@ -350,7 +350,7 @@ class RiskDetailsMapperTest {
                             .build())
                     .build();
 
-            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+            RiskProfileEntity result = mapper.toEntity(new EnforcementApplicationEntity(), order);
 
             assertThat(result.getRiskCategories()).containsExactlyInAnyOrder(RiskCategory.values());
             assertThat(result.getViolentDetails()).isEqualTo("Violent");
