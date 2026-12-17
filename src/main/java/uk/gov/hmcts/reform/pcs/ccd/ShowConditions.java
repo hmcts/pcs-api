@@ -14,6 +14,8 @@ public class ShowConditions {
     public static final String NEVER_SHOW = "[STATE]=\"NEVER_SHOW\"";
     public static final String ENGLAND = "legislativeCountry=\"England\"";
     public static final String WALES = "legislativeCountry=\"Wales\"";
+    public static final String PRIVATE_LANDLORD = "claimantTypePrivateLandlord=\"Yes\"";
+    public static final String NOT_PRIVATE_LANDLORD = "claimantTypePrivateLandlord!=\"Yes\"";
 
     public static String stateEquals(State state) {
         return "[STATE]=\"%s\"".formatted(state.name());
@@ -47,6 +49,11 @@ public class ShowConditions {
         return featureFlagConditions("YES", featureFlags);
     }
 
+    // True when the flag is off or not set, so the flag-off journey still shows if the flags are missing.
+    public static String featureFlagNotEnabled(FeatureFlag featureFlag) {
+        return "featureFlags.%s!=\"YES\"".formatted(getCcdFieldName(featureFlag));
+    }
+
     public static String featureFlagsDisabled(FeatureFlag... featureFlags) {
         return featureFlagConditions("NO", featureFlags);
     }
@@ -62,17 +69,14 @@ public class ShowConditions {
 
     private static String getCcdFieldName(FeatureFlag featureFlag) {
         return switch (featureFlag) {
-            case RELEASE_1_DOT_2 -> "release1dot2Enabled";
-            case RELEASE_1_DOT_3 -> "release1dot3Enabled";
-            case RELEASE_1B -> "release1bEnabled";
+            case DEFENDANT_GENERAL_APPLICATIONS_R_2 -> "defendantGeneralApplicationsR2Enabled";
             case RELEASE_1_DOT_4 -> "release1dot4Enabled";
-            case CASEWORKER_EVENTS -> "caseWorkerEventsEnabled";
-            case WALES_MAKE_A_CLAIM -> "walesMakeAClaimEnabled";
             case CUI_RESPOND_TO_CLAIM_LR -> "cuiRespondToClaimLrEnabled";
             case MAKE_ORDER -> "makeOrderEnabled";
             case ENFORCEMENT -> "enforcementEnabled";
             case DELETE_UNISSUED_CLAIM -> "deleteUnissuedClaimEnabled";
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
+            case LR_PRIVATE_LANDLORD_MAKE_A_CLAIM -> "lrPrivateLandlordMakeAClaimEnabled";
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
             case ALLOCATE_ENFORCEMENT_CASE -> "allocateEnforcementCaseEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";

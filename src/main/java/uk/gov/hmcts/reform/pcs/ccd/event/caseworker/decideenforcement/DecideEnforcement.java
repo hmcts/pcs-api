@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity.EnforcementApplicationDecisionEntityBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
@@ -79,19 +79,20 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity enforcementOrderEntity = enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)
+        EnforcementApplicationEntity enforcementApplicationEntity = enforcementOrderMediator
+            .getEnforcementOrder(pcsCaseEntity)
             .orElseThrow(
                 () -> new EnforcementApplicationNotFoundException(
                     "No enforcement application found for case " + caseReference)
             );
 
-        if (enforcementOrderEntity.getWarrantDetails() != null) {
-            enforcementDecision.setWarrantId(enforcementOrderEntity.getWarrantDetails().getId());
-        } else if (enforcementOrderEntity.getWritDetails() != null) {
-            enforcementDecision.setWritId(enforcementOrderEntity.getWritDetails().getId());
+        if (enforcementApplicationEntity.getWarrantDetails() != null) {
+            enforcementDecision.setWarrantId(enforcementApplicationEntity.getWarrantDetails().getId());
+        } else if (enforcementApplicationEntity.getWritDetails() != null) {
+            enforcementDecision.setWritId(enforcementApplicationEntity.getWritDetails().getId());
         } else {
             throw new IllegalStateException("No warrant or writ found for enforcement order "
-                                                + enforcementOrderEntity.getId());
+                                                + enforcementApplicationEntity.getId());
         }
 
         return caseData;
@@ -115,7 +116,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             warrantEntity.setEnforcementApplicationDecision(decisionEntity);
-            EnforcementOrderEntity application = warrantEntity.getEnfApplication();
+            EnforcementApplicationEntity application = warrantEntity.getEnfApplication();
             applyEnforcementState(
                 application,
                 enforcementDecision.getAcceptReject(),
@@ -127,7 +128,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
 
             writEntity.setEnforcementApplicationDecision(decisionEntity);
-            EnforcementOrderEntity application = writEntity.getEnfApplication();
+            EnforcementApplicationEntity application = writEntity.getEnfApplication();
             applyEnforcementState(application, enforcementDecision.getAcceptReject(), EnforcementState.WRIT_ISSUED);
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
@@ -192,7 +193,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private void applyEnforcementState(
-        EnforcementOrderEntity enforcementOrder,
+        EnforcementApplicationEntity enforcementOrder,
         AcceptReject acceptReject,
         EnforcementState acceptedState
     ) {

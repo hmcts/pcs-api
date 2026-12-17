@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.AllocatedBailiff;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.BailiffAllocationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
@@ -80,7 +80,7 @@ class BailiffAssignmentServiceTest {
     @InjectMocks
     private BailiffAssignmentService service;
 
-    private EnforcementOrderEntity application;
+    private EnforcementApplicationEntity application;
     private BailiffAllocationEntity allocation;
 
     @BeforeEach
@@ -96,7 +96,7 @@ class BailiffAssignmentServiceTest {
         org.mockito.Mockito.lenient().when(utcClock.instant()).thenReturn(NOW);
         org.mockito.Mockito.lenient().when(pcsCaseService.loadCase(CASE_REFERENCE))
             .thenReturn(PcsCaseEntity.builder()
-            .enforcementOrders(Set.of(application)).build());
+            .enforcementApplications(Set.of(application)).build());
     }
 
     @Test
@@ -209,7 +209,7 @@ class BailiffAssignmentServiceTest {
     @Test
     void doesNotChooseAnArbitraryApplicationWhenSeveralAreEligible() {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(PcsCaseEntity.builder()
-            .enforcementOrders(Set.of(application, eligible(UUID.randomUUID()))).build());
+            .enforcementApplications(Set.of(application, eligible(UUID.randomUUID()))).build());
         assertThatThrownBy(() -> service.start(CASE_REFERENCE, PCSCase.builder().build()))
             .isInstanceOf(BailiffAssignmentException.class).hasMessage(UNAVAILABLE_APPLICATION);
         verifyNoInteractions(staff, repository);
@@ -357,8 +357,8 @@ class BailiffAssignmentServiceTest {
         return new Profile(id, firstName, "Smith", email, "false", List.of(new WorkArea("AAA3")));
     }
 
-    private static EnforcementOrderEntity eligible(UUID id) {
-        return EnforcementOrderEntity.builder().id(id).state(EnforcementState.AWAITING_BAILIFF_ALLOCATION)
+    private static EnforcementApplicationEntity eligible(UUID id) {
+        return EnforcementApplicationEntity.builder().id(id).state(EnforcementState.AWAITING_BAILIFF_ALLOCATION)
             .warrantDetails(WarrantEntity.builder().id(42).build()).build();
     }
 }

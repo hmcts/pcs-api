@@ -26,6 +26,8 @@ import java.util.List;
 @Getter
 public class SchedulingConfig {
 
+    static final Duration KEEP_UNRESOLVED_EXECUTIONS = Duration.ofDays(36500);
+
     /**
      * SchedulerClient bean is always on and this is  used to schedule jobs, but does NOT execute them.
      * Keep active everywhere where job scheduling is needed.
@@ -70,6 +72,9 @@ public class SchedulingConfig {
             .threads(threadCount)
             .pollingInterval(Duration.ofSeconds(interval))
             .serializer(new JacksonSerializer(objectMapper))
+            // Some tasks are registered only on some instances (bulk print runs on pcs-bundle-worker alone), so the
+            // others must never delete their executions as unresolved, which db-scheduler does after 14 days.
+            .deleteUnresolvedAfter(KEEP_UNRESOLVED_EXECUTIONS)
             .registerShutdownHook();
 
         for (Task<?> task : tasks) {

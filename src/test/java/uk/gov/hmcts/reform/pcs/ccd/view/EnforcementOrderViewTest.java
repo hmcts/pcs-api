@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -89,10 +89,10 @@ class EnforcementOrderViewTest {
     @MethodSource("assignmentAvailability")
     void allocationIsAvailableOnlyWithItsOwnFlagAndAnEligibleWarrant(boolean enabled, boolean eligible) {
         when(featureToggleService.isEnabled(FeatureFlag.ALLOCATE_ENFORCEMENT_CASE)).thenReturn(enabled);
-        var application = EnforcementOrderEntity.builder()
+        var application = EnforcementApplicationEntity.builder()
             .state(eligible ? EnforcementState.AWAITING_BAILIFF_ALLOCATION : EnforcementState.CLOSED)
             .warrantDetails(new WarrantEntity()).build();
-        var entity = PcsCaseEntity.builder().enforcementOrders(Set.of(application)).build();
+        var entity = PcsCaseEntity.builder().enforcementApplications(Set.of(application)).build();
         var data = PCSCase.builder().build();
         underTest.setBailiffAssignmentFields(data, entity);
         assertThat(data.getBailiffAssignmentAvailable()).isEqualTo(enabled && eligible ? YesOrNo.YES : YesOrNo.NO);

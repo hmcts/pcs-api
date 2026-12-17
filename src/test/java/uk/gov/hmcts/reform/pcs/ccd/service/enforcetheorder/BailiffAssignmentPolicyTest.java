@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
@@ -18,7 +18,7 @@ class BailiffAssignmentPolicyTest {
         "HEARING_READINESS", "PREPARE_FOR_HEARING_CONDUCT_HEARING", "AWAITING_SCHEDULING",
         "AWAITING_PROPERTY_VISIT", "AWAITING_ENFORCEMENT_OUTCOME"})
     void possessionWarrantsCanBeAssignedInThePermittedStates(EnforcementState state) {
-        var application = EnforcementOrderEntity.builder().state(state)
+        var application = EnforcementApplicationEntity.builder().state(state)
             .warrantDetails(new WarrantEntity()).build();
         assertThat(BailiffAssignmentPolicy.isEligible(application)).isTrue();
         application.setWarrantDetails(null);
@@ -31,13 +31,14 @@ class BailiffAssignmentPolicyTest {
         "HEARING_READINESS", "PREPARE_FOR_HEARING_CONDUCT_HEARING", "AWAITING_SCHEDULING",
         "AWAITING_PROPERTY_VISIT", "AWAITING_ENFORCEMENT_OUTCOME"}, mode = EnumSource.Mode.EXCLUDE)
     void otherStatesCannotBeAssigned(EnforcementState state) {
-        assertThat(BailiffAssignmentPolicy.isEligible(EnforcementOrderEntity.builder().state(state)
+        assertThat(BailiffAssignmentPolicy.isEligible(EnforcementApplicationEntity.builder().state(state)
             .warrantDetails(new WarrantEntity()).build())).isFalse();
     }
 
     @Test
     void missingWarrantsAndWritsCannotBeAssigned() {
-        var application = EnforcementOrderEntity.builder().state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build();
+        var application = EnforcementApplicationEntity.builder()
+            .state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build();
         assertThat(BailiffAssignmentPolicy.isEligible(application)).isFalse();
         application.setWarrantDetails(new WarrantEntity());
         application.setWritDetails(new WritEntity());

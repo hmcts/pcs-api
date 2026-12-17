@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.AllocatedBailiff;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.BailiffAllocationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.BailiffAllocationRepository;
@@ -56,7 +56,7 @@ public class BailiffAssignmentService {
 
     @Transactional(readOnly = true)
     public PCSCase start(long caseReference, PCSCase caseData) {
-        EnforcementOrderEntity application = applicationFor(caseReference);
+        EnforcementApplicationEntity application = applicationFor(caseReference);
         caseData.setBailiffAssignmentApplicationId(application.getId());
         String allocatedId = bailiffAllocationRepository
             .findByEnfWarrantIdAndEndDateIsNull(application.getWarrantDetails().getId())
@@ -89,7 +89,7 @@ public class BailiffAssignmentService {
         AllocatedBailiff allocated = resolveSelection(caseData);
         final String role = resolveRole(allocated.idamId());
         // Lock the application and check it again, as it may have changed during the RD/RAS calls.
-        EnforcementOrderEntity application = enforcementOrderRepository
+        EnforcementApplicationEntity application = enforcementOrderRepository
             .findForAssignment(applicationId, caseReference)
             .orElseThrow(() -> new BailiffAssignmentException(UNAVAILABLE_APPLICATION));
         // Refresh so we check the locked row, not the copy loaded earlier.
@@ -106,7 +106,7 @@ public class BailiffAssignmentService {
         return allocated;
     }
 
-    private void recordAllocation(EnforcementOrderEntity application, AllocatedBailiff allocated, String role) {
+    private void recordAllocation(EnforcementApplicationEntity application, AllocatedBailiff allocated, String role) {
         var warrant = application.getWarrantDetails();
         var current = bailiffAllocationRepository.findByEnfWarrantIdAndEndDateIsNull(warrant.getId());
         if (current.filter(allocation -> allocated.idamId().equals(allocation.getAllocatedBailiff())).isPresent()) {
@@ -161,7 +161,7 @@ public class BailiffAssignmentService {
         }
     }
 
-    private EnforcementOrderEntity applicationFor(long caseReference) {
+    private EnforcementApplicationEntity applicationFor(long caseReference) {
         checkEnabled();
         if (userRoleService.getCurrentUserCaseRoles(caseReference).roles().stream()
             .noneMatch(ASSIGNMENT_ROLES::contains)) {

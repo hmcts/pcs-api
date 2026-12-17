@@ -43,7 +43,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.BailiffAllocationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.assigncase.FindBailiff;
@@ -150,11 +150,11 @@ class AssignCaseIT extends AbstractPostgresContainerIT {
         caseReference = cases.issue();
         AtomicReference<UUID> id = new AtomicReference<>();
         cases.update(caseReference, pcsCase -> {
-            EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+            EnforcementApplicationEntity application = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase).state(EnforcementState.AWAITING_BAILIFF_ALLOCATION)
                 .enforcementOrder(EnforcementOrder.builder().build()).build();
             application.setWarrantDetails(WarrantEntity.builder().enfApplication(application).build());
-            pcsCase.getEnforcementOrders().add(application);
+            pcsCase.getEnforcementApplications().add(application);
             id.set(applications.saveAndFlush(application).getId());
             warrantId = application.getWarrantDetails().getId();
         });
@@ -172,7 +172,7 @@ class AssignCaseIT extends AbstractPostgresContainerIT {
     @ParameterizedTest
     @EnumSource(AcceptReject.class)
     void warrantDecisionControlsWhetherTheCaseCanBeAssigned(AcceptReject decision) {
-        cases.update(caseReference, pcsCase -> pcsCase.getEnforcementOrders().stream()
+        cases.update(caseReference, pcsCase -> pcsCase.getEnforcementApplications().stream()
             .filter(order -> order.getId().equals(applicationId)).findFirst().orElseThrow()
             .setState(EnforcementState.CASE_PROGRESSION));
         var caseworker = events.registerActor("Test", "Caseworker", "caseworker-pcs", "hearing-centre-admin");
@@ -383,7 +383,7 @@ class AssignCaseIT extends AbstractPostgresContainerIT {
     void reassignmentEndsThePreviousAllocationAndKeepsOnlyTheNewBailiffActive() {
         events.event(caseReference, assignCase.name(), input(ALEX)).as(actor).submitExpectingSuccess();
         final var previous = allocations.findByEnfWarrantIdAndEndDateIsNull(warrantId).orElseThrow();
-        cases.update(caseReference, pcsCase -> pcsCase.getEnforcementOrders().stream()
+        cases.update(caseReference, pcsCase -> pcsCase.getEnforcementApplications().stream()
             .filter(order -> order.getId().equals(applicationId)).findFirst().orElseThrow()
             .setState(EnforcementState.AWAITING_PROPERTY_VISIT));
         events.event(caseReference, assignCase.name(), input(SAM)).as(actor).submitExpectingSuccess();

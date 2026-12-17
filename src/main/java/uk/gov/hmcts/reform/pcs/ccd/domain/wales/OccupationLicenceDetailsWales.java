@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -52,4 +53,15 @@ public class OccupationLicenceDetailsWales {
         hint = "Upload a document to the system"
     )
     private List<ListValue<Document>> licenceDocuments;
+
+    @CCD(label = "Do you have a copy of the occupation contract or licence?")
+    private VerticalYesNo hasCopyOfLicence;
+
+    @CCD(
+        typeOverride = TextArea,
+        label = "Explain why you do not have a copy of the occupation contract or licence",
+        hint = "You can enter up to 500 characters",
+        max = 500
+    )
+    private String reasonsForNoLicenceDocuments;
 }

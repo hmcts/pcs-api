@@ -17,7 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -61,11 +61,11 @@ public class RecordWarrantReturn implements CCDConfig<PCSCase, State, UserRole> 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         Long caseReference = eventPayload.caseReference();
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        Optional<EnforcementOrderEntity> enforcementOrderEntity = enforcementOrderMediator
+        Optional<EnforcementApplicationEntity> enforcementApplicationEntity = enforcementOrderMediator
             .getEnforcementOrder(pcsCaseEntity);
 
-        Optional<WarrantEntity> warrantEntityOptional = enforcementOrderEntity.map(
-            EnforcementOrderEntity::getWarrantDetails
+        Optional<WarrantEntity> warrantEntityOptional = enforcementApplicationEntity.map(
+            EnforcementApplicationEntity::getWarrantDetails
         );
 
         if (warrantEntityOptional.isEmpty()) {

@@ -2,7 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -23,17 +23,17 @@ public final class BailiffAssignmentPolicy {
     private BailiffAssignmentPolicy() {
     }
 
-    public static boolean isEligible(EnforcementOrderEntity application) {
+    public static boolean isEligible(EnforcementApplicationEntity application) {
         return application != null && application.getState() != null
             && PERMITTED_STATES.contains(application.getState())
             && application.getWarrantDetails() != null && application.getWarrantOfRestitutionDetails() == null
             && application.getWritDetails() == null && application.getWritOfRestitutionDetails() == null;
     }
 
-    public static List<EnforcementOrderEntity> eligibleApplications(PcsCaseEntity pcsCase) {
-        if (pcsCase == null || pcsCase.getEnforcementOrders() == null) {
+    public static List<EnforcementApplicationEntity> eligibleApplications(PcsCaseEntity pcsCase) {
+        if (pcsCase == null || pcsCase.getEnforcementApplications() == null) {
             return List.of();
         }
-        return pcsCase.getEnforcementOrders().stream().filter(BailiffAssignmentPolicy::isEligible).toList();
+        return pcsCase.getEnforcementApplications().stream().filter(BailiffAssignmentPolicy::isEligible).toList();
     }
 }
