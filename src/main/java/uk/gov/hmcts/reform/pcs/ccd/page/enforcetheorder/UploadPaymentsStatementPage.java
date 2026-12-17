@@ -37,7 +37,7 @@ public abstract class UploadPaymentsStatementPage implements CcdPageConfiguratio
         String pageKey = getPageKey();
         pageBuilder
             .page(pageKey)
-            .pageLabel("Upload statement")
+            .pageLabel("Upload statement of payments due and made under the judgment or order")
             .showCondition(getShowCondition())
             .label(pageKey + "-line-separator", "---")
             .label(pageKey + "-content", DOCUMENT_DETAILS_CONTENT)
