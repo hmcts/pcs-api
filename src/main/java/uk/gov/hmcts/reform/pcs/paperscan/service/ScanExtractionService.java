@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.AnalysisOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceClient;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceProperties;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
@@ -128,9 +129,10 @@ public class ScanExtractionService {
             .count();
         String summary = "Read %d of %d fields, %d to check".formatted(
             fields.stream().filter(field -> field.outcome().hasUsableValue()).count(), fields.size(), needsAttention);
-        if (paperScanService.recordExtraction(caseReference, fields)) {
-            locateProperty(caseReference, fields);
+        if (!paperScanService.recordExtraction(caseReference, fields)) {
+            return;
         }
+        locateProperty(caseReference, fields);
         moveToReview(caseReference, summary);
     }
 
@@ -142,7 +144,17 @@ public class ScanExtractionService {
         }
     }
 
+    private boolean alreadyReviewed(long caseReference) {
+        return paperScanService.findSnapshot(caseReference)
+            .map(scan -> scan.status() == PaperScanStatus.REVIEWED)
+            .orElse(false);
+    }
+
     private void moveToReview(long caseReference, String summary) {
+        if (alreadyReviewed(caseReference)) {
+            log.info("Case {} was reviewed before its scan extraction finished, so it is not moved on", caseReference);
+            return;
+        }
         systemEventExecutor.execute(caseReference, UUID.randomUUID(), context -> {
             if (!State.AWAITING_SCAN_EXTRACTION.name().equals(context.currentState())) {
                 return null;

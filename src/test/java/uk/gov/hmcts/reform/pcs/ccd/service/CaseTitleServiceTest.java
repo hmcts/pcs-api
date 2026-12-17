@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -43,6 +45,8 @@ class CaseTitleServiceTest {
     @Test
     void shouldGenerateCaseTitleWithCaseNameForInternalUsers() {
         // Given
+        when(pcsCase.getAllClaimants()).thenReturn(List.of(ListValue.<Party>builder()
+            .value(Party.builder().orgName("Treetops Housing").build()).build()));
         stubUserRole(UserRole.JUDGE);
         stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
 
@@ -61,6 +65,20 @@ class CaseTitleServiceTest {
                   ${caseNameHmctsInternal}
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
+    }
+
+    @Test
+    void shouldLeaveTheCaseNameOutOfTheInternalTitleWhenTheCaseHasNoParties() {
+        // Given
+        stubUserRole(UserRole.JUDGE);
+        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).doesNotContain("caseNameHmctsInternal")
+            .contains("Case number: ${[CASE_REFERENCE]}");
     }
 
     @Test

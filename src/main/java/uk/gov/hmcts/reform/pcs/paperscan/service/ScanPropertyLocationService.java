@@ -47,19 +47,19 @@ public class ScanPropertyLocationService {
             return false;
         }
 
+        boolean reviewed = paperScanRepository.findWithLockByPcsCaseCaseReference(caseReference)
+            .map(scan -> scan.getStatus() == PaperScanStatus.REVIEWED)
+            .orElse(false);
+        if (reviewed) {
+            return false;
+        }
+
         EligibilityResult eligibility = eligibilityService.checkEligibility(address.getPostCode(), null);
         if (eligibility.getLegislativeCountry() == null) {
             return false;
         }
         probe.setLegislativeCountry(eligibility.getLegislativeCountry());
         pcsCaseService.allocateRegionId(probe);
-
-        boolean reviewed = paperScanRepository.findByPcsCaseCaseReference(caseReference)
-            .map(scan -> scan.getStatus() == PaperScanStatus.REVIEWED)
-            .orElse(false);
-        if (reviewed) {
-            return false;
-        }
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(address));

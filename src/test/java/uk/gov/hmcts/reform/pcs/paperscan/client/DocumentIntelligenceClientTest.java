@@ -155,21 +155,6 @@ class DocumentIntelligenceClientTest {
     }
 
     @Test
-    void shouldTreatContentFilteredAsAFailedAnalysis() {
-        // Given
-        server.stubFor(get(urlPathEqualTo(RESULT_PATH)).willReturn(aResponse().withStatus(400).withBody("""
-            {"error":{"message":"Blocked","type":"invalid_request_error","code":"content_filtered"}}
-            """)));
-
-        // When
-        AnalysisOutcome outcome = underTest.getResult(resultUrl());
-
-        // Then
-        assertThat(outcome.state()).isEqualTo(State.FAILED);
-        assertThat(outcome.failureReason()).contains("content safety");
-    }
-
-    @Test
     void shouldNotRetryARequestDocumentIntelligenceRejects() {
         // Given
         server.stubFor(post(urlPathEqualTo(ANALYZE_PATH)).willReturn(aResponse().withStatus(403).withBody("""
@@ -181,6 +166,19 @@ class DocumentIntelligenceClientTest {
             .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> {
                 assertThat(e.isRetryable()).isFalse();
                 assertThat(e.getMessage()).contains("403").contains("missing_role");
+            });
+    }
+
+    @Test
+    void shouldNotRetryWhenTheIdentityIsNotAuthorised() {
+        // Given
+        server.stubFor(get(urlPathEqualTo(RESULT_PATH)).willReturn(aResponse().withStatus(401)));
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.getResult(resultUrl()))
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> {
+                assertThat(e.isRetryable()).isFalse();
+                assertThat(e.getMessage()).contains("401");
             });
     }
 
@@ -247,7 +245,7 @@ class DocumentIntelligenceClientTest {
     }
 
     @Test
-    void shouldFailPermanentlyWhenTheEntraCredentialIsUnavailable() {
+    void shouldRetryWhenTheEntraCredentialIsUnavailable() {
         // Given
         properties.setAuthenticationEnabled(true);
         when(tokenProvider.getToken()).thenThrow(new CredentialUnavailableException("no credential"));
@@ -255,11 +253,11 @@ class DocumentIntelligenceClientTest {
         // When / Then
         assertThatThrownBy(() -> underTest.startAnalysis(new byte[] {1}))
             .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> {
-                assertThat(e.isRetryable()).isFalse();
+                assertThat(e.isRetryable()).isTrue();
                 assertThat(e.getMessage()).contains("Could not authenticate to Document Intelligence");
             });
         assertThatThrownBy(() -> underTest.getResult(resultUrl()))
-            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isFalse());
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isTrue());
         server.verify(0, postRequestedFor(urlPathEqualTo(ANALYZE_PATH)));
     }
 

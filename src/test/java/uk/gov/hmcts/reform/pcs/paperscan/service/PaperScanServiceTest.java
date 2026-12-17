@@ -169,6 +169,29 @@ class PaperScanServiceTest {
     }
 
     @Test
+    void shouldMarkTheScanReviewedUnderTheWriteLock() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.EXTRACTED);
+        when(paperScanRepository.findWithLockByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        underTest.markReviewed(CASE_REFERENCE);
+
+        // Then
+        assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.REVIEWED);
+    }
+
+    @Test
+    void shouldReportTheStatusOfTheScanItLocks() {
+        // Given
+        when(paperScanRepository.findWithLockByPcsCaseCaseReference(CASE_REFERENCE))
+            .thenReturn(Optional.of(scanEntity(PaperScanStatus.REVIEWED)));
+
+        // When / Then
+        assertThat(underTest.lockForReview(CASE_REFERENCE)).isEqualTo(PaperScanStatus.REVIEWED);
+    }
+
+    @Test
     void shouldNotOverwriteAReviewedScanWithALateResult() {
         // Given
         PaperScanEntity scan = scanEntity(PaperScanStatus.REVIEWED);

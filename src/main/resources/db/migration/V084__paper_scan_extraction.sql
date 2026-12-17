@@ -22,5 +22,3 @@ CREATE TABLE paper_scan_field (
   outcome TEXT NOT NULL,
   CONSTRAINT paper_scan_field_unique_key UNIQUE (paper_scan_id, field_key)
 );
-
-CREATE INDEX idx_paper_scan_field_paper_scan_id ON paper_scan_field (paper_scan_id);

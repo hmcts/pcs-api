@@ -48,6 +48,7 @@ public class ScanReviewService {
 
     @Transactional
     public void applyReviewedClaim(long caseReference, PCSCase reviewed) {
+        paperScanService.lockForReview(caseReference);
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
         pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(reviewed.getPropertyAddress()));

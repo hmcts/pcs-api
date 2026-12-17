@@ -126,9 +126,7 @@ class ScanPropertyLocationServiceTest {
     @Test
     void shouldNotOverwriteTheAddressOfAScanThatWasReviewedMeanwhile() {
         // Given
-        when(eligibilityService.checkEligibility("M21 9TB", null))
-            .thenReturn(EligibilityResult.builder().legislativeCountry(LegislativeCountry.ENGLAND).build());
-        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(
+        when(paperScanRepository.findWithLockByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(
             PaperScanEntity.builder().status(PaperScanStatus.REVIEWED).build()));
 
         // When
@@ -136,7 +134,7 @@ class ScanPropertyLocationServiceTest {
 
         // Then
         assertThat(located).isFalse();
-        verify(pcsCaseService, never()).loadCase(CASE_REFERENCE);
+        verifyNoInteractions(eligibilityService, pcsCaseService);
     }
 
     private static ExtractedField address(String text, FieldOutcome outcome) {

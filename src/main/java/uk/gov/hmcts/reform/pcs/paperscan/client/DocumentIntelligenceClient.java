@@ -29,7 +29,6 @@ import java.util.Optional;
 public class DocumentIntelligenceClient {
 
     static final String OPERATION_LOCATION_HEADER = "Operation-Location";
-    static final String CONTENT_FILTERED = "content_filtered";
     static final String NOT_CONFIGURED = "Document Intelligence is not configured in this environment";
 
     private final DocumentIntelligenceProperties properties;
@@ -102,9 +101,6 @@ public class DocumentIntelligenceClient {
 
         ServiceResponse response = call(restClient.get().uri(URI.create(operationLocation)));
 
-        if (response.status().value() == 400 && CONTENT_FILTERED.equals(errorCode(response.body()))) {
-            return AnalysisOutcome.failed("The content safety filter blocked the document");
-        }
         if (!response.status().is2xxSuccessful()) {
             throw failure("Reading the analysis result", response);
         }
@@ -156,7 +152,7 @@ public class DocumentIntelligenceClient {
             return tokenProvider.getToken();
         } catch (RuntimeException e) {
             throw new DocumentIntelligenceException("Could not authenticate to Document Intelligence: "
-                                                        + e.getMessage(), false, e);
+                                                        + e.getMessage(), true, e);
         }
     }
 

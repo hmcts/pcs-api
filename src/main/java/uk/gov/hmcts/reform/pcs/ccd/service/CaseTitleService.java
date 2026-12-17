@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
+import static uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils.unwrapListItems;
 
 @Service
 @AllArgsConstructor
@@ -58,6 +59,11 @@ public class CaseTitleService {
     }
 
     private String buildInternalCaseTitle(PCSCase pcsCase) {
+        String caseName = hasParties(pcsCase) ? """
+
+            <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
+                ${caseNameHmctsInternal}
+            </p>""" : "";
 
         return """
             <p class="govuk-!-font-size-24 govuk-!-margin-top-0 govuk-!-margin-bottom-1">
@@ -65,11 +71,12 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-1">
                 Property address: %s
-            </p>
-            <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
-                ${caseNameHmctsInternal}
-            </p>%s""".formatted(propertyAddress(pcsCase),
-                                  caseBundleLink(pcsCase));
+            </p>%s%s""".formatted(propertyAddress(pcsCase), caseName, caseBundleLink(pcsCase));
+    }
+
+    private static boolean hasParties(PCSCase pcsCase) {
+        return !unwrapListItems(pcsCase.getAllClaimants()).isEmpty()
+            || !unwrapListItems(pcsCase.getAllDefendants()).isEmpty();
     }
 
     private String buildDefaultCaseTitle(PCSCase pcsCase) {

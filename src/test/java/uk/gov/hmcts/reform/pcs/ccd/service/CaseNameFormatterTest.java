@@ -46,18 +46,6 @@ class CaseNameFormatterTest {
     }
 
     @Test
-    void shouldSayThePartiesAreNotKnownWhenThereAreNoClaimantsOrDefendants() {
-        // Given
-        PCSCase pcsCase = PCSCase.builder().build();
-
-        // When
-        String caseName = underTest.formatCaseName(pcsCase);
-
-        // Then
-        assertThat(caseName).isEqualTo("Parties not yet known");
-    }
-
-    @Test
     void shouldFormatCaseNameFromPersistedCase() {
         PartyEntity claimant = PartyEntity.builder().firstName("Sarah").lastName("Freeman").build();
         PartyEntity defendant = PartyEntity.builder()

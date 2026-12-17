@@ -25,7 +25,6 @@ public class CaseNameFormatter {
     private static final String CASE_NAME_SEPARATOR = " vs ";
     private static final String PERSONS_UNKNOWN = "Persons unknown";
     private static final String OTHERS = "Others";
-    static final String PARTIES_NOT_KNOWN = "Parties not yet known";
     private static final int MAX_DEFENDANT_NAMES = 2;
 
     /**
@@ -62,9 +61,6 @@ public class CaseNameFormatter {
      * @param defendants List of defendant {@link Party}
      */
     public String formatCaseName(List<Party> claimants, List<Party> defendants) {
-        if (CollectionUtils.isEmpty(claimants) && CollectionUtils.isEmpty(defendants)) {
-            return PARTIES_NOT_KNOWN;
-        }
         Party claimant = getFirstClaimant(claimants);
         return getFormattedClaimantName(claimant)
             + CASE_NAME_SEPARATOR + getFormattedDefendantName(defendants);

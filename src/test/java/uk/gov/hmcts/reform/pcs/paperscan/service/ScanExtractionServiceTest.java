@@ -118,6 +118,7 @@ class ScanExtractionServiceTest {
             PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
         when(mapper.map(result)).thenReturn(fields);
+        when(paperScanService.recordExtraction(CASE_REFERENCE, fields)).thenReturn(true);
 
         // When
         Progress progress = underTest.advance(CASE_REFERENCE, 2);
@@ -272,6 +273,20 @@ class ScanExtractionServiceTest {
 
         // Then
         verifyNoInteractions(propertyLocationService);
+        verifyNoInteractions(systemEventExecutor);
+    }
+
+    @Test
+    void shouldNotRunTheSystemEventForAScanThatWasReviewedBeforeTheFailureWasRecorded() {
+        // Given
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+            PaperScanStatus.REVIEWED, OPERATION_LOCATION)));
+
+        // When
+        underTest.completeWithFailure(CASE_REFERENCE, "late");
+
+        // Then
+        verifyNoInteractions(systemEventExecutor);
     }
 
     @Test

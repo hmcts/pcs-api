@@ -295,6 +295,17 @@ class ScanReviewServiceTest {
     }
 
     @Test
+    void shouldLockTheScanBeforeChangingTheCase() {
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+
+        // Then
+        InOrder inOrder = inOrder(paperScanService, pcsCaseService);
+        inOrder.verify(paperScanService).lockForReview(CASE_REFERENCE);
+        inOrder.verify(pcsCaseService).loadCase(CASE_REFERENCE);
+    }
+
+    @Test
     void shouldMarkTheScanReviewedAfterSavingTheCase() {
         // When
         underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());

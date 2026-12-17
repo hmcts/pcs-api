@@ -111,9 +111,22 @@ public class PaperScanService {
         scan.setExtractedAt(Instant.now(utcClock));
     }
 
+    /**
+     * Takes the write lock on the scan for the rest of the transaction, so that what saves the reviewed claim and
+     * what locates the property from the scan cannot overwrite each other.
+     */
+    @Transactional
+    public PaperScanStatus lockForReview(long caseReference) {
+        return paperScanRepository.findWithLockByPcsCaseCaseReference(caseReference)
+            .orElseThrow(() -> new CaseNotFoundException(caseReference))
+            .getStatus();
+    }
+
     @Transactional
     public void markReviewed(long caseReference) {
-        load(caseReference).setStatus(PaperScanStatus.REVIEWED);
+        paperScanRepository.findWithLockByPcsCaseCaseReference(caseReference)
+            .orElseThrow(() -> new CaseNotFoundException(caseReference))
+            .setStatus(PaperScanStatus.REVIEWED);
     }
 
     private PaperScanEntity load(long caseReference) {
