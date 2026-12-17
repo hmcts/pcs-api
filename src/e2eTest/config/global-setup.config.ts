@@ -31,7 +31,6 @@ function applyPlaywrightServiceUrls(): void {
     process.env.S2S_URL ||= 'http://rpe-service-auth-provider-aat.service.core-compute-aat.internal/testing-support/lease';
     process.env.DM_STORE ||= `http://dm-store-aat.service.core-compute-aat.internal`;
     process.env.CDAM_URL ||= `http://ccd-case-document-am-api-aat.service.core-compute-aat.internal`;
-    process.env.S2S_LEASE_URL ||= `http://rpe-service-auth-provider-${e}.service.core-compute-${e}.internal/testing-support/lease`;
   }
 }
 
