@@ -36,11 +36,14 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
@@ -706,6 +709,68 @@ public class HearingServiceTest {
         assertThat(pcsCase.getSelectedHearingId()).isEqualTo("1");
         assertThat(pcsCase.getHearing().getNotes()).isEqualTo("existing notes");
         assertThat(pcsCase.getHearing().getAdditionalInformation()).isEqualTo("existing information");
+    }
+
+    @Test
+    void shouldPrepopulateTheCancellationReasonFromItsKey() {
+        // Given
+        when(hearingRepository.findCancellationReasonLabel("CANC-1")).thenReturn(Optional.of("Case settled"));
+
+        // When
+        Hearing hearing = prepopulatedHearing(cancelledHearing("CANC-1", "old free text"));
+
+        // Then
+        assertThat(hearing.getCancellationReason()).isEqualTo("Case settled");
+    }
+
+    @Test
+    void shouldPrepopulateTheLegacyCancellationReasonWhenThereIsNoKey() {
+        // When
+        Hearing hearing = prepopulatedHearing(cancelledHearing(null, "old free text"));
+
+        // Then
+        assertThat(hearing.getCancellationReason()).isEqualTo("old free text");
+        verify(hearingRepository, never()).findCancellationReasonLabel(any());
+    }
+
+    @Test
+    void shouldPrepopulateTheLegacyCancellationReasonWhenTheKeyIsNotFound() {
+        // Given
+        when(hearingRepository.findCancellationReasonLabel("UNKNOWN")).thenReturn(Optional.empty());
+
+        // When
+        Hearing hearing = prepopulatedHearing(cancelledHearing("UNKNOWN", "old free text"));
+
+        // Then
+        assertThat(hearing.getCancellationReason()).isEqualTo("old free text");
+    }
+
+    private Hearing prepopulatedHearing(HearingEntity selectedHearing) {
+        long caseReference = 12345L;
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().hearings(List.of(selectedHearing)).build();
+        when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
+        PCSCase pcsCase = PCSCase.builder()
+            .partyMultiSelectionList(DynamicMultiSelectStringList.builder()
+                .listItems(List.of(DynamicStringListElement.builder().code(UUID.randomUUID().toString()).build()))
+                .build())
+            .build();
+
+        hearingService.initialiseEditableHearing(caseReference, pcsCase, null);
+
+        return pcsCase.getHearing();
+    }
+
+    private static HearingEntity cancelledHearing(String cancellationReasonKey, String cancellationReason) {
+        return HearingEntity.builder()
+            .id(1)
+            .type(HearingType.APPLICATION)
+            .hearingDate(LocalDateTime.of(2026, 8, 3, 14, 30))
+            .durationDays(0)
+            .durationHours(1)
+            .durationMinutes(30)
+            .caseManagementCancellationReasonKey(cancellationReasonKey)
+            .cancellationReason(cancellationReason)
+            .build();
     }
 
     @Test

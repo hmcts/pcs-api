@@ -562,7 +562,7 @@ public class HearingService {
             .issueNotice(hearing.getIssueNotice())
             .isWithoutNotice(hearing.getIsWithoutNotice())
             .additionalInformation(hearing.getAdditionalInformation())
-            .cancellationReason(hearing.getCancellationReason())
+            .cancellationReason(resolveCancellationReason(hearing))
             .build();
     }
 
@@ -573,6 +573,19 @@ public class HearingService {
     private HearingType resolveHearingType(HearingEntity hearing) {
         return HearingType.fromMrdKey(hearing.getHearingTypeKey())
             .orElseGet(hearing::getType);
+    }
+
+    /**
+     * Resolves the cancellation reason from the MRD key ({@code case_management_cancellation_reason_key}), set by the
+     * manage hearing R2 cancel screen, as its label. Falls back to the legacy free-text {@code cancellation_reason}
+     * column when there is no key or it is not found.
+     */
+    private String resolveCancellationReason(HearingEntity hearing) {
+        String key = hearing.getCaseManagementCancellationReasonKey();
+        if (key == null) {
+            return hearing.getCancellationReason();
+        }
+        return hearingRepository.findCancellationReasonLabel(key).orElseGet(hearing::getCancellationReason);
     }
 
     private Hearing copyHearing(Hearing hearing) {
