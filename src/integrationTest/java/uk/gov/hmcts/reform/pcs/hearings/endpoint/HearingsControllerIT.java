@@ -4,21 +4,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.service.api.HmcHearingApi;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,32 +25,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.hmcts.reform.pcs.hearings.constants.HearingConstants.SERVICE_AUTHORIZATION;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 class HearingsControllerIT extends AbstractPostgresContainerIT {
 
     private static final String AUTH_HEADER = "Bearer token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
-    private static final String SYSTEM_USER_ID_TOKEN = "system-user-id-token";
 
     @Autowired
     private MockMvc mockMvc;
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
-    private IdamHelper idamHelper;
-
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
+    private FeatureToggleService featureToggleService;
+    @Autowired
     private HmcHearingApi hmcHearingApi;
 
     @BeforeEach
     void setUp() {
-        idamHelper.stubIdamSystemUser(authorizedClientManager, SYSTEM_USER_ID_TOKEN);
+        givenHmcIntegrationEnabled(true);
     }
 
     @Test
@@ -95,5 +85,21 @@ class HearingsControllerIT extends AbstractPostgresContainerIT {
                             .header(AUTHORIZATION, AUTH_HEADER)
                             .header(SERVICE_AUTHORIZATION, SERVICE_AUTH_HEADER))
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldReturnNotFoundWithoutCallingHmcWhenHmcIntegrationDisabled() throws Exception {
+        givenHmcIntegrationEnabled(false);
+
+        mockMvc.perform(get("/hearing/123")
+                            .header(AUTHORIZATION, AUTH_HEADER)
+                            .header(SERVICE_AUTHORIZATION, SERVICE_AUTH_HEADER))
+            .andExpect(status().isNotFound());
+
+        verifyNoInteractions(hmcHearingApi);
+    }
+
+    private void givenHmcIntegrationEnabled(boolean enabled) {
+        doReturn(enabled).when(featureToggleService).isEnabled(FeatureFlag.HMC_INTEGRATION);
     }
 }

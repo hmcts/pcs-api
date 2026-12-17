@@ -9,10 +9,10 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.DraftUpload;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UnlistedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -25,25 +25,29 @@ import uk.gov.hmcts.reform.pcs.ccd.service.document.CaseFileDocumentDeduplicatio
 import uk.gov.hmcts.reform.pcs.ccd.service.legalrepresentative.LegalRepresentativeSummaryService;
 import uk.gov.hmcts.reform.pcs.ccd.view.AlternativesToPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.AsbProhibitedConductView;
-import uk.gov.hmcts.reform.pcs.ccd.view.BundleTabView;
+import uk.gov.hmcts.reform.pcs.ccd.view.BreathingSpaceSummaryView;
+import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseFlagsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseLinkView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseNoteView;
-import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseTabView;
+import uk.gov.hmcts.reform.pcs.ccd.view.ClaimFeeView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimGroundsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimView;
 import uk.gov.hmcts.reform.pcs.ccd.view.DefendantResponseView;
 import uk.gov.hmcts.reform.pcs.ccd.view.DocumentsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.DraftResponseView;
+import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementOrderView;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.ccd.view.GenAppsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.HearingView;
 import uk.gov.hmcts.reform.pcs.ccd.view.JudicialNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.MessagesView;
+import uk.gov.hmcts.reform.pcs.ccd.view.NotificationsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
+import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PartiesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
@@ -80,7 +84,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final CaseTitleService caseTitleService;
     private final ClaimView claimView;
     private final DocumentsView documentsView;
-    private final BundleTabView bundleTabView;
+    private final CaseBundlesView caseBundlesView;
     private final TenancyLicenceView tenancyLicenceView;
     private final ClaimGroundsView claimGroundsView;
     private final RentDetailsView rentDetailsView;
@@ -108,8 +112,12 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final LegalRepresentativeSummaryService legalRepresentativeSummaryService;
     private final OrganisationService organisationService;
     private final MessagesView messagesView;
+    private final NotificationsView notificationsView;
     private final JudicialNoteView judicialNoteView;
     private final EnforcementOrderView enforcementOrderView;
+    private final ClaimFeeView claimFeeView;
+    private final BreathingSpaceSummaryView breathingSpaceSummaryView;
+    private final EnforcementEventShowConditionsView enforcementEventShowConditionsView;
 
     /**
      * Invoked by CCD to load PCS cases by reference.
@@ -137,12 +145,15 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         } else {
             caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity);
         }
+        breathingSpaceSummaryView.setCaseFields(pcsCase, caseReference);
+
         caseFileDocumentDeduplicationService.removeDocumentsAlreadyPresentInOtherCaseFields(pcsCase);
 
-        setMarkdownFields(pcsCase, hasUnsubmittedCaseData);
+        setMarkdownFields(pcsCase, caseReference, hasUnsubmittedCaseData);
         enforcementOrderMediator.handleEnforcementRequirements(submittedCase.pcsCaseEntity(), pcsCase);
 
         enforcementOrderView.setCaseFields(pcsCase, caseReference, state);
+        enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
         setDraftUploads(pcsCase, caseReference);
 
         caseFieldsView.setCaseFields(pcsCase);
@@ -186,7 +197,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         partiesView.setCaseFields(pcsCase, pcsCaseEntity);
         claimView.setCaseFields(pcsCase, pcsCaseEntity);
         documentsView.setCaseFields(pcsCase, pcsCaseEntity, organisationIdForCurrentUser);
-        bundleTabView.setCaseFields(pcsCase, pcsCaseEntity);
+        caseBundlesView.setCaseFields(pcsCase, pcsCaseEntity);
         tenancyLicenceView.setCaseFields(pcsCase, pcsCaseEntity);
         claimGroundsView.setCaseFields(pcsCase, pcsCaseEntity);
         rentDetailsView.setCaseFields(pcsCase, pcsCaseEntity);
@@ -206,10 +217,12 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         featureFlagView.setCaseFields(pcsCase);
         hearingView.setCaseFields(pcsCase, pcsCaseEntity);
         messagesView.setCaseFields(pcsCase, pcsCaseEntity);
+        notificationsView.setCaseFields(pcsCase, pcsCaseEntity);
         judicialNoteView.setCaseFields(pcsCase, pcsCaseEntity);
         legalRepresentativeSummaryService
             .handleLegalRepresentativeSummary(pcsCase, pcsCaseEntity, state, organisationIdForCurrentUser);
         draftResponseView.setCaseFields(pcsCase, pcsCaseEntity, state, organisationIdForCurrentUser);
+        claimFeeView.setCaseFields(pcsCase, pcsCaseEntity);
         return new SubmittedCase(pcsCase, pcsCaseEntity);
     }
 
@@ -240,8 +253,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     // Once a draft upload is attached to the case, CDAM asks the data store whether the user can see it, and the
     // data store looks for its document_url anywhere in the case data. Without this, every draft upload 404s.
     private void setDraftUploads(PCSCase pcsCase, long caseReference) {
-        List<ListValue<DraftUpload>> uploads = draftCaseDataService.getOwnDraftDocumentUrls(caseReference).stream()
-            .map(url -> ListValue.<DraftUpload>builder().value(new DraftUpload(url)).build())
+        List<ListValue<UnlistedDocument>> uploads = draftCaseDataService.getOwnDraftDocumentUrls(caseReference).stream()
+            .map(url -> ListValue.<UnlistedDocument>builder().value(new UnlistedDocument(url)).build())
             .toList();
         pcsCase.setDraftUploads(uploads.isEmpty() ? null : uploads);
     }
@@ -256,8 +269,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         pcsCase.setParties(mapAndWrapParties(pcsCaseEntity.getParties()));
     }
 
-    private void setMarkdownFields(PCSCase pcsCase, boolean hasUnsubmittedCaseData) {
-        pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase));
+    private void setMarkdownFields(PCSCase pcsCase, long caseReference, boolean hasUnsubmittedCaseData) {
+        pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase, caseReference));
 
         if (hasUnsubmittedCaseData) {
             pcsCase.setNextStepsMarkdown("""

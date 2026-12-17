@@ -20,7 +20,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-
 class DraftCaseJsonMergerTest {
 
     private ObjectMapper objectMapper;
@@ -89,6 +88,7 @@ class DraftCaseJsonMergerTest {
                             "allUnderlesseeOrMortgagees",
                             "allLitigationFriends",
                             "possessionClaimResponse",
+                            "citizenPossessionClaim.supportFlags",
                             "enforcementOrder.rawWarrantDetails.vulnerableAdultsChildren",
                             "xuiGenAppRequest",
                             "documentAmendDetails",
@@ -96,7 +96,7 @@ class DraftCaseJsonMergerTest {
                             "casePartiesTab",
                             "caseDetailsTab",
                             "summaryTab",
-                            "bundleTab",
+                            "caseBundles",
                             "defendantPaperResponse")
             .isEqualTo(existingCaseData);
 

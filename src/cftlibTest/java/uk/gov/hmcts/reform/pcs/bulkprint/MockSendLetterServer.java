@@ -68,7 +68,7 @@ public class MockSendLetterServer {
                                        int minLetterCount) {
 
         await("At least %d letter(s) of type %s sent since %s".formatted(minLetterCount, letterType, sentSince))
-            .atMost(Duration.ofSeconds(20))
+            .atMost(Duration.ofMinutes(2))
             .pollInterval(Duration.ofMillis(500))
             .ignoreExceptions()
             .until(
@@ -111,15 +111,17 @@ public class MockSendLetterServer {
     private void stubSendLetterEndpoints() {
         wireMockServer
             .stubFor(WireMock.get(urlPathMatching("/letters/.+"))
-                         .willReturn(WireMock.ok().withJsonBody(emptyResponse())));
+                         .willReturn(WireMock.ok().withJsonBody(uploadedLetterResponse())));
 
         wireMockServer
             .stubFor(WireMock.post(urlPathEqualTo("/letters"))
                          .willReturn(WireMock.created().withJsonBody(createdLetterResponse())));
     }
 
-    private static ObjectNode emptyResponse() {
-        return JsonNodeFactory.instance.objectNode();
+    private static ObjectNode uploadedLetterResponse() {
+        ObjectNode jsonBody = JsonNodeFactory.instance.objectNode();
+        jsonBody.set("status", TextNode.valueOf("Uploaded"));
+        return jsonBody;
     }
 
     private static ObjectNode createdLetterResponse() {

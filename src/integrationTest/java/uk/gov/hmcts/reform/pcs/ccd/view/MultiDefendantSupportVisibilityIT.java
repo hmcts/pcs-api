@@ -3,9 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -22,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.FlagRefDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -33,10 +31,9 @@ import java.util.UUID;
 
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @Transactional
 @DisplayName("Multi-defendant support visibility")
 class MultiDefendantSupportVisibilityIT extends AbstractPostgresContainerIT {
@@ -56,10 +53,10 @@ class MultiDefendantSupportVisibilityIT extends AbstractPostgresContainerIT {
     @Autowired
     private FlagRefDataRepository flagRefDataRepository;
 
-    @MockitoBean
+    @Autowired
     private SecurityContextService securityContextService;
 
-    @MockitoBean
+    @Autowired
     private OrganisationService organisationService;
 
     @Test
@@ -117,8 +114,8 @@ class MultiDefendantSupportVisibilityIT extends AbstractPostgresContainerIT {
     }
 
     private void readingAsProfessionalFrom(String organisationId) {
-        when(securityContextService.getCurrentUserId()).thenReturn(UUID.randomUUID().toString());
-        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
+        doReturn(UUID.randomUUID().toString()).when(securityContextService).getCurrentUserId();
+        doReturn(organisationId).when(organisationService).getOrganisationIdForCurrentUser();
     }
 
     private PCSCase readCase(PcsCaseEntity caseEntity) {

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
@@ -17,17 +18,21 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.BR_DELIMITER;
+
 @Component
 @RequiredArgsConstructor
 public class ClaimView {
 
     private final UploadTimestampProvider uploadTimestampProvider;
+    private final AddressFormatter addressFormatter;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         if (!pcsCaseEntity.getClaims().isEmpty()) {
@@ -39,6 +44,7 @@ public class ClaimView {
 
     private void mapBasicClaimFields(PCSCase pcsCase, ClaimEntity claim) {
         pcsCase.setClaimAgainstTrespassers(claim.getAgainstTrespassers());
+        pcsCase.setClaimMadeFor(claim.getClaimMadeFor());
         pcsCase.setClaimDueToRentArrears(claim.getDueToRentArrears());
         pcsCase.setPreActionProtocolCompleted(claim.getPreActionProtocolFollowed());
         pcsCase.setPreActionProtocolIncompleteExplanation(claim.getPreActionProtocolIncompleteExplanation());
@@ -51,6 +57,10 @@ public class ClaimView {
         pcsCase.setLanguageUsed(claim.getLanguageUsed());
         pcsCase.setWantToUploadDocuments(claim.getAdditionalDocsProvided());
         pcsCase.setIsExemptLandlord(claim.getIsExemptLandlord());
+
+        // workaround for https://hmcts.atlassian.net/browse/EXUI-5537
+        pcsCase.setFormattedPropertyAddress(
+            addressFormatter.formatMediumAddress(pcsCase.getPropertyAddress(), BR_DELIMITER));
     }
 
     private void mapComplexClaimFields(PCSCase pcsCase, ClaimEntity claim, PcsCaseEntity pcsCaseEntity) {
@@ -104,6 +114,9 @@ public class ClaimView {
                                                    .label(claim.getClaimantType().getLabel())
                                                    .build())
                                         .build());
+        }
+        if (claim.isPrivateLandlordClaim()) {
+            pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
         }
 
     }

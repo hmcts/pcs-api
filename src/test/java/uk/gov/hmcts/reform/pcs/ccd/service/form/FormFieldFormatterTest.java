@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatGbp;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatLongDate;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatLongDateWelsh;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatOrdinalDate;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatShortTime;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatUkDate;
@@ -42,6 +43,13 @@ class FormFieldFormatterTest {
     void formatsLongDate() {
         assertThat(formatLongDate(LocalDate.of(2024, 1, 10))).isEqualTo("10 January 2024");
         assertThat(formatLongDate(null)).isNull();
+    }
+
+    @Test
+    void formatsLongDateWithWelshMonthNames() {
+        assertThat(formatLongDateWelsh(LocalDate.of(2026, 1, 28))).isEqualTo("28 Ionawr 2026");
+        assertThat(formatLongDateWelsh(LocalDate.of(2026, 12, 1))).isEqualTo("1 Rhagfyr 2026");
+        assertThat(formatLongDateWelsh(null)).isNull();
     }
 
     @Test

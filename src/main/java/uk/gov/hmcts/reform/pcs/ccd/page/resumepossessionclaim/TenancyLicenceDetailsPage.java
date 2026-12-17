@@ -13,13 +13,17 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ConditionalDocumentUpload;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordTenancyAnswersCleaner;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.TenancyRules;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.TENANCY_LICENCE_DOCUMENT_REQUIRED;
 
 @Component
@@ -28,13 +32,16 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
     private final Clock ukClock;
     private final TextAreaValidationService textAreaValidationService;
     private final FileUploadValidationService fileUploadValidationService;
+    private final PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
 
     public TenancyLicenceDetailsPage(@Qualifier("ukClock") Clock ukClock,
                                 TextAreaValidationService textAreaValidationService,
-                                FileUploadValidationService fileUploadValidationService) {
+                                FileUploadValidationService fileUploadValidationService,
+                                PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner) {
         this.ukClock = ukClock;
         this.textAreaValidationService = textAreaValidationService;
         this.fileUploadValidationService = fileUploadValidationService;
+        this.privateLandlordTenancyAnswersCleaner = privateLandlordTenancyAnswersCleaner;
     }
 
     @Override
@@ -48,12 +55,12 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
                <h2 class="govuk-heading-m">Tenancy or licence type</h2>
                """)
             .complex(PCSCase::getTenancyLicenceDetails)
-                .mandatory(
-                    TenancyLicenceDetails::getTypeOfTenancyLicence
-                )
+                .mandatory(TenancyLicenceDetails::getTypeOfTenancyLicence, NOT_PRIVATE_LANDLORD)
+                .mandatory(TenancyLicenceDetails::getPrivateLandlordTypeOfTenancyLicence, PRIVATE_LANDLORD)
                 .mandatory(
                     TenancyLicenceDetails::getDetailsOfOtherTypeOfTenancyLicence,
                     "tenancy_TypeOfTenancyLicence=\"OTHER\""
+                        + " OR tenancy_PrivateLandlordTypeOfTenancyLicence=\"OTHER\""
                 )
             .done()
             .label("tenancyLicenceDetails-date-section", """
@@ -66,7 +73,7 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
             .label("tenancyLicenceDetails-doc-section", "---")
             .complex(PCSCase::getTenancyLicenceDetails)
                 .mandatory(TenancyLicenceDetails::getHasCopyOfTenancyLicence)
-                .optional(
+                .mandatory(
                     TenancyLicenceDetails::getTenancyLicenceDocuments,
                     "tenancy_HasCopyOfTenancyLicence=\"YES\""
                 )
@@ -86,7 +93,7 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
         LocalDate currentDate = LocalDate.now(ukClock);
 
         // Validate tenancy licence date
-        if (tenancyLicenceDate != null && !tenancyLicenceDate.isBefore(currentDate)) {
+        if (!TenancyRules.startDate("tenancyLicenceDate", tenancyLicenceDate, currentDate).isEmpty()) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .errorMessageOverride("Date the tenancy or licence began must be in the past")
             .build();
@@ -123,6 +130,12 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
 
         if (!validationErrors.isEmpty()) {
             return textAreaValidationService.createValidationResponse(caseData, validationErrors);
+        }
+
+        if (caseData.isPrivateLandlordCase() && tenancyLicenceDetails != null) {
+            privateLandlordTenancyAnswersCleaner.clearAnswersNotAskedFor(caseData);
+        } else if (tenancyLicenceDetails != null) {
+            tenancyLicenceDetails.setPrivateLandlordTypeOfTenancyLicence(null);
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()

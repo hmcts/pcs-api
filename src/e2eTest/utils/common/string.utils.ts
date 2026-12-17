@@ -6,10 +6,12 @@ export function escapeForRegex(s: string): string {
 }
 
 /**
- * Returns a RegExp that matches the exact text with optional leading/trailing whitespace.
+ * Matches `text` the way toHaveText does: outer whitespace ignored, inner runs collapsed. `text`
+ * is trimmed because page data can carry a trailing space that would become a mandatory literal.
  */
 export function exactTextWithOptionalWhitespaceRegex(text: string): RegExp {
-  return new RegExp('^\\s*' + escapeForRegex(text) + '\\s*$');
+  const collapsed = text.trim().split(/\s+/).map(escapeForRegex).join('\\s+');
+  return new RegExp('^\\s*' + collapsed + '\\s*$');
 }
 
 export function generateRandomString(length: string | number): string {
@@ -32,8 +34,7 @@ export function stringToCamelCase(input: string): string {
 /**
  * Returns a formatted British standard time
  */
-export function getCurrentBSTTime(): string {
-  const now = new Date();
+export function getCurrentBSTTime(now: Date = new Date()): string {
 
   const day = now.toLocaleString("en-GB", {
     timeZone: "Europe/London",
@@ -61,6 +62,21 @@ export function getCurrentBSTTime(): string {
   const currentTime = `${day} ${month} ${year}, ${time}`.replace(/am|pm/i,match => match.toUpperCase());
 
   return currentTime;
+}
+
+/**
+ * Returns every BST time (to the minute, e.g. "9 Dec 2026, 4:35 PM") between start and end inclusive.
+ * Useful for asserting UI timestamps that may roll over to the next minute during a test.
+ */
+export function getBSTMinutesBetween(start: Date, end: Date = new Date()): string[] {
+  const times: string[] = [];
+  const cursor = new Date(start);
+  cursor.setSeconds(0, 0);
+  while (cursor.getTime() <= end.getTime()) {
+    times.push(getCurrentBSTTime(cursor).replace(/(\d{1,2}:\d{2}):\d{2}/, '$1'));
+    cursor.setMinutes(cursor.getMinutes() + 1);
+  }
+  return times;
 }
 
 /* convert YYY-MM-DD to DD/MM/YYYY format or DD MONTH YYYY */

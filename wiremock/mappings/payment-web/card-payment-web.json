@@ -5,7 +5,12 @@
   },
   "response": {
     "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
     "bodyFileName": "payment-web/card-payment-web.tmpl.html",
-    "transformers": ["response-template"]
+    "transformers": [
+      "response-template"
+    ]
   }
 }

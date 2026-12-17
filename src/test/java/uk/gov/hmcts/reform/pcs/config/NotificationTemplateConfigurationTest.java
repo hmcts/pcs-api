@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -37,6 +38,19 @@ public class NotificationTemplateConfigurationTest {
         String result = config.getTemplateId(TEST_EMAIL_TEMPLATE);
 
         assertEquals(LEGACY_TEMPLATE_ID, result);
+    }
+
+    @Test
+    void shouldTreatABlankOrMissingTemplateAsNotConfigured() {
+        config.setTemplates(Map.of("response-no-counterclaim", RELEASE_TEMPLATE_ID, "hearing-change-notice", ""));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+
+        assertTrue(config.isConfigured(TEST_EMAIL_TEMPLATE));
+        assertFalse(config.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE));
+        assertFalse(config.isConfigured(EmailTemplate.NOTICE_OF_HEARING));
+
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+        assertFalse(config.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE));
     }
 
     @Test

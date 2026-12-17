@@ -48,7 +48,7 @@ export const enforcementApplication = {
   },
   yesRadioOptionHidden: `Yes`,
   noRadioOptionHidden: `No`,
-  errorErrorMessageHeader: `Errors`,
+  errorErrorMessageHeader: `The event could not be created`,
   errMessageDynamic: `You cannot continue with this application because your application to transfer to the High Court was unsuccessful`,
   claimTransferredToHighCourtQuestionHidden: `PRAWF DROS DRO YN UNIG - A yw'r hawliad wedi'i drosglwyddo i'r Uchel Lys?`,
   genAppSuccessfulQuestionHidden: `TEMPORARY TEST ONLY – was the general application to transfer to the High Court successful?`

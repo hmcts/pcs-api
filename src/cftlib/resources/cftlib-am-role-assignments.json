@@ -18,35 +18,8 @@
     ]
   },
   {
-    "email": "citizen@pcs.com",
-    "id": "355fe639-be35-3723-b802-c91d3a9372e7",
-    "roleAssignments": [
-      {
-        "roleType": "ORGANISATION",
-        "roleName": "citizen",
-        "grantType": "STANDARD",
-        "roleCategory": "CITIZEN",
-        "classification": "PUBLIC",
-        "readOnly": false,
-        "attributes": {
-        },
-        "authorisations": []
-      },
-      {
-        "roleType": "CASE",
-        "roleName": "idam:caseworker-pcs-solicitor",
-        "grantType": "SPECIFIC",
-        "roleCategory": "PROFESSIONAL",
-        "classification": "RESTRICTED",
-        "readOnly": false,
-        "attributes": { "caseType": "PCS", "jurisdiction": "PCS" },
-        "authorisations": []
-      }
-    ]
-  },
-  {
-    "email": "pcs-solicitor1@test.com",
-    "id": "f6484bbb-c10e-319b-ab8d-14361a7d2a23",
+    "email": "pcs-solicitor1@example.com",
+    "id": "4a735278-ac87-3813-90da-8f707bcb312f",
     "roleAssignments": [
       {
         "roleType": "ORGANISATION",
@@ -142,6 +115,34 @@
       {
         "roleType": "ORGANISATION",
         "roleName": "task-supervisor",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "substantive": "N",
+          "primaryLocation": "20262",
+          "jurisdiction": "PCS",
+          "region": "1"
+        }
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-manager",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "substantive": "N",
+          "primaryLocation": "20262",
+          "jurisdiction": "PCS",
+          "region": "1"
+        }
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-viewer",
         "grantType": "STANDARD",
         "roleCategory": "ADMIN",
         "classification": "PUBLIC",

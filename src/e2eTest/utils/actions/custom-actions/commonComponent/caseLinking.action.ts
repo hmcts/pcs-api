@@ -87,8 +87,10 @@ export class CaseLinking implements IAction {
 
   private async canLinkCases(option: actionData, page: Page): Promise<void> {
     if (option === 'yes') {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.linkCaseEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.linkCaseEvent,
+        nextPage: beforeYouStart.mainHeader
+      });
       await performValidation('mainHeader', beforeYouStart.mainHeader);
       await performAction('clickButton', beforeYouStart.saveAndContinueButton);
       await performValidation('mainHeader', selectCasesToLink.mainHeader);
@@ -114,8 +116,10 @@ export class CaseLinking implements IAction {
 
   private async canManageCases(option: actionData, page: Page): Promise<void> {
     if (option == 'yes') {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.manageCaseEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.manageCaseEvent,
+        nextPage: beforeYouStart.mainHeader
+      });
       await performValidation('mainHeader', beforeYouStart.mainHeader);
       await performAction('clickButton', beforeYouStart.saveAndContinueButton);
       await performValidation('mainHeader', selectCasesToUnLink.mainHeader);

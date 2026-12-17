@@ -5,6 +5,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
+
+import java.util.List;
 
 @Builder
 @Data
@@ -170,6 +173,9 @@ public class ReasonsForPossessionTabDetails {
 
     @CCD(label = "Reasons for claiming possession under No grounds")
     private String noGrounds;
+
+    @CCD(label = "Reasons for the remaining grounds")
+    private List<ListValue<GroundReasonTabDetails>> groundReasons;
 
     @CCD(label = "Do you have any additional reasons for possession?")
     private String hasAdditionalReasons;

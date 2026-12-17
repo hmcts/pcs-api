@@ -25,7 +25,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
@@ -67,9 +66,12 @@ public class OrderEntity {
     @Column(nullable = false, updatable = false)
     private String authorIdamUserId;
 
-    /** The hearing the judge made the order for, if they made it for one; an order keeps its hearing. */
+    /**
+     * The hearing the judge made the order at, if they made it at one. The judge can change it while the order is
+     * theirs to change, as a draft or returned to them; while it is with court staff, and once issued, it keeps it.
+     */
     @ManyToOne(fetch = LAZY)
-    @JoinColumn(name = "hearing_id", updatable = false)
+    @JoinColumn(name = "hearing_id")
     private HearingEntity hearing;
 
     /** The parties court staff served the order on without notice; none means it is served on all parties. */
@@ -80,7 +82,7 @@ public class OrderEntity {
     @Setter(AccessLevel.NONE)
     private Set<PartyEntity> servedParties = new HashSet<>();
 
-    /** What the order decided about each application it covers, by application id, recorded when it is issued. */
+    /** Which applications the order disposed of or listed, by application id, recorded when it is issued. */
     @ElementCollection
     @CollectionTable(name = "order_gen_app", joinColumns = @JoinColumn(name = "order_id"))
     @MapKeyColumn(name = "gen_app_id")
@@ -110,9 +112,11 @@ public class OrderEntity {
     /** Whether the order permits a warrant or writ of restitution, recorded when it is issued. */
     private Boolean restitutionPermitted;
 
-    /** What the order says about costs, recorded when it is issued; none if it says nothing. */
-    @Enumerated(EnumType.STRING)
-    private OrderCosts costs;
+    /**
+     * Whether the order transfers enforcement of the possession order to the High Court, recorded when it is
+     * issued.
+     */
+    private Boolean highCourtEnforcement;
 
     /** The judge's name as IDAM had it when they started the order, for the order's document. */
     @Column(updatable = false)

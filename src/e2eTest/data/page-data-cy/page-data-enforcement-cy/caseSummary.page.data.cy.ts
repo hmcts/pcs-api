@@ -1,9 +1,37 @@
 export const caseSummary = {
+  title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
   mainHeader: 'Crynodeb',
   nextStepEventList: 'Cam nesaf',
+  amendRepresentativeDetails: 'Amend representative’s details',
+  linkCaseEvent: 'Link cases',
+  manageCaseEvent: 'Manage case links',
   enforceTheOrderEvent: `Gorfodi'r gorchymyn`,
+  createFlagsEvent: 'Create case flags',
+  manageFlagsEvent: 'Manage case flags',
   confirmEvictionEvent: 'Cadarnhewch y manylion troi allan',
+  enterBreathingSpaceEvent: 'Enter breathing space',
   makeAnApplication: 'Gwneud cais',
   uploadAdditionalDocuments: 'Uwchlwytho dogfennau ychwanegol',
-  go: 'Ewch'
+  addCaseNote: 'Add a case note',
+  go: 'Ewch',
+  HistoryTab: 'History',
+  linkedCasesTab: 'Linked Cases',
+  linkedCasesHeader: 'Linked cases',
+  serviceRequestTab: 'Service Request',
+  requestSupport: 'Request support',
+  manageSupport: 'Manage support',
+  reviewSupport: 'Review support request',
+  manageDocuments:{
+    amend : 'Manage documents: Amend',
+    upload : 'Manage documents: Upload'
+  },
+  addReviewDates: 'Add review date',
+  changeCaseState: 'Change case state',
+  enterAGenApp: 'Enter a general application',
+  manageParties: 'Manage parties',
+  manageHearing: 'Manage hearing',
+  deleteDraftApplicationEvent: 'Delete draft application',
+  resumeDraftApplicationEvent: 'Resume draft application',
+  deleteDraftResponse: 'Delete draft response',
+  addJudicialNote: 'Add a judicial note'
 }

@@ -1,14 +1,12 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
@@ -23,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.postalClaimants;
 
 /**
  * Selects gen-app envelopes per recipient. Issued with-notice defendant self-serve GAs (made through
@@ -52,11 +51,10 @@ public class GenAppPackSelector {
             return List.of();
         }
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);
         List<PartyEntity> candidateParties = new ArrayList<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
-            candidateParties.addAll(claimants);
+            candidateParties.addAll(postalClaimants(claim));
         }
         candidateParties.addAll(defendants);
         if (candidateParties.isEmpty()) {
@@ -65,6 +63,7 @@ public class GenAppPackSelector {
 
         Set<UUID> defendantIds = defendants.stream().map(PartyEntity::getId).collect(Collectors.toSet());
 
+        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         Map<UUID, PartyRole> roleByPartyId = Stream.concat(
                 claimants.stream().map(party -> Map.entry(party.getId(), PartyRole.CLAIMANT)),
                 defendants.stream().map(party -> Map.entry(party.getId(), PartyRole.DEFENDANT)))
@@ -82,7 +81,7 @@ public class GenAppPackSelector {
             PartyEntity applicant = genApp.getParty();
             for (PartyEntity party : candidateParties) {
                 if (isExcludedRecipient(party, applicant, roleByPartyId)
-                    || !wantsPost(party) || sent.contains(key(party, document))) {
+                    || !PostalPreferences.wantsPost(party) || sent.contains(key(party, document))) {
                     continue;
                 }
                 candidates.add(new GenAppPackCandidate(
@@ -116,7 +115,7 @@ public class GenAppPackSelector {
     }
 
     private boolean isIssuedWithNoticeAndDocument(GenAppEntity genApp) {
-        return genApp.getState() == GenAppState.GEN_APP_ISSUED
+        return GenAppState.isIssued(genApp.getState())
             && genApp.getSubmissionDocument() != null
             && genApp.getWithoutNotice() != VerticalYesNo.YES;
     }
@@ -127,22 +126,10 @@ public class GenAppPackSelector {
         if (applicant != null && party.getId().equals(applicant.getId())) {
             return true;
         }
-        return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && isRepresented(party);
+        return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && PostalPreferences.isRepresented(party);
     }
 
-    private boolean isRepresented(PartyEntity party) {
-        return party.getClaimPartyOrganisationList() != null
-            && party.getClaimPartyOrganisationList().stream()
-                .anyMatch(link -> YesOrNo.YES.equals(link.getActive()));
-    }
 
-    private boolean wantsPost(PartyEntity party) {
-        ContactPreferencesEntity preferences = party.getContactPreferences();
-        if (preferences == null || preferences.getContactByPost() == null) {
-            return true;
-        }
-        return preferences.getContactByPost() != VerticalYesNo.NO;
-    }
 
     private String key(PartyEntity party, DocumentEntity document) {
         return SentPackDocuments.key(party.getId(), document.getId());

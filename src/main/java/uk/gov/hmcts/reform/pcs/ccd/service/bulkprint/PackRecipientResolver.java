@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 
@@ -27,6 +28,8 @@ public class PackRecipientResolver {
     private final ClaimPackSelector claimPackSelector;
     private final DefencePackSelector defencePackSelector;
     private final GenAppPackSelector genAppPackSelector;
+    private final HearingNoticePackSelector hearingNoticePackSelector;
+    private final OrderPackSelector orderPackSelector;
     private final RecipientAddressResolver recipientAddressResolver;
     private final DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver;
     private final AddressMapper addressMapper;
@@ -35,6 +38,8 @@ public class PackRecipientResolver {
                                  ClaimPackSelector claimPackSelector,
                                  DefencePackSelector defencePackSelector,
                                  GenAppPackSelector genAppPackSelector,
+                                 HearingNoticePackSelector hearingNoticePackSelector,
+                                 OrderPackSelector orderPackSelector,
                                  RecipientAddressResolver recipientAddressResolver,
                                  DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver,
                                  AddressMapper addressMapper) {
@@ -42,6 +47,8 @@ public class PackRecipientResolver {
         this.claimPackSelector = claimPackSelector;
         this.defencePackSelector = defencePackSelector;
         this.genAppPackSelector = genAppPackSelector;
+        this.hearingNoticePackSelector = hearingNoticePackSelector;
+        this.orderPackSelector = orderPackSelector;
         this.recipientAddressResolver = recipientAddressResolver;
         this.defenceCorrespondenceAddressResolver = defenceCorrespondenceAddressResolver;
         this.addressMapper = addressMapper;
@@ -74,13 +81,37 @@ public class PackRecipientResolver {
             .orElseGet(List::of);
     }
 
+    @Transactional(readOnly = true)
+    public List<ResolvedRecipient> resolveHearingNoticeRecipients(UUID caseId) {
+        return pcsCaseRepository.findById(caseId)
+            .map(pcsCase -> hearingNoticePackSelector.findHearingNoticePackCandidates(pcsCase).stream()
+                .map(candidate -> new ResolvedRecipient(pcsCase, candidate.recipient(),
+                    LetterType.HEARING_NOTICE_PACK, candidate.documents(),
+                    displayName(pcsCase, candidate.recipient()),
+                    correspondenceAddress(candidate.recipient(), candidate.role(), pcsCase.getPropertyAddress())))
+                .toList())
+            .orElseGet(List::of);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResolvedRecipient> resolveOrderRecipients(UUID caseId) {
+        return pcsCaseRepository.findById(caseId)
+            .map(pcsCase -> orderPackSelector.findOrderPackCandidates(pcsCase).stream()
+                .map(candidate -> new ResolvedRecipient(pcsCase, candidate.recipient(),
+                    LetterType.ORDER_PACK, candidate.documents(),
+                    displayName(pcsCase, candidate.recipient()),
+                    correspondenceAddress(candidate.recipient(), candidate.role(), pcsCase.getPropertyAddress())))
+                .toList())
+            .orElseGet(List::of);
+    }
+
     private ResolvedRecipient resolveClaimRecipient(PcsCaseEntity pcsCase, ClaimPackCandidate candidate) {
         PartyEntity recipient = candidate.party();
         PartyRole role = candidate.recipientType();
         LetterType letterType = claimLetterType(role, candidate.bilingual());
         return new ResolvedRecipient(pcsCase, recipient, letterType, candidate.documents(),
-            recipientAddressResolver.resolveDisplayName(recipient),
-            postalAddress(recipient, role, pcsCase.getPropertyAddress()));
+            displayName(pcsCase, recipient),
+            postalAddress(recipient, role, pcsCase.getPropertyAddress()), candidate.evidence());
     }
 
     private ResolvedRecipient resolveDefenceRecipient(PcsCaseEntity pcsCase, DefencePackCandidate candidate) {
@@ -88,7 +119,7 @@ public class PackRecipientResolver {
         PartyRole role = candidate.role();
         List<DocumentEntity> documents = candidate.documents();
         return new ResolvedRecipient(pcsCase, recipient, defenceLetterType(documents), documents,
-            recipientAddressResolver.resolveDisplayName(recipient),
+            displayName(pcsCase, recipient),
             correspondenceAddress(recipient, role, pcsCase.getPropertyAddress()));
     }
 
@@ -103,8 +134,13 @@ public class PackRecipientResolver {
         PartyEntity recipient = candidate.recipient();
         PartyRole role = candidate.role();
         return new ResolvedRecipient(pcsCase, recipient, LetterType.GEN_APP_PACK, candidate.documents(),
-            recipientAddressResolver.resolveDisplayName(recipient),
+            displayName(pcsCase, recipient),
             correspondenceAddress(recipient, role, pcsCase.getPropertyAddress()));
+    }
+
+    private String displayName(PcsCaseEntity pcsCase, PartyEntity recipient) {
+        String firmName = PartyDisplayMapper.clientClaimantFirmName(pcsCase, recipient);
+        return firmName != null ? firmName : recipientAddressResolver.resolveDisplayName(recipient);
     }
 
     private AddressUK correspondenceAddress(PartyEntity recipient, PartyRole role, AddressEntity propertyAddress) {

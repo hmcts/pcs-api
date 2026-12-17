@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,13 +18,17 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
+import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.Instant;
@@ -86,6 +91,11 @@ public class PcsCaseEntity {
     @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
     @Builder.Default
     @JsonManagedReference
+    private Set<EnforcementApplicationEntity> enforcementApplications = new HashSet<>();
+
+    @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
+    @Builder.Default
+    @JsonManagedReference
     private List<CaseNoteEntity> caseNotes = new ArrayList<>();
 
     @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
@@ -113,6 +123,12 @@ public class PcsCaseEntity {
     @Builder.Default
     @JsonManagedReference
     private List<DefendantResponseEntity> defendantResponses = new ArrayList<>();
+
+    @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
+    @Builder.Default
+    @JsonManagedReference
+    private Set<BreathingSpaceEntity> breathingSpaces = new HashSet<>();
+
 
     @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL, orphanRemoval = true)
     @Builder.Default
@@ -152,6 +168,11 @@ public class PcsCaseEntity {
     @UpdateTimestamp
     private LocalDateTime lastModifiedDatetime;
 
+    @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
+    @Builder.Default
+    @JsonManagedReference
+    private List<CaseNotification> caseNotifications = new ArrayList<>();
+
     public ClaimEntity getMainClaim() {
         return !claims.isEmpty() ? claims.getFirst() : null;
     }
@@ -183,6 +204,18 @@ public class PcsCaseEntity {
         genApp.setRank(rank);
         genApps.add(genApp);
         genApp.setPcsCase(this);
+    }
+
+    /**
+     * Whether the claimant made the claim themselves: its creator signed in with their own IDAM account and has
+     * no organisation. A legal representative's claim is created for their organisation.
+     */
+    @JsonIgnore
+    public boolean isCitizenClaim() {
+        return parties != null && parties.stream()
+            .filter(PartyEntity::isClaimCreator)
+            .anyMatch(creator -> StringUtils.isNotBlank(creator.getIdamId())
+                && StringUtils.isBlank(creator.getOrganisationId()));
     }
 
     public void addParty(PartyEntity party) {

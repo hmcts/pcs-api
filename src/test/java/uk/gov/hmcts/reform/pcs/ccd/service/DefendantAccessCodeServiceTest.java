@@ -12,6 +12,8 @@ import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
@@ -62,6 +64,13 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLan
 @ExtendWith(MockitoExtension.class)
 class DefendantAccessCodeServiceTest {
 
+    private static final TransactionTemplate NO_TRANSACTION = new TransactionTemplate() {
+        @Override
+        public <T> T execute(TransactionCallback<T> action) {
+            return action.doInTransaction(null);
+        }
+    };
+
     private static final String DOC_URL = "http://dm-store/documents/abc";
     private static final String WELSH_DOC_URL = "http://dm-store/documents/welsh";
 
@@ -106,7 +115,9 @@ class DefendantAccessCodeServiceTest {
             documentRepository,
             documentIdExtractor,
             accessCodeActivityLogService,
-            testAccessCodeRecorder
+            testAccessCodeRecorder,
+            new ImmediateSystemEventExecutor(),
+            NO_TRANSACTION
         );
         when(accessCodeGenerator.generateAccessCode()).thenCallRealMethod();
         lenient().when(accessCodeFormDocumentGenerator.generate(any(), any(), any(), anyString(), any(), any()))
@@ -137,7 +148,7 @@ class DefendantAccessCodeServiceTest {
 
         verify(partyAccessCodeRepo).save(accessCodeCaptor.capture());
         PartyAccessCodeEntity savedCode = accessCodeCaptor.getValue();
-        assertThat(savedCode.getPartyId()).isEqualTo(partyId);
+        assertThat(savedCode.getParty()).isSameAs(savedDoc.getParty());
         assertThat(savedCode.getRole()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(savedCode.getCode()).startsWith("ENC-");
 
@@ -200,7 +211,7 @@ class DefendantAccessCodeServiceTest {
         UUID partyId = UUID.randomUUID();
         PcsCaseEntity caseEntity = createCaseWithDefendants(partyId);
         when(pcsCaseService.loadCase(1L)).thenReturn(caseEntity);
-        when(partyAccessCodeRepo.existsByPcsCase_IdAndPartyId(caseEntity.getId(), partyId)).thenReturn(true);
+        when(partyAccessCodeRepo.existsByPcsCase_IdAndParty_Id(caseEntity.getId(), partyId)).thenReturn(true);
 
         underTest.generateForDefendant(1L, partyId, false, true);
 
@@ -397,7 +408,7 @@ class DefendantAccessCodeServiceTest {
         UUID partyId = UUID.randomUUID();
         PcsCaseEntity caseEntity = walesCaseWithDefendants(partyId);
         when(pcsCaseService.loadCase(1L)).thenReturn(caseEntity);
-        when(partyAccessCodeRepo.existsByPcsCase_IdAndPartyId(caseEntity.getId(), partyId)).thenReturn(true);
+        when(partyAccessCodeRepo.existsByPcsCase_IdAndParty_Id(caseEntity.getId(), partyId)).thenReturn(true);
 
         underTest.generateForDefendant(1L, partyId, false, true);
 
@@ -468,7 +479,9 @@ class DefendantAccessCodeServiceTest {
         UUID p2 = UUID.randomUUID();
         PcsCaseEntity caseEntity = createCaseWithDefendants(p1, p2);
         PartyAccessCodeEntity existing = mock(PartyAccessCodeEntity.class);
-        when(existing.getPartyId()).thenReturn(p1);
+        PartyEntity partyEntity = mock(PartyEntity.class);
+        when(existing.getParty()).thenReturn(partyEntity);
+        when(existing.getParty().getId()).thenReturn(p1);
         when(pcsCaseService.loadCase(2L)).thenReturn(caseEntity);
         when(partyAccessCodeRepo.findAllByPcsCase_Id(caseEntity.getId())).thenReturn(List.of(existing));
 

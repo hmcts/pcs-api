@@ -43,10 +43,10 @@ plugins {
   id 'org.flywaydb.flyway' version "$flywayVersion"
   id 'org.sonarqube' version '7.5.0.8588'
   id 'net.serenity-bdd.serenity-gradle-plugin' version "$serenityPluginVersion"
-  id 'hmcts.ccd.sdk' version '8.13.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2474'
+  id 'hmcts.ccd.sdk' version '8.20.1'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2632'
   id 'io.freefair.lombok' version '9.5.0'
-  id 'au.com.dius.pact' version '4.7.6'
+  id 'au.com.dius.pact' version '4.7.7'
   id "com.avast.gradle.docker-compose" version "0.17.21"
   /*
     Applies analysis tools including checkstyle and OWASP Dependency checker.
@@ -197,7 +197,7 @@ tasks.register('definitionTest', Test) {
   group = "verification"
   dependsOn 'generateCCDConfig'
   inputs.dir(layout.buildDirectory.dir('definitions'))
-  inputs.property('caseTypeSuffix', providers.environmentVariable('CASE_TYPE_SUFFIX').orElse(''))
+  inputs.property('caseTypeSuffix', provider { environment['CASE_TYPE_SUFFIX'] ?: '' })
   testClassesDirs = sourceSets.test.output.classesDirs
   classpath = sourceSets.test.runtimeClasspath
 
@@ -249,10 +249,11 @@ tasks.register('integration', Test) {
   systemProperty 'feature.make-order-enabled', 'true'
   // This suite uses PostgreSQL containers; background integrations run in cftlibTest.
   systemProperty 'ccd.sdk.decentralised.es-indexer.enabled', 'false'
+  // Spring 7 stops idle cached contexts and restarts them later, but the SDK's doc job worker can't be restarted.
+  systemProperty 'spring.test.context.cache.pause', 'never'
   environment 'LAUNCHDARKLY_OFFLINE', 'true'
   testClassesDirs = sourceSets.integrationTest.output.classesDirs
   classpath = sourceSets.integrationTest.runtimeClasspath
-  maxHeapSize = '1g'
   failFast = true
 }
 
@@ -296,6 +297,14 @@ tasks.register('runE2eTests', Exec) {
     dependsOn yarnInstall
     workingDir = file("${project.projectDir}/src/e2eTest")
     def suite = System.getenv('E2E_SUITE') ?: 'pr'
+    if (System.getenv('BRANCH_NAME') == 'master' && System.getenv('ENVIRONMENT_NAME') == 'aat'
+        && System.getenv('CASE_TYPE_SUFFIX') == 'staging') {
+        def stagingUrl = System.getenv('TEST_URL')
+        if (!stagingUrl?.trim()) {
+            throw new GradleException('TEST_URL is required for the master AAT staging E2E suite')
+        }
+        environment 'CASE_API_URL', stagingUrl
+    }
     commandLine 'yarn', "test:${suite}"
 }
 
@@ -347,10 +356,6 @@ def getCheckedOutGitCommitHash() {
   }.standardOutput.asText.map { it.trim() }.get()
 }
 
-// integration and cftlibTest run in GitHub Actions on CI (see .github/workflows/integration-tests.yml).
-// Unset means they stay wired into check, so a local ./gradlew check still runs everything.
-def integrationTestsEnabled = System.getenv('INTEGRATION_TESTS_ENABLED') != 'false'
-
 jacoco {
   toolVersion = '0.8.16'
 }
@@ -367,14 +372,11 @@ jacocoTestReport {
 }
 
 tasks.named('sonarqube') {
-  // PR checks skip integration, but Sonar needs its coverage before generating the report.
   dependsOn integration, jacocoTestReport
 }
 
-if (integrationTestsEnabled) {
-  tasks.named('check') {
-    dependsOn integration
-  }
+tasks.named('check') {
+  dependsOn integration
 }
 
 sonarqube {
@@ -398,6 +400,7 @@ sonarqube {
       // Covered by MakeOrderIT, which runs in the integration suite rather than before this scan.
       "**/uk/gov/hmcts/reform/pcs/ccd/event/order/**/*.java"
     property "sonar.cpd.exclusions", "**/uk/gov/hmcts/reform/pcs/ccd/entity/enforcetheorder/WarrantEntity.java," +
+      "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/WarrantDetails," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/StatementOfTruthDetails.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/genapp/*.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/documentamend/DocumentAmendDetails.java," +
@@ -418,11 +421,11 @@ repositories {
 
 ext {
   log4JVersion = "2.26.1"
-  logbackVersion = "1.6.6"
+  logbackVersion = "1.6.8"
   testcontainersVersion = "2.0.5"
   springFrameworkBootVersion = "4.1.2"
   kotlinVersion = "2.4.21"
-  springCloudVersion = "2025.1.4"
+  springCloudVersion = "2025.1.5"
   lombokVersion = "1.18.48"
   pactVersion = "4.7.7"
   tomcatEmbedVersion = "11.0.27"
@@ -459,6 +462,10 @@ ext['json-path.version'] = '3.0.0'
 
 dependencies {
   constraints {
+    implementation("tools.jackson:jackson-bom:$jackson3Version")
+    implementation("tools.jackson.core:jackson-databind:$jackson3Version")
+    implementation("tools.jackson.core:jackson-core:$jackson3Version")
+    implementation("org.apache.qpid:proton-j:0.35.0")
     implementation("io.cucumber:cucumber-core:$cucumberVersion")
     implementation("io.cucumber:cucumber-java:$cucumberVersion")
     implementation("io.cucumber:cucumber-junit:$cucumberVersion")
@@ -479,8 +486,10 @@ dependencies {
 
 dependencies {
   implementation 'com.github.hmcts:decentralised-runtime'
-  implementation 'com.github.hmcts:document-bundling'
+  implementation 'com.github.hmcts:doc-toolkit'
+  implementation 'com.github.hmcts:job-utils'
   implementation 'com.github.hmcts:ccd-runtime-indexing'
+  implementation 'com.github.hmcts:bank-holidays'
 
   implementation(group: 'org.springframework.boot', name: 'spring-boot-starter-webmvc', version: springFrameworkBootVersion) {
     exclude group: 'org.springframework.boot', module: 'spring-boot-starter-jackson'
@@ -506,11 +515,11 @@ dependencies {
   implementation group: 'org.springdoc', name: 'springdoc-openapi-starter-webmvc-ui', version: '3.1.1'
   implementation group: 'uk.gov.service.notify', name: 'notifications-java-client', version: '6.2.1-RELEASE'
   implementation group: 'org.modelmapper', name: 'modelmapper', version: '3.2.8'
-  implementation group: 'org.apache.httpcomponents.client5', name: 'httpclient5', version: '5.6.5'
+  implementation group: 'org.apache.httpcomponents.client5', name: 'httpclient5', version: '5.6.6'
 
   implementation group: 'io.opentelemetry', name: 'opentelemetry-api', version: '1.67.0'
   implementation group: 'io.opentelemetry', name: 'opentelemetry-context', version: '1.67.0'
-  implementation group: 'io.opentelemetry.semconv', name: 'opentelemetry-semconv', version: '1.43.0'
+  implementation group: 'io.opentelemetry.semconv', name: 'opentelemetry-semconv', version: '1.45.0'
 
   implementation group: 'com.github.hmcts.java-logging', name: 'logging', version: '8.0.0'
   implementation group: 'com.github.hmcts', name: 'core-case-data-store-client', version: '5.4.0'
@@ -538,12 +547,13 @@ dependencies {
   implementation group: 'org.apache.logging.log4j', name: 'log4j-to-slf4j', version: log4JVersion
   implementation group: 'ch.qos.logback', name: 'logback-classic', version: logbackVersion
   implementation group: 'ch.qos.logback', name: 'logback-core', version: logbackVersion
-  implementation group: 'org.postgresql', name: 'postgresql', version: '42.7.14'
-  implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '6.0.1'
+  implementation group: 'org.postgresql', name: 'postgresql', version: '42.7.15'
+  implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '6.1.2'
   implementation group: 'io.pebbletemplates', name: 'pebble', version: '4.1.3'
   implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
   implementation group: 'commons-fileupload', name: 'commons-fileupload', version: '1.6.0'
   implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.20.0'
+  implementation group: 'org.jsoup', name: 'jsoup', version: '1.24.1'
   implementation group: 'org.projectlombok', name: 'lombok', version: lombokVersion
   implementation group: 'com.github.kagkarlsson', name: 'db-scheduler-spring-boot-starter', version: '16.12.0'
   implementation group: 'org.apache.tomcat.embed', name: 'tomcat-embed-core', version: tomcatEmbedVersion
@@ -556,6 +566,9 @@ dependencies {
   implementation('com.azure:azure-identity') {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
+  implementation('com.azure:azure-messaging-servicebus') {
+    exclude group: 'com.azure', module: 'azure-core-http-netty'
+  }
   implementation 'com.azure:azure-core-http-jdk-httpclient'
   annotationProcessor group: 'org.projectlombok', name: 'lombok', version: lombokVersion
 
@@ -563,9 +576,9 @@ dependencies {
   testImplementation group: 'com.github.hmcts', name: 'fortify-client', version: '1.4.10', classifier: 'all'
   testImplementation group: 'org.instancio', name: 'instancio', version: '5.6.0'
   testImplementation group: 'com.auth0', name: 'java-jwt', version: '4.6.2'
-  testImplementation group: 'org.wiremock', name: 'wiremock-standalone', version: '3.13.2'
+  testImplementation group: 'org.wiremock', name: 'wiremock-standalone', version: '3.13.3'
 
-  implementation(group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.12_CCD-8388') {
+  implementation(group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.13_CCD-7762') {
     exclude group: 'org.apache.commons', module: 'commons-compress'
     exclude group: 'com.google.guava', module: 'guava'
     exclude group: 'org.apache.poi', module: 'poi-ooxml'
@@ -649,7 +662,7 @@ tasks.register('migratePostgresDatabase', FlywayMigrateTask) {
 
 project.tasks.named("generateCCDConfig") {
   // the suffix changes the output directory, so a change must rerun the generator
-  inputs.property('caseTypeSuffix', providers.environmentVariable('CASE_TYPE_SUFFIX').orElse(''))
+  inputs.property('caseTypeSuffix', provider { environment['CASE_TYPE_SUFFIX'] ?: '' })
   // random port, so generating never clashes with a running pcs-api or bootWithCCD
   environment 'SERVER_PORT', '0'
   environment 'SPRING_PROFILES_ACTIVE', 'config-gen'
@@ -710,7 +723,7 @@ tasks.withType(CftlibExec).configureEach {
 
   // ExUI config overrides
   environment 'XUI_JURISDICTIONS', 'PCS'
-  environment 'XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal'
+  environment 'XUI_DOCUMENTS_API_V2', System.getenv('XUI_DOCUMENTS_API_V2') ?: 'http://host.docker.internal:4455'
   // Point XUI's common data (case-linking reason codes) at the local wiremock stub
   environment 'SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083'
   environment 'STAFF_SUPPORTED_JURISDICTIONS', 'PCS'
@@ -739,6 +752,15 @@ tasks.withType(CftlibExec).configureEach {
   environment 'TASK_MANAGEMENT_EXCLUSIVE_CLIENTS', 'wa_task_management_api,wa_task_monitor,wa_case_event_handler,wa_workflow_api,camunda_bpm,camunda_local'
   environment 'ROLE_ASSIGNMENT_S2S_AUTHORISED_SERVICES', 'am_role_assignment_service,am_org_role_mapping_service,am_role_assignment_refresh_batch,wa_task_management_api,wa_task_configuration_api,xui_webapp,aac_manage_case_assignment,ccd_data,wa_task_monitor,wa_case_event_handler,pcs_api'
 
+  // Hearings tab: cftlib starts XUI with an empty environment and only passes on variables
+  // prefixed RSE_LIB_XUI_ENV_ (prefix stripped). PREVIEW_DEPLOYMENT_ID makes XUI use its
+  // preview hearings config, which includes PCS; the prod config it falls back to does not.
+  environment 'RSE_LIB_XUI_ENV_PREVIEW_DEPLOYMENT_ID', 'local'
+  environment 'RSE_LIB_XUI_ENV_HEARINGS_JURISDICTIONS', 'PCS'
+  environment 'RSE_LIB_XUI_ENV_SERVICES_HEARINGS_CASETYPES_PCS', 'PCS'
+  environment 'RSE_LIB_XUI_ENV_SERVICES_HEARINGS_COMPONENT_API_PCS', 'http://host.docker.internal:3206'
+  environment 'XUI_SERVICES_HMC_HEARINGS_COMPONENT_API', 'http://host.docker.internal:8083'
+  
   if (System.getenv("LOCAL_DOC_SERVICES") == "true") {
     // ExUI overrides, passed through by Cftlib docker compose
     environment 'XUI_DOCUMENTS_API_V2', 'http://host.docker.internal:4455'
@@ -774,12 +796,22 @@ cftlibTest {
   // Use wiremock spun up by tests (9400) for email and bulk print, so it is isolated and can be queried easily
   environment 'NOTIFY_URL', 'http://localhost:9400'
   environment 'SEND_LETTER_URL', 'http://localhost:9400'
+  // ...and for Docmosis, which converts office documents for bulk print
+  environment 'DOCMOSIS_CONVERT_ENDPOINT', 'http://localhost:9400/rs/convert'
+  environment 'DOCMOSIS_ACCESS_KEY', 'cftlib-docmosis-key'
 
   // Also use wiremock spun up by tests (9400) for doc generation so we can more easily stub dynamic PDF placeholders
   environment 'DOCMOSIS_RENDER_ENDPOINT', 'http://localhost:9400/api/render'
 
+  // The judges' case bundle is rendered in the background through CDAM (CaseBundleTest)
+  environment 'CASE_BUNDLE_ENABLED', 'true'
+  environment 'CASE_BUNDLE_WORKER_ENABLED', 'true'
+  systemProperty 'feature.case-bundle-view-enabled', 'true'
+
   // Override feature flags for tests
-  systemProperty 'feature.bulk-print-enabled', 'true'
+  systemProperty 'feature.private-landlord-make-a-claim-enabled', 'true'
+  // ...and on the print-ready letter, which bulk print 2 switches on
+  systemProperty 'feature.bulk-print-2-enabled', 'true'
   // Covering letters in defence/gen-app packs are gated on release 1.4
   systemProperty 'feature.release-1.4-enabled', 'true'
 
@@ -799,9 +831,17 @@ tasks.register('e2eTest') {
 }
 
 
-// Ensure a local check covers Cftlib dev & test. See integrationTestsEnabled above.
-if (integrationTestsEnabled) {
-  check.dependsOn cftlibTest
+check.dependsOn cftlibTest
+
+// Jenkins runs these tests while its deploy track sets these variables for the whole build, so the tests ignore them.
+// Generating definitions on their own, as Jenkins does before importing them, still uses them.
+gradle.taskGraph.whenReady { graph ->
+  def localTests = [test, integration, definitionTest, cftlibTest]
+  if (localTests.any { graph.hasTask(it) }) {
+    (localTests + generateCCDConfig).each { task ->
+      ['CASE_API_URL', 'CASE_TYPE_SUFFIX', 'SHUTTER_SERVICE'].each { task.environment.remove(it) }
+    }
+  }
 }
 
 // Add wiremock docker compose dependency
@@ -833,6 +873,10 @@ composeUp.doFirst {
 
 tasks.named("processIntegrationTestResources") {
   duplicatesStrategy = 'include'
+  // Shared with the unit tests, which own the file
+  from('src/test/resources') {
+    include 'citizenclaim/**'
+  }
 }
 
 tasks.named("processContractTestResources") {

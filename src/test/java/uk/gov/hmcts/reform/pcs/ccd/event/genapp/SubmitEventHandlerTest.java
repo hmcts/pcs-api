@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
@@ -47,7 +48,9 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,6 +66,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.GEN_APP_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.PENDING_GEN_APP_ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.GEN_APP_ISSUE;
 
 
@@ -132,8 +136,10 @@ class SubmitEventHandlerTest {
             given(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).willReturn(pcsCaseEntity);
         }
 
-        @Test
-        void shouldCreateGenAppWithCaseDataAndClaimantParty() {
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = "<ol><li>The hearing is adjourned.</li></ol>")
+        void shouldCreateGenAppWithCaseDataAndOptionalDraftWording(String wording) {
             // Given
             UUID claimantPartyId = UUID.randomUUID();
             PartyEntity claimantParty = mock(PartyEntity.class);
@@ -141,6 +147,7 @@ class SubmitEventHandlerTest {
             XuiGenAppRequest genAppRequest = XuiGenAppRequest.builder()
                 .applicationType(GenAppType.SET_ASIDE)
                 .applicantPartyId(claimantPartyId.toString())
+                .draftOrderWording(wording)
                 .build();
 
             when(partyService.getPartyEntityById(claimantPartyId, TEST_CASE_REFERENCE))
@@ -159,6 +166,7 @@ class SubmitEventHandlerTest {
             underTest.submit(eventPayload(caseData));
 
             // Then
+            assertThat(genAppRequest.getDraftOrderWording()).isEqualTo(wording);
             verify(genAppService)
                 .createGenAppEntity(genAppRequest, pcsCaseEntity, claimantParty, PENDING_GEN_APP_ISSUED);
         }
@@ -380,6 +388,73 @@ class SubmitEventHandlerTest {
             verify(notificationService).sendGenAppReceivedEmail(genAppEntity);
             verify(genAppWaTaskService).createReviewGenAppTask(TEST_CASE_REFERENCE, genAppEntity);
             verify(genAppWaTaskService).createTranslationTaskForGenApp(genAppEntity);
+        }
+
+        @Test
+        void shouldLetACitizenNameTheirOwnPartyAsTheApplicant() {
+            // Given
+            stubCitizen();
+            PartyEntity ownParty = PartyEntity.builder().id(UUID.randomUUID()).idamId(CURRENT_USER_ID).build();
+            when(pcsCaseEntity.getParties()).thenReturn(Set.of(ownParty));
+            when(partyService.getPartyEntityById(ownParty.getId(), TEST_CASE_REFERENCE)).thenReturn(ownParty);
+            XuiGenAppRequest genAppRequest = applicationNaming(ownParty);
+            stubNoApplicationFee(genAppRequest);
+            stubCreateGenAppEntity(genAppRequest, pcsCaseEntity, ownParty);
+
+            // When
+            underTest.submit(eventPayload(PCSCase.builder().xuiGenAppRequest(genAppRequest).build()));
+
+            // Then
+            verify(genAppService).createGenAppEntity(genAppRequest, pcsCaseEntity, ownParty, GEN_APP_ISSUED);
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void shouldRefuseACitizenNamingAPartyThatIsNotTheirsAsTheApplicant(boolean someoneElses) {
+            // Given
+            stubCitizen();
+            PartyEntity party = PartyEntity.builder()
+                .id(UUID.randomUUID())
+                .idamId(someoneElses ? UUID.randomUUID().toString() : CURRENT_USER_ID)
+                .removed(!someoneElses)
+                .build();
+            when(pcsCaseEntity.getParties()).thenReturn(Set.of(party));
+
+            // When
+            SubmitResponse<State> response = underTest.submit(
+                eventPayload(PCSCase.builder().xuiGenAppRequest(applicationNaming(party)).build()));
+
+            // Then
+            assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+            verifyNoInteractions(genAppService, partyService);
+        }
+
+        @Test
+        void shouldRefuseACitizenNamingAPartyOnAnotherCaseAsTheApplicant() {
+            // Given
+            stubCitizen();
+            when(pcsCaseEntity.getParties()).thenReturn(Set.of());
+            PartyEntity otherCaseParty = PartyEntity.builder().id(UUID.randomUUID()).idamId(CURRENT_USER_ID).build();
+
+            // When
+            SubmitResponse<State> response = underTest.submit(
+                eventPayload(PCSCase.builder().xuiGenAppRequest(applicationNaming(otherCaseParty)).build()));
+
+            // Then
+            assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+            verifyNoInteractions(genAppService, partyService);
+        }
+
+        private void stubCitizen() {
+            given(securityContextService.getCurrentUserDetails())
+                .willReturn(UserInfo.builder().name(CURRENT_USER_FULL_NAME).roles(List.of("citizen")).build());
+        }
+
+        private static XuiGenAppRequest applicationNaming(PartyEntity applicant) {
+            return XuiGenAppRequest.builder()
+                .applicationType(GenAppType.ADJOURN)
+                .applicantPartyId(applicant.getId().toString())
+                .build();
         }
 
         @Test
