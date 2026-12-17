@@ -250,7 +250,7 @@ public class BulkPrintService {
         return pdfMerger.merge(pdfs);
     }
 
-    // Blank forms follow every document; each Welsh form follows its English one.
+    // Blank forms always go last, however many documents come before them; each Welsh form follows its English one.
     private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
                                LetterType letterType) {
         if (letterType == LetterType.DEFENDANT_CLAIM_PACK) {

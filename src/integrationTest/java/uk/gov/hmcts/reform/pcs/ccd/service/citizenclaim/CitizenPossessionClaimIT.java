@@ -947,9 +947,11 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("An issued citizen claim posts each defendant the claim form, the uploads and their access code, "
+    @DisplayName("An issued citizen claim posts each defendant their access code, the claim form and the uploads, "
         + "and posts the claimant nothing")
     void shouldPostTheCitizenClaimPackToDefendantsOnly() throws Exception {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE);
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
@@ -972,10 +974,12 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(recipients).hasSize(defendants.size()).allSatisfy(recipient -> {
             assertThat(recipient.letterType()).isEqualTo(LetterType.DEFENDANT_CLAIM_PACK);
-            assertThat(recipient.documents()).extracting(DocumentEntity::getType).containsExactly(
-                DocumentType.CLAIM, DocumentType.TENANCY_AGREEMENT, DocumentType.POSSESSION_NOTICE,
-                DocumentType.OTHER, DocumentType.DEFENDANT_ACCESS_CODE);
-            assertThat(recipient.documents().getLast().getParty().getId()).isEqualTo(recipient.recipient().getId());
+            assertThat(recipient.documents().getFirst().getType()).isEqualTo(DocumentType.DEFENDANT_ACCESS_CODE);
+            assertThat(recipient.documents().getFirst().getParty().getId())
+                .isEqualTo(recipient.recipient().getId());
+            assertThat(recipient.documents()).extracting(DocumentEntity::getType).containsExactlyInAnyOrder(
+                DocumentType.DEFENDANT_ACCESS_CODE, DocumentType.CLAIM, DocumentType.TENANCY_AGREEMENT,
+                DocumentType.POSSESSION_NOTICE, DocumentType.OTHER);
         });
         assertThat(recipients).extracting(recipient -> recipient.recipient().getId())
             .containsExactlyInAnyOrderElementsOf(defendants.stream().map(PartyEntity::getId).toList());

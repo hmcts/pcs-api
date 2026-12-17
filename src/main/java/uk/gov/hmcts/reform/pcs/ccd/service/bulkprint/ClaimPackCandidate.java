@@ -9,17 +9,17 @@ import java.util.List;
 /**
  * One envelope to post: the recipient and the ordered pack documents. The coversheet is prepended at send time.
  * A bilingual pack carries the Welsh access-code letter and is posted with the Welsh blank forms. Evidence is the
- * documents the pack may be sent without; it is always empty for a citizen claim, whose uploads are always posted.
+ * claimant's uploads among the documents, which the pack may be sent without.
  */
 public record ClaimPackCandidate(PartyRole recipientType, PartyEntity party, List<DocumentEntity> documents,
                                  boolean bilingual, List<DocumentEntity> evidence) {
 
-    public ClaimPackCandidate(PartyRole recipientType, PartyEntity party, List<DocumentEntity> documents) {
-        this(recipientType, party, documents, false, List.of());
-    }
-
     public ClaimPackCandidate(PartyRole recipientType, PartyEntity party, List<DocumentEntity> documents,
                               boolean bilingual) {
         this(recipientType, party, documents, bilingual, List.of());
+    }
+
+    public ClaimPackCandidate(PartyRole recipientType, PartyEntity party, List<DocumentEntity> documents) {
+        this(recipientType, party, documents, false);
     }
 }

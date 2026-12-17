@@ -111,8 +111,7 @@ public class PackRecipientResolver {
         LetterType letterType = claimLetterType(role, candidate.bilingual());
         return new ResolvedRecipient(pcsCase, recipient, letterType, candidate.documents(),
             displayName(pcsCase, recipient),
-            postalAddress(recipient, role, pcsCase.getPropertyAddress()),
-            candidate.evidence());
+            postalAddress(recipient, role, pcsCase.getPropertyAddress()), candidate.evidence());
     }
 
     private ResolvedRecipient resolveDefenceRecipient(PcsCaseEntity pcsCase, DefencePackCandidate candidate) {

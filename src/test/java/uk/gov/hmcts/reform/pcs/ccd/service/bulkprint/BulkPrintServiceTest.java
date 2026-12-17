@@ -66,6 +66,7 @@ class BulkPrintServiceTest {
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     @Mock
     private PdfMerger pdfMerger;
+
     @InjectMocks
     private BulkPrintService underTest;
 

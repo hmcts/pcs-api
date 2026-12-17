@@ -203,8 +203,7 @@ class PostedEvidenceTest {
 
     private SentLetter send() {
         return underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
-            List.of(accessCode, claimForm, rentStatement, tenancyAgreement),
-            List.of(rentStatement, tenancyAgreement));
+            List.of(accessCode, claimForm, rentStatement, tenancyAgreement), List.of(rentStatement, tenancyAgreement));
     }
 
     private byte[] posted() {
