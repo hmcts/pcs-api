@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.scheduleeviction.Sched
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.ScheduledEvictionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.ScheduleEvictionRepository;
@@ -63,7 +63,7 @@ public class ScheduleEvictionService {
     public ScheduleEvictionStart getStartDetails(long caseReference) {
         requireEvictionScheduling();
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity warrantApplication = warrantAwaitingScheduling(pcsCase);
+        EnforcementApplicationEntity warrantApplication = warrantAwaitingScheduling(pcsCase);
         ClaimEntity mainClaim = pcsCase.getMainClaim();
 
         return new ScheduleEvictionStart(
@@ -84,7 +84,7 @@ public class ScheduleEvictionService {
     public void scheduleEviction(long caseReference, ScheduleEvictionRequest request) {
         requireEvictionScheduling();
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity enfApplication = warrantAwaitingScheduling(pcsCase);
+        EnforcementApplicationEntity enfApplication = warrantAwaitingScheduling(pcsCase);
         if (!enfApplication.getId().equals(request.enforcementApplicationId())) {
             throw ExternalRejection.because(WARRANT_NO_LONGER_AWAITING_SCHEDULING);
         }
@@ -110,7 +110,7 @@ public class ScheduleEvictionService {
     /**
      * The active enforcement application on the case, when it is a warrant awaiting scheduling.
      */
-    private EnforcementOrderEntity warrantAwaitingScheduling(PcsCaseEntity pcsCase) {
+    private EnforcementApplicationEntity warrantAwaitingScheduling(PcsCaseEntity pcsCase) {
         return enforcementOrderMediator.getEnforcementOrder(pcsCase)
             .filter(application -> application.getState() == AWAITING_SCHEDULING)
             .filter(application -> application.getWarrantDetails() != null)

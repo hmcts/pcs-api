@@ -14,7 +14,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 
 import java.util.Optional;
@@ -40,7 +41,7 @@ class EnforcementEventShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().state(enforcementState).build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().state(enforcementState).build()));
 
         // When
         enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
@@ -69,7 +70,7 @@ class EnforcementEventShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().build()));
 
         // When
         enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
@@ -83,9 +84,11 @@ class EnforcementEventShowConditionsViewTest {
     void shouldOnlyAllowScheduleEvictionWhenAWarrantIsAwaitingScheduling(EnforcementState enforcementState) {
         // Given
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
-        EnforcementOrderEntity application = EnforcementOrderEntity.builder().state(enforcementState).build();
+        EnforcementApplicationEntity application = EnforcementApplicationEntity.builder()
+            .state(enforcementState)
+            .build();
         application.setWarrantDetails(WarrantEntity.builder().build());
-        pcsCaseEntity.getEnforcementOrders().add(application);
+        pcsCaseEntity.getEnforcementApplications().add(application);
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(application));
         PCSCase pcsCase = PCSCase.builder().build();
 
@@ -101,7 +104,7 @@ class EnforcementEventShowConditionsViewTest {
     void shouldNotAllowScheduleEvictionWhenActiveEnforcementOrderHasNoWarrant() {
         // Given
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
-        EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity application = EnforcementApplicationEntity.builder()
             .state(EnforcementState.AWAITING_SCHEDULING)
             .build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(application));

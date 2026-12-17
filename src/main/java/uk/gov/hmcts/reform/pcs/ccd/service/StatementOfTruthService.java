@@ -10,9 +10,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgree
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.StatementOfTruthRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.StatementOfTruthMapper;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -20,10 +23,11 @@ public class StatementOfTruthService {
 
     private final StatementOfTruthMapper statementOfTruthMapper;
     private final StatementOfTruthRepository statementOfTruthRepository;
+    private final Clock utcClock;
 
     @Transactional
     public void processStatementOfTruth(StatementOfTruthDetails statementOfTruthDetails,
-                                        EnforcementOrderEntity enforcementOrderEntity) {
+                                        EnforcementApplicationEntity enforcementOrderEntity) {
         StatementOfTruthEntity statementOfTruthEntity =
                 statementOfTruthMapper.toEntity(statementOfTruthDetails);
         enforcementOrderEntity.setStatementOfTruth(statementOfTruthRepository.save(statementOfTruthEntity));
@@ -39,6 +43,7 @@ public class StatementOfTruthService {
         StatementOfTruthCompletedBy completedBy = statementOfTruth.getCompletedBy();
         StatementOfTruthEntity.StatementOfTruthEntityBuilder sotBuilder = StatementOfTruthEntity.builder();
         sotBuilder.completedBy(completedBy);
+        sotBuilder.completedDate(LocalDateTime.now(utcClock));
 
         if (completedBy == StatementOfTruthCompletedBy.CLAIMANT) {
             if (claimantAgreed(statementOfTruth)) {

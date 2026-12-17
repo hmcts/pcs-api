@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -81,22 +83,20 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
-    void postsEachPartyTheirOwnNoticeAsASeparateLetter() {
+    void postsEachDefendantTheirOwnNoticeAsASeparateLetter() {
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
-        DocumentEntity claimantNotice = notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
         DocumentEntity defendantNotice = notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        DocumentEntity coDefendantNotice = notice(hearing, coDefendant, "Notice of hearing 1 - Defendant 2.pdf", 1);
 
         List<HearingNoticePackCandidate> candidates = underTest.findHearingNoticePackCandidates(pcsCase);
 
         assertThat(candidates).extracting(HearingNoticePackCandidate::recipient)
-            .containsExactlyInAnyOrder(claimant, defendant);
+            .containsExactlyInAnyOrder(defendant, coDefendant);
+        assertThat(candidates).allSatisfy(candidate -> assertThat(candidate.role()).isEqualTo(PartyRole.DEFENDANT));
         assertThat(candidates).filteredOn(candidate -> candidate.recipient() == defendant).singleElement()
-            .satisfies(candidate -> {
-                assertThat(candidate.role()).isEqualTo(PartyRole.DEFENDANT);
-                assertThat(candidate.documents()).containsExactly(defendantNotice);
-            });
-        assertThat(candidates).filteredOn(candidate -> candidate.recipient() == claimant).singleElement()
-            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(claimantNotice));
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(defendantNotice));
+        assertThat(candidates).filteredOn(candidate -> candidate.recipient() == coDefendant).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(coDefendantNotice));
     }
 
     @Test
@@ -207,11 +207,16 @@ class HearingNoticePackSelectorTest {
             .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(postable));
     }
 
-    @Test
-    void leavesOutClaimantsWhenTheyAreExcludedFromEveryPack() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+    @ParameterizedTest(name = "release 1.4 on: {0}")
+    @ValueSource(booleans = {true, false})
+    void neverPostsClaimantsANotice(boolean release14) {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(release14);
+        PartyEntity coOwner = party();
+        claim.getClaimParties().add(
+            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
         notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
+        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
         notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
 
         assertThat(underTest.findHearingNoticePackCandidates(pcsCase))

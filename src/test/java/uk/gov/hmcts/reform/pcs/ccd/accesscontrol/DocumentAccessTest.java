@@ -36,6 +36,11 @@ class DocumentAccessTest {
         assertAllHavePermission(grants, AccessGrants.INTERNAL_READ_ROLES, Permission.R);
     }
 
+    @Test
+    void shouldGrantReadAccessToBailiffAdmin() {
+        assertThat(underTest.getGrants().get(UserRole.BAILIFF_ADMIN)).containsExactly(Permission.R);
+    }
+
     private void assertAllHavePermissions(SetMultimap<HasRole, Permission> grants,
                                           UserRole[] roles,
                                           Set<Permission> permissions) {

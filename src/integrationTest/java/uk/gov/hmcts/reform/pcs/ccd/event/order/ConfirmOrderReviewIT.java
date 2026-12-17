@@ -21,7 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Party;
@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
@@ -247,6 +248,30 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("lists an issued order under its hearing as the caseworker issued it")
+    void listsAnIssuedOrderUnderItsHearing() {
+        int hearingId = cases.hearing(caseReference, LocalDateTime.of(2026, 9, 1, 10, 0), false);
+        UUID orderId = asJudge.withClientContext(Map.of("hearingId", String.valueOf(hearingId)))
+            .submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW,
+                new OrderChange(null, 0, OrderType.ADJOURNMENT, Map.of(), WORDING), null,
+                new HearingChange(hearingId, null, null, null)))
+            .changed("orders", OrderRow.class).id();
+        choose(orderId);
+        Order order = asCaseworker.start().order();
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(new IssuedOrder(OrderType.SUSPENDED_POSSESSION, Map.of(), WORDING,
+                "the caseworker's wording"), List.of(), HIGH_COURT, true, List.of(), true, OTHER)));
+
+        assertThat(asJudge.start().caseContext().hearings()).singleElement()
+            .satisfies(hearing -> assertThat(hearing.orders()).singleElement().satisfies(made -> {
+                assertThat(made.id()).isEqualTo(orderId);
+                assertThat(made.orderType()).isEqualTo(OrderType.SUSPENDED_POSSESSION);
+                assertThat(made.state()).isEqualTo(ISSUED);
+                assertThat(made.documentId()).as("its document is made by a job").isNull();
+            }));
+    }
+
+    @Test
     @DisplayName("records what every issued order decides about the claim, which it needs")
     void recordsWhatTheOrderDecidesAboutTheClaim() {
         Order order = judgeSubmitsOrder("the judge's order");
@@ -290,7 +315,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("records the order's costs, each money judgment between the case's parties, and restitution")
+    @DisplayName("records each money judgment between the case's parties, and restitution")
     void recordsMoneyJudgments() {
         Order order = judgeSubmitsOrder("the judge's order");
         var context = asCaseworker.start().caseContext();
@@ -300,41 +325,37 @@ class ConfirmOrderReviewIT extends OrderEventIT {
 
         // A judgment needs a debtor, and parties of the case.
         assertThat(asCaseworker.submitExpectingRejection(issuing(order, freeForm,
-            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, null, false,
+            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, false,
                 List.of(), List.of(claimant))))).errors())
             .containsExactly(ConfirmOrderReview.INCOMPLETE_MONEY_JUDGMENT);
         assertThat(asCaseworker.submitExpectingRejection(issuing(order, freeForm,
-            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, null, false,
+            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, false,
                 List.of(UUID.randomUUID()), List.of(claimant))))).errors())
             .containsExactly(ConfirmOrderReview.INCOMPLETE_MONEY_JUDGMENT);
 
         // Sums are in pounds and pence.
         assertThat(asCaseworker.submitExpectingRejection(issuing(order, freeForm,
-            List.of(new MoneyJudgment(new BigDecimal("1.234"), null, null, null, null, null, null, null, null, false,
+            List.of(new MoneyJudgment(new BigDecimal("1.234"), null, null, null, null, null, null, null, false,
                 List.of(defendant), List.of(claimant))))).errors())
             .containsExactly(ConfirmOrderReview.INCOMPLETE_MONEY_JUDGMENT);
 
-        var arrears = new MoneyJudgment(new BigDecimal("2450.00"), new BigDecimal("12.50"), null,
+        var arrears = new MoneyJudgment(new BigDecimal("2450.00"), new BigDecimal("12.50"),
             new BigDecimal("100.00"), LocalDate.of(2026, 12, 1), LocalDate.of(2027, 6, 1), new BigDecimal("50.00"),
             MoneyJudgment.InstalmentFrequency.MONTHLY, LocalDate.of(2027, 1, 1), true, List.of(defendant),
             List.of(claimant));
-        var costs = new MoneyJudgment(null, null, new BigDecimal("355.00"), null, null, null, null, null, null,
-            false, List.of(claimant), List.of(defendant));
-        asCaseworker.submitExpectingSuccess(issuing(order, freeForm, List.of(arrears, costs)));
+        asCaseworker.submitExpectingSuccess(issuing(order, freeForm, List.of(arrears)));
 
-        assertThat(jdbcTemplate.queryForMap("SELECT costs, restitution_permitted FROM orders WHERE id = ?",
-            order.id())).containsAllEntriesOf(Map.of("costs", "CLAIMANT_PAYS_SUMMARY", "restitution_permitted", true));
-        assertThat(jdbcTemplate.queryForList("SELECT mj.arrears::text AS arrears, mj.costs::text AS costs, "
+        assertThat(jdbcTemplate.queryForObject("SELECT restitution_permitted FROM orders WHERE id = ?",
+            Boolean.class, order.id())).isTrue();
+        assertThat(jdbcTemplate.queryForList("SELECT mj.arrears::text AS arrears, "
             + "mj.instalment_frequency, mj.suspended, mj.status, mjp.role, mjp.party_id FROM money_judgment mj "
             + "JOIN money_judgment_party mjp ON mjp.judgment_id = mj.id WHERE mj.order_id = ?", order.id()))
-            .extracting(row -> row.get("arrears"), row -> row.get("costs"), row -> row.get("instalment_frequency"),
+            .extracting(row -> row.get("arrears"), row -> row.get("instalment_frequency"),
                 row -> row.get("suspended"), row -> row.get("status"), row -> row.get("role"),
                 row -> row.get("party_id"))
             .containsExactlyInAnyOrder(
-                tuple("2450.00", null, "MONTHLY", true, "ACTIVE", "DEBTOR", defendant),
-                tuple("2450.00", null, "MONTHLY", true, "ACTIVE", "CREDITOR", claimant),
-                tuple(null, "355.00", null, false, "ACTIVE", "DEBTOR", claimant),
-                tuple(null, "355.00", null, false, "ACTIVE", "CREDITOR", defendant));
+                tuple("2450.00", "MONTHLY", true, "ACTIVE", "DEBTOR", defendant),
+                tuple("2450.00", "MONTHLY", true, "ACTIVE", "CREDITOR", claimant));
         // The database holds each way of paying in full, and a status date exactly when it is no longer active.
         assertThatThrownBy(() -> jdbcTemplate.update(
             "UPDATE money_judgment SET one_off_date = NULL WHERE order_id = ?", order.id()))
@@ -344,10 +365,74 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .hasMessageContaining("money_judgment_status_date_check");
     }
 
+    @Test
+    @DisplayName("records an adjournment of the claim, and a transfer of enforcement to the High Court")
+    void recordsAnAdjournmentAndATransferToTheHighCourt() {
+        Order order = judgeSubmitsOrder("the judge's order");
+        var freeForm = new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording");
+
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(freeForm, List.of(), HIGH_COURT, true, List.of(), true,
+                ClaimOutcome.of(ClaimOutcome.Kind.ADJOURNED_GENERALLY), List.of(), false, true)));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT kind FROM order_claim WHERE order_id = ?", String.class,
+            order.id())).isEqualTo("ADJOURNED_GENERALLY");
+        assertThat(jdbcTemplate.queryForObject("SELECT high_court_enforcement FROM orders WHERE id = ?",
+            Boolean.class, order.id())).isTrue();
+    }
+
+    @Test
+    @DisplayName("moves the case to all final orders when court staff say the order finally resolves the claim")
+    void movesTheCaseToAllFinalOrdersWhenTheOrderResolvesTheClaim() {
+        Order order = judgeSubmitsOrder("the judge's order");
+
+        asCaseworker.submitExpectingSuccess(issuingWith(order, true));
+
+        assertThat(caseState()).isEqualTo(State.ALL_FINAL_ORDERS_ISSUED.name());
+    }
+
+    @Test
+    @DisplayName("leaves the case where it is when court staff do not say the order finally resolves the claim, "
+        + "whatever it decides")
+    void leavesTheCaseWhenTheOrderDoesNotResolveTheClaim() {
+        String before = caseState();
+        Order order = judgeSubmitsOrder("the judge's order");
+
+        asCaseworker.submitExpectingSuccess(issuingWith(order, false));
+
+        assertThat(caseState()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("leaves the case where it is when an order resolves the claim but a counterclaim is still open")
+    void leavesTheCaseWhileACounterclaimIsOpen() {
+        String before = caseState();
+        jdbcTemplate.update("INSERT INTO counter_claim (id, case_id, party_id, status, rank) "
+            + "SELECT gen_random_uuid(), pc.id, p.id, 'COUNTER_CLAIM_ISSUED', 1 FROM pcs_case pc "
+            + "JOIN party p ON p.case_id = pc.id WHERE pc.case_reference = ? LIMIT 1", caseReference);
+        Order order = judgeSubmitsOrder("the judge's order");
+
+        asCaseworker.submitExpectingSuccess(issuingWith(order, true));
+
+        assertThat(caseState()).isEqualTo(before);
+    }
+
+    /** Issues an order that strikes out the claim, which court staff say finally resolves it or not. */
+    private static ConfirmOrderReviewRequest issuingWith(Order order, boolean resolvesClaim) {
+        return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
+            new Issue(new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording"), List.of(),
+                HIGH_COURT, true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.STRUCK_OUT), List.of(), false,
+                false, resolvesClaim));
+    }
+
+    private String caseState() {
+        return jdbcTemplate.queryForObject("SELECT state FROM ccd.case_data WHERE reference = ?", String.class,
+            caseReference);
+    }
+
     private static ConfirmOrderReviewRequest issuing(Order order, IssuedOrder issued, List<MoneyJudgment> judgments) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
-            new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, OrderCosts.CLAIMANT_PAYS_SUMMARY,
-                judgments, true));
+            new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, judgments, true));
     }
 
     @Test
@@ -512,7 +597,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .extracting(row -> row.get("subject"), row -> row.get("body"))
             .containsExactly(tuple("Query on the order written 1 Mar 2026", query));
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_ORDER_QUERY),
-            argThat(description -> description.contains("Change the order")
+            argThat(description -> description.contains(">Review the order</a>")
                 && description.contains("ext:makeOrder?expected_sub=${[EXPECTED_SUB]}&amp;orderId=" + order.id())
                 && !description.contains("Which defendant")),
             eq(judge.uid()));

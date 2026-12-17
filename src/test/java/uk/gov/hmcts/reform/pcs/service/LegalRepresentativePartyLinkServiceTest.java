@@ -39,11 +39,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -150,8 +152,7 @@ class LegalRepresentativePartyLinkServiceTest {
         when(organisationService.getOrganisationAddress(organisationDetails))
             .thenReturn(addressUK);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
-        when(organisationRepository.findByOrganisationId(ORGANISATION_ID))
-            .thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         // when
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
@@ -221,8 +222,7 @@ class LegalRepresentativePartyLinkServiceTest {
         when(organisationService.getOrganisationAddress(organisationDetails))
             .thenReturn(addressUK);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
-        when(organisationRepository
-                 .findByOrganisationId(ORGANISATION_ID)).thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         // when
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
@@ -660,7 +660,7 @@ class LegalRepresentativePartyLinkServiceTest {
             .thenReturn(addressUK);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
         when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
-        when(organisationRepository.findByOrganisationId(ORGANISATION_ID)).thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         // when
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
@@ -718,7 +718,7 @@ class LegalRepresentativePartyLinkServiceTest {
             .thenReturn(addressUK);
         when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
-        when(organisationRepository.findByOrganisationId(ORGANISATION_ID)).thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         // when
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
@@ -767,7 +767,7 @@ class LegalRepresentativePartyLinkServiceTest {
             .thenReturn(Optional.of(outgoingOrg));
         when(organisationService.getOrganisationAddress(organisationDetails)).thenReturn(addressUK);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
-        when(organisationRepository.findByOrganisationId(ORGANISATION_ID)).thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
             caseReference, partyId.toString(), LEGAL_REP_EMAIL, organisationDetails);
@@ -795,7 +795,7 @@ class LegalRepresentativePartyLinkServiceTest {
             .thenReturn(Optional.empty());
         when(organisationService.getOrganisationAddress(organisationDetails)).thenReturn(addressUK);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
-        when(organisationRepository.findByOrganisationId(ORGANISATION_ID)).thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
             caseReference, partyId.toString(), LEGAL_REP_EMAIL, organisationDetails);
@@ -816,7 +816,7 @@ class LegalRepresentativePartyLinkServiceTest {
         when(pcsCaseService.loadCase(caseReference)).thenReturn(caseWithDefendant(caseReference, partyEntity));
         when(organisationService.getOrganisationAddress(organisationDetails)).thenReturn(addressUK);
         when(addressMapper.toAddressEntityAndNormalise(addressUK)).thenReturn(addressEntity);
-        when(organisationRepository.findByOrganisationId(ORGANISATION_ID)).thenReturn(Optional.empty());
+        givenOrganisationNotYetHeld();
 
         legalRepresentativePartyLinkService.linkLegalRepresentativeToParty(
             caseReference, partyId.toString(), LEGAL_REP_EMAIL, organisationDetails);
@@ -893,6 +893,22 @@ class LegalRepresentativePartyLinkServiceTest {
             caseReference, partyId.toString(), legalRepEmail, organisationDetails);
 
         return existingContactDetails;
+    }
+
+    /** The organisation is not held yet, so the lookup finds the row the insert creates. */
+    private void givenOrganisationNotYetHeld() {
+        AtomicReference<OrganisationEntity> inserted = new AtomicReference<>();
+        doAnswer(invocation -> {
+            inserted.set(OrganisationEntity.builder()
+                             .organisationId(invocation.getArgument(0))
+                             .organisationName(invocation.getArgument(1))
+                             .organisationProfileId(invocation.getArgument(2))
+                             .createdDate(invocation.getArgument(3))
+                             .build());
+            return null;
+        }).when(organisationRepository).insertIfAbsent(any(), any(), any(), any());
+        when(organisationRepository.findByOrganisationId(ORGANISATION_ID))
+            .thenAnswer(invocation -> Optional.ofNullable(inserted.get()));
     }
 
     private void linkToExistingOrganisation(OrganisationEntity existingOrg) {

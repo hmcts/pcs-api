@@ -48,7 +48,9 @@ class GeneratedDefinitionTest {
     private static final Set<String> DOCUMENT_PROFILES = union(PARTY_VISIBLE_PROFILES, Set.of(
         "[CLAIMANTSOLICITOR]", "[DEFENDANTSOLICITOR]",
         // HDPI-9526: team leaders move documents between Case File View folders
-        "ctsc-team-leader", "hearing-centre-team-leader", "wlu-team-leader"
+        "ctsc-team-leader", "hearing-centre-team-leader", "wlu-team-leader",
+        // HDPI-7344: bailiff admins read the Case File View for the N54
+        "bailiff-admin"
     ));
 
     /** field id -> profiles with R. */
@@ -124,6 +126,47 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void onlyTheClaimantSideAndPaymentStaffCanReadTheClaimFee() {
+        assertThat(readers.get("claimFee")).containsExactlyInAnyOrder(
+            "[CREATOR]", "claimant", "[CLAIMANTSOLICITOR]", "claimant-solicitor",
+            "judge", "fee-paid-judge", "circuit-judge", "leadership-judge",
+            "hearing-centre-team-leader", "hearing-centre-admin", "ctsc-team-leader", "ctsc",
+            "wlu-team-leader", "wlu-admin");
+        assertThat(readers.get("claimFee")).doesNotContainAnyElementsOf(union(DEFENDANT_PROFILES, Set.of("citizen")));
+    }
+
+    @Test
+    void theCitizenClaimantEventsAreNotGrantedToAnyoneOnTheClaimantSide() {
+        Map<String, Set<String>> grantedProfiles = new HashMap<>();
+        rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")).forEach(row -> {
+            String eventId = row.get("CaseEventID").asText();
+            if (eventId.equals("makeAnApplication") || eventId.equals("uploadDocuments")) {
+                grantedProfiles.computeIfAbsent(eventId, k -> new HashSet<>()).add(row.get("UserRole").asText());
+            }
+        });
+
+        Set<String> claimantSide = Set.of(
+            "[CREATOR]", "[CLAIMANTSOLICITOR]", "claimant", "claimant-solicitor", "caseworker-pcs-solicitor");
+        assertThat(grantedProfiles).containsOnlyKeys("makeAnApplication", "uploadDocuments");
+        grantedProfiles.forEach((eventId, profiles) -> {
+            assertThat(profiles).as(eventId).contains("citizen", "[DEFENDANT]", "defendant-solicitor");
+            assertThat(profiles).as(eventId).doesNotContainAnyElementsOf(claimantSide);
+        });
+    }
+
+    @Test
+    void theCitizenClaimantApplicationAndUploadFieldsAreNotAccessibleToTheClaimantSide() {
+        Set<String> claimantSide = Set.of(
+            "[CREATOR]", "[CLAIMANTSOLICITOR]", "claimant", "claimant-solicitor", "caseworker-pcs-solicitor");
+        for (String fieldId : List.of("citizenGenAppRequest", "uploadedAdditionalDocuments",
+                                      "showRelatedApplicationsPage", "relatedApplicationOptions",
+                                      "selectedRelatedApplicationId")) {
+            assertThat(readers.get(fieldId)).as(fieldId).contains("citizen")
+                .doesNotContainAnyElementsOf(claimantSide);
+        }
+    }
+
+    @Test
     void historyStaysInternal() {
         assertThat(readers.get("caseHistory")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
     }
@@ -191,6 +234,29 @@ class GeneratedDefinitionTest {
     void declaredFieldAccessIsNotWidenedByRoleLessTabs() {
         assertThat(readers.get("dashboardData")).containsExactlyInAnyOrderElementsOf(DEFENDANT_PROFILES);
         assertThat(readers.get("caseFileView")).containsExactlyInAnyOrderElementsOf(DOCUMENT_PROFILES);
+    }
+
+    @Test
+    void requiredClaimUploadsAreMandatoryOnResumePossessionClaim() {
+        Map<String, String> showConditionByUpload = Map.of(
+            "tenancy_TenancyLicenceDocuments", "tenancy_HasCopyOfTenancyLicence=\"YES\"",
+            "rentArrears_StatementDocuments", "",
+            "notice_Documents",
+            "notice_AbleToUploadDocument=\"Yes\" OR notice_PrivateLandlordAbleToUploadDocument=\"YES\"",
+            "walesDocs_EnergyPerformance", "walesDocs_HasEnergyPerformanceCertificate=\"YES\"",
+            "walesDocs_GasSafetyReport", "walesDocs_HasGasSafetyReport=\"YES\"",
+            "walesDocs_ElectricalInstallation", "walesDocs_HasElectricalInstallationConditionReport=\"YES\""
+        );
+        Map<String, JsonNode> rowByField = new HashMap<>();
+        rows(DEFINITION_DIR.resolve("CaseEventToFields/resumePossessionClaim.json"))
+            .forEach(row -> rowByField.put(row.get("CaseFieldID").asText(), row));
+
+        showConditionByUpload.forEach((fieldId, showCondition) -> {
+            assertThat(rowByField).as(fieldId).containsKey(fieldId);
+            JsonNode row = rowByField.get(fieldId);
+            assertThat(row.path("DisplayContext").asText()).as(fieldId).isEqualTo("MANDATORY");
+            assertThat(row.path("FieldShowCondition").asText("")).as(fieldId).isEqualTo(showCondition);
+        });
     }
 
     /** data-store rule: tab role blank or held, and at least one field the user can read. */
