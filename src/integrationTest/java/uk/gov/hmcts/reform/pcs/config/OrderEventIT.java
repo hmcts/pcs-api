@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
 import uk.gov.hmcts.reform.pcs.camunda.TaskManagementApi;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
@@ -19,6 +20,9 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 
 /**
@@ -46,6 +50,17 @@ public abstract class OrderEventIT extends AbstractPostgresContainerIT {
     @AfterEach
     void dropLeftoverJobs() {
         jdbcTemplate.update("DELETE FROM scheduled_tasks WHERE task_name = 'order-document-generation'");
+    }
+
+    /** Judicial Reference Data knows the judge as a District Judge, by the names they were registered with. */
+    protected static void districtJudge(Actor judge, String knownAs, String surname) {
+        JUDICIAL_REFERENCE_DATA.stubFor(post("/refdata/judicial/users")
+            .withRequestBody(equalToJson("{\"sidam_ids\":[\"%s\"]}".formatted(judge.uid())))
+            .willReturn(okJson("""
+                [{"sidam_id": "%s", "title": "District Judge", "known_as": "%s", "surname": "%s",
+                  "active_flag": "true", "appointments": []}]
+                """.formatted(judge.uid(), knownAs, surname))
+                .withHeader("Content-Type", "application/vnd.jrd.api+json;Version=2.0")));
     }
 
     /** A judge saves a first draft, which has no id yet. */
