@@ -270,7 +270,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            WarrantEntity warrantEntity = WarrantEntity.builder()
+                .enfApplication(enforcementApplicationEntity)
+                .build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
 
             // When
@@ -278,7 +281,7 @@ class DecideEnforcementTest extends BaseEventTest {
 
             // Then
             EnforcementApplicationDecisionEntity decisionEntity
-                = warrantEntity.getEnforcementApplicationDecision();
+                = enforcementApplicationEntity.getEnforcementApplicationDecision();
 
             assertThat(decisionEntity).isNotNull();
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.ACCEPT);
@@ -309,7 +312,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WritEntity writEntity = WritEntity.builder().build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            WritEntity writEntity = WritEntity.builder()
+                .enfApplication(enforcementApplicationEntity)
+                .build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
 
             // When
@@ -317,7 +323,7 @@ class DecideEnforcementTest extends BaseEventTest {
 
             // Then
             EnforcementApplicationDecisionEntity decisionEntity
-                = writEntity.getEnforcementApplicationDecision();
+                = enforcementApplicationEntity.getEnforcementApplicationDecision();
 
             assertThat(decisionEntity).isNotNull();
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.ACCEPT);
@@ -343,7 +349,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            WarrantEntity warrantEntity = WarrantEntity.builder()
+                .enfApplication(enforcementApplicationEntity)
+                .build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
 
             // When
@@ -351,7 +360,7 @@ class DecideEnforcementTest extends BaseEventTest {
 
             // Then
             EnforcementApplicationDecisionEntity decisionEntity
-                = warrantEntity.getEnforcementApplicationDecision();
+                = enforcementApplicationEntity.getEnforcementApplicationDecision();
 
             assertThat(decisionEntity).isNotNull();
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.REJECT);
@@ -376,7 +385,8 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WritEntity writEntity = WritEntity.builder().build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            WritEntity writEntity = WritEntity.builder().enfApplication(enforcementApplicationEntity).build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
 
             // When
@@ -384,7 +394,7 @@ class DecideEnforcementTest extends BaseEventTest {
 
             // Then
             EnforcementApplicationDecisionEntity decisionEntity
-                = writEntity.getEnforcementApplicationDecision();
+                = enforcementApplicationEntity.getEnforcementApplicationDecision();
 
             assertThat(decisionEntity).isNotNull();
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.REJECT);

@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -106,6 +107,10 @@ public class EnforcementApplicationEntity {
     @Builder.Default
     @JsonManagedReference
     private List<DocumentEntity> documents = new ArrayList<>();
+
+    @OneToOne(mappedBy = "enfApplication", fetch = LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
+    private EnforcementApplicationDecisionEntity enforcementApplicationDecision;
 
     public void addDocuments(List<DocumentEntity> documents) {
         for (DocumentEntity document : documents) {

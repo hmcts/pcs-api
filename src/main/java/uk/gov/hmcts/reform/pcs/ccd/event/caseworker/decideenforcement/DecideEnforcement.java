@@ -95,22 +95,26 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
+        EnforcementApplicationEntity enforcementApplicationEntity;
 
         if (enforcementDecision.getWarrantId() != null) {
             Integer warrantId = enforcementDecision.getWarrantId();
             WarrantEntity warrantEntity = warrantRepository.findById(warrantId)
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
-            warrantEntity.setEnforcementApplicationDecision(decisionEntity);
+            enforcementApplicationEntity = warrantEntity.getEnfApplication();
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
 
-            writEntity.setEnforcementApplicationDecision(decisionEntity);
+            enforcementApplicationEntity = writEntity.getEnfApplication();
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
         }
+
+        decisionEntity.setEnfApplication(enforcementApplicationEntity);
+        enforcementApplicationEntity.setEnforcementApplicationDecision(decisionEntity);
 
         // TODO: Update enforcement state (HDPI-10102)
 
