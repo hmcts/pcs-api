@@ -74,16 +74,19 @@ class EnforcementApplicationPageTest extends BasePageTest {
         PCSCase caseData = createCaseWithEnforcementType(
             WritDetails.builder()
                 .hasClaimTransferredToHighCourt(YesOrNo.NO)
-                .wasGeneralApplicationToTransferToHighCourtSuccessful(null)
                 .build(),
             SelectEnforcementType.WRIT
         );
+        when(enforcementOrderService.isTransferredToHighCourt(TEST_CASE_REFERENCE)).thenReturn(false);
 
         // When
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         // Then
         assertThat(response.getErrors()).isNull();
+        assertThat(caseData.getEnforcementOrder().getWritDetails().getHasClaimTransferredToHighCourt())
+            .isEqualTo(YesOrNo.NO);
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -92,39 +95,19 @@ class EnforcementApplicationPageTest extends BasePageTest {
         PCSCase caseData = createCaseWithEnforcementType(
             WritDetails.builder()
                 .hasClaimTransferredToHighCourt(YesOrNo.YES)
-                .wasGeneralApplicationToTransferToHighCourtSuccessful(YesOrNo.YES)
                 .build(),
             SelectEnforcementType.WRIT
         );
+        when(enforcementOrderService.isTransferredToHighCourt(TEST_CASE_REFERENCE)).thenReturn(true);
 
         // When
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         // Then
         assertThat(response.getErrors()).isNull();
-    }
-
-    @Test
-    void shouldAddErrorWhenWritSelectedAndClaimTransferredButGeneralApplicationUnsuccessful() {
-        // Given
-        PCSCase caseData = createCaseWithEnforcementType(
-            WritDetails.builder()
-                .hasClaimTransferredToHighCourt(YesOrNo.YES)
-                .wasGeneralApplicationToTransferToHighCourtSuccessful(YesOrNo.NO)
-                .build(),
-            SelectEnforcementType.WRIT
-        );
-
-        // When
-        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
-
-        // Then
-        assertThat(response.getErrorMessageOverride())
-            .isEqualTo(
-                "You cannot continue with this application because your "
-                    + "application to transfer to the High Court was unsuccessful"
-            );
-        verify(enforcementOrderService, never()).createEnforcementApplication(TEST_CASE_REFERENCE);
+        assertThat(caseData.getEnforcementOrder().getWritDetails().getHasClaimTransferredToHighCourt())
+            .isEqualTo(YesOrNo.YES);
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test

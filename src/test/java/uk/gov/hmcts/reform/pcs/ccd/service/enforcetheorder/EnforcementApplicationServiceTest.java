@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -12,10 +13,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
+import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -51,6 +54,8 @@ class EnforcementApplicationServiceTest {
     private DraftCaseDataService draftCaseDataService;
     @Mock
     private EnforcementOrderRepository enforcementOrderRepository;
+    @Mock
+    private OrderRepository orderRepository;
     @Mock
     private PcsCaseService pcsCaseService;
     @Mock
@@ -456,6 +461,20 @@ class EnforcementApplicationServiceTest {
                 arguments(WARRANT),
                 arguments(WRIT)
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldReturnWhetherAnIssuedOrderTransferredEnforcementToHighCourt(boolean transferred) {
+        // Given
+        when(orderRepository.existsByPcsCaseCaseReferenceAndStateAndHighCourtEnforcementTrue(
+            CASE_REFERENCE, OrderState.ISSUED)).thenReturn(transferred);
+
+        // When
+        boolean result = enforcementApplicationService.isTransferredToHighCourt(CASE_REFERENCE);
+
+        // Then
+        assertThat(result).isEqualTo(transferred);
     }
 
 }

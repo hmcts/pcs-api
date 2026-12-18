@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.FieldType;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.util.PendingRemoval;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.LandRegistryFees;
@@ -94,11 +95,11 @@ public class WritDetails {
     private LanguageUsed languageUsed;
 
     @CCD(
-        searchable = false,
-        label = "TEMPORARY TEST ONLY – Has the claim been transferred to the High Court?"
+        searchable = false
     )
     private YesOrNo hasClaimTransferredToHighCourt;
 
+    @PendingRemoval(reason = "No longer used by the enforce the order event", ticket = "HDPI-10216")
     @CCD(
         searchable = false,
         label = "TEMPORARY TEST ONLY – Was the general application to transfer to the High Court successful?"

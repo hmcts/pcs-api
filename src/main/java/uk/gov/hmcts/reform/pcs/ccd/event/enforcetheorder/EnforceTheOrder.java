@@ -104,7 +104,6 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
         applyWritFeeAmount(pcsCase);
         EnforcementOrder enforcementOrder = pcsCase.getEnforcementOrder();
         setEnforcementTypes(eventPayload.caseReference(), enforcementOrder);
-
         return pcsCase;
     }
 

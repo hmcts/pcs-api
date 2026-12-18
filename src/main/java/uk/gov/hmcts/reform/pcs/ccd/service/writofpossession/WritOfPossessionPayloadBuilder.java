@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -12,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
@@ -19,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.document.model.writofpossession.WritOfPossessionPayload;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -42,6 +45,7 @@ public class WritOfPossessionPayloadBuilder {
     private final AddressMapper addressMapper;
     private final AddressFormatter addressFormatter;
     private final RecipientAddressResolver recipientAddressResolver;
+    private final OrderRepository orderRepository;
 
     public WritOfPossessionPayload build(EnforcementApplicationEntity enforcementOrder) {
         PcsCaseEntity pcsCase = enforcementOrder.getPcsCase();
@@ -49,6 +53,10 @@ public class WritOfPossessionPayloadBuilder {
         PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(pcsCase);
         String propertyAddress = formatAddress(pcsCase.getPropertyAddress());
         StatementOfTruthEntity statementOfTruth = enforcementOrder.getStatementOfTruth();
+
+        boolean hasClaimTransferredToHighCourt =
+            orderRepository.existsByPcsCaseCaseReferenceAndStateAndHighCourtEnforcementTrue(
+                pcsCase.getCaseReference(), OrderState.ISSUED);
 
         return WritOfPossessionPayload.builder()
             .referenceNumber(caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference()))
@@ -63,8 +71,7 @@ public class WritOfPossessionPayloadBuilder {
             .propertyAddress(propertyAddress)
             .breathingSpaceAnswer(writ.getDefendantInBreathingSpace() == null
                                       ? null : writ.getDefendantInBreathingSpace().getLabel())
-            .highCourtPermissionAnswer(writ.getHasClaimTransferredToHighCourt() == null
-                                           ? null : writ.getHasClaimTransferredToHighCourt().getValue())
+            .highCourtPermissionAnswer(YesOrNo.from(hasClaimTransferredToHighCourt).getValue())
             .hceoHiredAnswer(writ.getHasHiredHighCourtEnforcementOfficer() == null
                                  ? null : writ.getHasHiredHighCourtEnforcementOfficer().getLabel())
             .hceoName(writ.getHasHiredHighCourtEnforcementOfficer() == VerticalYesNo.YES
