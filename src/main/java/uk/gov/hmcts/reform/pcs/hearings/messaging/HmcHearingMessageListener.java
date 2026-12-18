@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.springframework.util.StringUtils.hasText;
 
@@ -35,6 +36,7 @@ public class HmcHearingMessageListener {
     static final String HMC_REJECTED_REASON = "HmcRejectedRequest";
     static final String RETRIES_EXHAUSTED_REASON = "HmcRetrievalRetriesExhausted";
 
+    private static final Pattern CASE_REFERENCE = Pattern.compile("\\d{16}");
     private static final Set<Integer> RETRYABLE_CLIENT_ERRORS = Set.of(
         HttpStatus.UNAUTHORIZED.value(),
         HttpStatus.FORBIDDEN.value(),
@@ -174,6 +176,10 @@ public class HmcHearingMessageListener {
         if (!hasText(hmcMessage.getHearingID()) || !hasText(hmcMessage.getCaseRef())) {
             return Optional.of(deadLetterOptions(INVALID_MESSAGE_REASON,
                                                  "Message needs hearingID and caseRef"));
+        }
+        if (!CASE_REFERENCE.matcher(hmcMessage.getCaseRef()).matches()) {
+            return Optional.of(deadLetterOptions(INVALID_MESSAGE_REASON,
+                                                 "caseRef must be a 16-digit case reference"));
         }
         return Optional.empty();
     }

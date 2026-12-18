@@ -440,6 +440,14 @@ hearing-notice:
     max-retries: ${HEARING_NOTICE_MAX_RETRIES:5}
     backoff-delay-seconds: ${HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
 
+hmc-hearing-notice:
+  # UK time a standard-priority hearing notice task runs at, to fit the Xerox print run.
+  standard-send-time: ${HMC_HEARING_NOTICE_STANDARD_SEND_TIME:15:00}
+  request:
+    # Retries of a failed notice task: 24 at an hour apart, so a task keeps trying for about 24 hours.
+    max-retries: ${HMC_HEARING_NOTICE_MAX_RETRIES:24}
+    backoff-delay-seconds: ${HMC_HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
+
 writ-of-possession:
   request:
     max-retries: ${WRIT_OF_POSSESSION_MAX_RETRIES:5}
