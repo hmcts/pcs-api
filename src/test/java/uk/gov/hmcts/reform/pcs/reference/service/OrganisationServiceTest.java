@@ -538,6 +538,35 @@ class OrganisationServiceTest {
         assertThat(service.getOrganisationIdentifier(USER_ID)).isNull();
     }
 
+    @Test
+    void requireOrganisationDetailsForCurrentUser_ShouldReturnTheOrganisationRecord() {
+        stubCurrentUser();
+        OrganisationDetailsResponse organisation = OrganisationDetailsResponse.builder()
+            .organisationIdentifier(ORGANISATION_IDENTIFIER)
+            .build();
+        stubRequiredPrd(organisation);
+
+        assertThat(organisationService.requireOrganisationDetailsForCurrentUser()).isEqualTo(organisation);
+    }
+
+    @Test
+    void requireOrganisationDetailsForCurrentUser_ShouldReturnNullWithoutGroupAccessRole() {
+        stubOrganisationalRoles(UserRole.PCS_SOLICITOR.getRole());
+
+        assertThat(organisationService.requireOrganisationDetailsForCurrentUser()).isNull();
+        verifyNoInteractions(organisationDetailsService);
+    }
+
+    @Test
+    void requireOrganisationDetailsForCurrentUser_ShouldRaiseAFailedLookup() {
+        stubCurrentUser();
+        when(organisationDetailsService.requireOrganisationDetails(USER_ID))
+            .thenThrow(new OrganisationDetailsException("", null));
+
+        assertThatThrownBy(() -> organisationService.requireOrganisationDetailsForCurrentUser())
+            .isInstanceOf(OrganisationDetailsException.class);
+    }
+
     private void stubCurrentUser() {
         when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
     }
