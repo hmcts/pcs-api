@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
@@ -58,6 +59,7 @@ public class BulkPrintService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    private final DocumentIdExtractor documentIdExtractor;
     private final PostedEvidenceStore postedEvidenceStore;
 
     // Xerox posts at most this many pages in one envelope; a claim pack with more goes without its evidence.
@@ -74,6 +76,7 @@ public class BulkPrintService {
                             CaseReferenceFormatter caseReferenceFormatter,
                             FeatureToggleService featureToggleService,
                             BlankClaimPackFormsProvider blankClaimPackFormsProvider,
+                            DocumentIdExtractor documentIdExtractor,
                             PostedEvidenceStore postedEvidenceStore) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
@@ -85,6 +88,7 @@ public class BulkPrintService {
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
         this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
+        this.documentIdExtractor = documentIdExtractor;
         this.postedEvidenceStore = postedEvidenceStore;
     }
 
@@ -175,7 +179,7 @@ public class BulkPrintService {
             }
             (isEvidence ? kept : kept.isEmpty() ? before : after).add(new BulkPrintLetterAssembler.LetterDocument(
                 document.getFileName(), document.getContentType(),
-                letterDocumentFetcher.fetchBytes(document.getDocumentId())));
+                letterDocumentFetcher.fetchBytes(storeDocumentId(document))));
         }
         addBlankForms(after, letterType);
         return new LetterDocuments(before, kept, after);
@@ -237,6 +241,18 @@ public class BulkPrintService {
         return featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
             || featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)
             && (letterType == LetterType.DEFENDANT_CLAIM_PACK || letterType == LetterType.DEFENDANT_CLAIM_PACK_WELSH);
+    }
+
+    // Defence, counterclaim and later-linked uploads are saved without the store ID, only the URL, whose last
+    // segment is the ID. They only go in a pack with bulk print 2 on; with it off, documents are fetched as before.
+    private UUID storeDocumentId(DocumentEntity document) {
+        if (document.getDocumentId() != null || !featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)) {
+            return document.getDocumentId();
+        }
+        if (StringUtils.isBlank(document.getUrl())) {
+            throw new IllegalStateException("Document " + document.getId() + " has neither a store ID nor a URL");
+        }
+        return documentIdExtractor.extractDocumentId(document.getUrl());
     }
 
     /**

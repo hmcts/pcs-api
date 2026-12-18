@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
@@ -92,7 +93,7 @@ class ClaimPackEvidenceLimitTest {
         underTest = new BulkPrintService(coversheetProvider, coveringLetterProvider, letterDocumentFetcher,
             new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build()), new PdfMerger(),
             sendLetterApi, authTokenGenerator, caseReferenceFormatter, featureToggleService,
-            blankClaimPackFormsProvider, postedEvidenceStore);
+            blankClaimPackFormsProvider, new DocumentIdExtractor(), postedEvidenceStore);
         ReflectionTestUtils.setField(underTest, "claimPackMaxPages", MAX_PAGES);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         when(authTokenGenerator.generate()).thenReturn("s2s");
