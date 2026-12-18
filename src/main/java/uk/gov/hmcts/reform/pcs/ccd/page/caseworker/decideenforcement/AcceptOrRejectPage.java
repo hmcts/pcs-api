@@ -41,6 +41,7 @@ public class AcceptOrRejectPage implements CcdPageConfiguration {
             .complex(PCSCase::getEnforcementDecision)
             .readonly(EnforcementDecision::getWarrantId, NEVER_SHOW, true)
             .readonly(EnforcementDecision::getWritId, NEVER_SHOW, true)
+            .readonly(EnforcementDecision::getEnforcementApplicationId, NEVER_SHOW, true)
             .mandatory(EnforcementDecision::getAcceptReject)
             .mandatory(EnforcementDecision::getRejectionReason, fieldEquals("enfDecision_AcceptReject", REJECT))
             .mandatory(EnforcementDecision::getChangeInPartyCircumstancesDetails,

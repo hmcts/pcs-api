@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.EventMetadata;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -26,10 +27,14 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRej
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
+
+import java.util.Optional;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -43,6 +48,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
     private final AddressFormatter addressFormatter;
     private final PcsCaseService pcsCaseService;
+    private final EnforcementApplicationService enforcementApplicationService;
     private final EnforcementOrderMediator enforcementOrderMediator;
     private final WarrantRepository warrantRepository;
     private final WritRepository writRepository;
@@ -78,6 +84,8 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                     "No enforcement application found for case " + caseReference)
             );
 
+        enforcementDecision.setEnforcementApplicationId(enforcementApplicationEntity.getId().toString());
+
         if (enforcementApplicationEntity.getWarrantDetails() != null) {
             enforcementDecision.setWarrantId(enforcementApplicationEntity.getWarrantDetails().getId());
         } else if (enforcementApplicationEntity.getWritDetails() != null) {
@@ -95,20 +103,27 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
-        EnforcementApplicationEntity enforcementApplicationEntity;
 
+        UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
+        EnforcementApplicationEntity enforcementApplicationEntity =
+            enforcementApplicationService.loadEnforcementApplication(enforcementApplicationId);
+
+        if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
+            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
+        }
+
+        String eventSummary;
         if (enforcementDecision.getWarrantId() != null) {
             Integer warrantId = enforcementDecision.getWarrantId();
             WarrantEntity warrantEntity = warrantRepository.findById(warrantId)
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
-            enforcementApplicationEntity = warrantEntity.getEnfApplication();
+            eventSummary = createWarrantDecisionSummary(enforcementDecision, warrantEntity);
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
-
-            enforcementApplicationEntity = writEntity.getEnfApplication();
+            eventSummary = createWritDecisionSummary(enforcementDecision, writEntity);
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
         }
@@ -125,7 +140,38 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 caseData.getCaseNameHmctsInternal(),
                 enforcementDecision.getAcceptReject()
             ))
+            .eventMetadata(EventMetadata.builder()
+                               .summary(eventSummary)
+                               .build()
+            )
             .build();
+    }
+
+    private String createWarrantDecisionSummary(EnforcementDecision enforcementDecision, WarrantEntity warrantEntity) {
+        String summary = formatAcceptRejectSummary(enforcementDecision, "Warrant");
+        if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
+            summary += " Warrant number: %s".formatted(warrantEntity.getWarrantNumber());
+        }
+
+        return summary;
+    }
+
+    private String createWritDecisionSummary(EnforcementDecision enforcementDecision, WritEntity writEntity) {
+        String summary = formatAcceptRejectSummary(enforcementDecision, "Writ");
+        if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
+            summary += " Writ number: %s".formatted(writEntity.getWritNumber());
+        }
+
+        return summary;
+    }
+
+    private static String formatAcceptRejectSummary(EnforcementDecision enforcementDecision,
+                                                    String applicationTypeLabel) {
+        String decisionLabel = Optional.ofNullable(enforcementDecision.getAcceptReject())
+            .map(AcceptReject::getLabel)
+            .orElse("not recorded");
+
+        return "%s application decision was: %s.".formatted(applicationTypeLabel, decisionLabel);
     }
 
     private EnforcementApplicationDecisionEntity createEnforcementDecisionEntity(EnforcementDecision decision) {
