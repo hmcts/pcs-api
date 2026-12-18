@@ -11,7 +11,8 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum HearingChange {
 
-    ADJOURNED("has been adjourned");
+    ADJOURNED("has been adjourned", "wedi'i ohirio");
 
     private final String wording;
+    private final String welshWording;
 }

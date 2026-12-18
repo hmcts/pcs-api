@@ -60,7 +60,7 @@ public class ApplicationDetails implements CcdPageConfiguration {
         LocalDate dateReceived = caseData.getEnterGenAppRequest().getDateReceived();
         LocalDate currentDate = LocalDate.now(ukClock);
 
-        if (dateReceived != null && !dateReceived.isBefore(currentDate)) {
+        if (dateReceived != null && dateReceived.isAfter(currentDate)) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                 .errorMessageOverride("Date the application was received must be in the past")
                 .build();

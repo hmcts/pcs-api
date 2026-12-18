@@ -77,9 +77,11 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.SUSPEN
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.ASSURED_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.DEMOTED_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.EXCLUDED_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.FLEXIBLE_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.INTRODUCTORY_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.OTHER;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.REGULATED_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.SECURE_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSubmittedDate;
@@ -213,7 +215,8 @@ public class CaseDetailsTabView {
                 .map(ClaimGroundSummary::getDescription)
                 .findFirst()
                 .orElse("");
-        } else if (tenancyType == ASSURED_TENANCY) {
+        } else if (tenancyType == ASSURED_TENANCY || tenancyType == SECURE_TENANCY
+            || tenancyType == FLEXIBLE_TENANCY) {
             otherGroundsDescription = groundSummaries.stream().filter(
                     claimGroundSummaryListValue -> {
                         ClaimGroundSummary claimGroundSummary = claimGroundSummaryListValue.getValue();

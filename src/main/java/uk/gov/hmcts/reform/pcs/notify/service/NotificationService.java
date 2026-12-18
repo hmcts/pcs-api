@@ -274,7 +274,22 @@ public class NotificationService {
         );
     }
 
+    /**
+     * Emails the claimant that their claim is issued. A claimant who made the claim in the citizen service gets the
+     * citizen template, which links to their claim's dashboard there, because they can't open Manage Case. While
+     * that template has no id for the current release (it has none before release 1.4), they get the same email as
+     * any other claimant.
+     */
     public EmailNotificationResponse sendClaimantClaimIssuedEmailNotification(ClaimEntity claim) {
+        if (claim.isCitizenClaim() && templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)) {
+            return sendEmail(
+                claimantRecipient(claim),
+                EmailTemplate.CITIZEN_CLAIM_ISSUED,
+                NotificationClaimType.POSSESSION_CLAIM,
+                notificationPersonalisationFactory.forCitizenClaimant(claim)
+            );
+        }
+
         return sendEmail(
             claimantRecipient(claim),
             EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED,
@@ -384,8 +399,10 @@ public class NotificationService {
         return party != null && !party.isRemoved();
     }
 
-    public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
-        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING);
+    /** Tells a party their notice of hearing is on their case, in Welsh when the notice is in Welsh. */
+    public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role, boolean welsh) {
+        sendHearingNoticeEmail(pcsCase, recipient, role,
+            welsh ? EmailTemplate.NOTICE_OF_HEARING_WELSH : EmailTemplate.NOTICE_OF_HEARING);
     }
 
     private void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
@@ -435,13 +452,16 @@ public class NotificationService {
      * notice of hearing. The notice of hearing email describes a new listing, so nothing is sent until the hearing
      * change notice template is configured.
      */
-    public void sendHearingChangeNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
-        if (!templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)) {
+    public void sendHearingChangeNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                             boolean welsh) {
+        EmailTemplate template = welsh
+            ? EmailTemplate.HEARING_CHANGE_NOTICE_WELSH : EmailTemplate.HEARING_CHANGE_NOTICE;
+        if (!templateConfiguration.isConfigured(template)) {
             log.warn("Skipping hearing change notice email for party {}: no template is configured",
                 recipient.getId());
             return;
         }
-        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE);
+        sendHearingNoticeEmail(pcsCase, recipient, role, template);
     }
 
     private static OrganisationEntity activeLegalRep(PartyEntity party) {
@@ -694,7 +714,7 @@ public class NotificationService {
 
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                template,
                 recipient.email(),
                 claimType,
                 personalisation
@@ -737,7 +757,7 @@ public class NotificationService {
 
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                template,
                 recipient.email(),
                 claimType,
                 personalisation
@@ -749,13 +769,14 @@ public class NotificationService {
     }
 
     protected EmailNotificationRequest buildRequest(
-        String templateId,
+        EmailTemplate template,
         String email,
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
     ) {
+        String templateId = templateConfiguration.getTemplateId(template);
         Map<String, Object> fields = personalisation.toMap();
-        if (!templateConfiguration.isRelease14Enabled()) {
+        if (!templateConfiguration.usesRelease14(template)) {
             fields = new HashMap<>(fields);
             fields.remove("caseName");
             fields.remove("nextStepUrl");
