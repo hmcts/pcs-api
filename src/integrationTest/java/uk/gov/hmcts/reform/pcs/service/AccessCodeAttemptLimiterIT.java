@@ -3,10 +3,11 @@ package uk.gov.hmcts.reform.pcs.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
-import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.TooManyAccessCodeAttemptsException;
 
@@ -83,10 +84,50 @@ class AccessCodeAttemptLimiterIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void shouldNotCountIllegalStateExceptions() {
+        rejectTimes(MAX_FAILURES - 1);
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> underTest.attempt(userId, () -> {
+                throw new IllegalStateException("lock timed out");
+            })).isInstanceOf(IllegalStateException.class);
+        }
+
+        AtomicInteger ran = new AtomicInteger();
+        underTest.attempt(userId, ran::incrementAndGet);
+
+        assertThat(ran).hasValue(1);
+    }
+
+    @Test
+    void shouldCountUnknownCaseReferences() {
+        for (int i = 0; i < MAX_FAILURES; i++) {
+            assertThatThrownBy(() -> underTest.attempt(userId, () -> {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Case not found");
+            })).isInstanceOf(ResponseStatusException.class);
+        }
+
+        assertThatThrownBy(() -> underTest.attempt(userId, () -> { }))
+            .isInstanceOf(TooManyAccessCodeAttemptsException.class);
+    }
+
+    @Test
+    void shouldNotCountOtherResponseStatusErrors() {
+        rejectTimes(MAX_FAILURES - 1);
+        assertThatThrownBy(() -> underTest.attempt(userId, () -> {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "down");
+        })).isInstanceOf(ResponseStatusException.class);
+
+        AtomicInteger ran = new AtomicInteger();
+        underTest.attempt(userId, ran::incrementAndGet);
+
+        assertThat(ran).hasValue(1);
+    }
+
+    @Test
     void shouldCountARejectionWrappedInAnotherException() {
         for (int i = 0; i < MAX_FAILURES; i++) {
             assertThatThrownBy(() -> underTest.attempt(userId, () -> {
-                throw new RuntimeException("event failed", new CaseNotFoundException(1234L));
+                throw new RuntimeException("event failed", new InvalidAccessCodeException("Invalid data"));
             })).isInstanceOf(RuntimeException.class);
         }
 

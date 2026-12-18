@@ -2,11 +2,12 @@ package uk.gov.hmcts.reform.pcs.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.reform.pcs.config.AccessCodeRateLimitProperties;
 import uk.gov.hmcts.reform.pcs.exception.AccessCodeAlreadyUsedException;
-import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidPartyForAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.TooManyAccessCodeAttemptsException;
@@ -47,13 +48,14 @@ public class AccessCodeAttemptLimiter {
         WHERE idam_user_id = ? AND window_start = ? AND attempts > 0
         """;
 
-    // What the API answers 400, 404 or 409 to: a wrong code, an unknown case or party, or a used code.
+    // What the API answers 400, 404 or 409 to: a wrong code, an unknown party, or a used code. An unknown
+    // case is rejected by the CCD SDK before the link runs, as a ResponseStatusException with 404: see
+    // isUnknownCase. IllegalStateException is not listed: on this path it only comes from server-side
+    // failures, which must not use up a citizen's attempts.
     private static final List<Class<? extends RuntimeException>> REJECTIONS = List.of(
         InvalidAccessCodeException.class,
-        CaseNotFoundException.class,
         InvalidPartyForAccessCodeException.class,
-        AccessCodeAlreadyUsedException.class,
-        IllegalStateException.class
+        AccessCodeAlreadyUsedException.class
     );
 
     private final JdbcTemplate jdbcTemplate;
@@ -124,12 +126,17 @@ public class AccessCodeAttemptLimiter {
         int depth = 0;
         while (cause != null && depth++ < 10) {
             Throwable current = cause;
-            if (REJECTIONS.stream().anyMatch(type -> type.isInstance(current))) {
+            if (isUnknownCase(current) || REJECTIONS.stream().anyMatch(type -> type.isInstance(current))) {
                 return true;
             }
             cause = cause.getCause();
         }
         return false;
+    }
+
+    private static boolean isUnknownCase(Throwable ex) {
+        return ex instanceof ResponseStatusException responseStatus
+            && responseStatus.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND);
     }
 
     private static long secondsUntil(Instant now, Instant end) {

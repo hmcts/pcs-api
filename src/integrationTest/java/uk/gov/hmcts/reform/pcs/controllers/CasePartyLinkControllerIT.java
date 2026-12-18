@@ -412,6 +412,30 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("Should return 429 after five unknown case references")
+    void shouldReturn429AfterFiveUnknownCaseReferences() throws Exception {
+        // Given
+        ValidateAccessCodeRequest request = new ValidateAccessCodeRequest(ACCESS_CODE);
+        for (long caseReference = 99990L; caseReference < 99995L; caseReference++) {
+            mockMvc.perform(post("/cases/{caseReference}/validate-access-code", caseReference)
+                                .header(AUTHORIZATION, AUTH_HEADER)
+                                .header(SERVICE_AUTHORIZATION, SERVICE_AUTH_HEADER)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
+        }
+
+        // When/Then
+        mockMvc.perform(post("/cases/{caseReference}/validate-access-code", 99995L)
+                            .header(AUTHORIZATION, AUTH_HEADER)
+                            .header(SERVICE_AUTHORIZATION, SERVICE_AUTH_HEADER)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+    }
+
+    @Test
     @DisplayName("Should return 409 when access code already used")
     void shouldReturn409WhenAccessCodeAlreadyUsed() throws Exception {
         // Given
