@@ -38,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -200,6 +201,30 @@ class OrderDocumentIT extends OrderEventIT {
         assertThat(asJudge.start().caseContext().hearings().getFirst().orders()).singleElement()
             .satisfies(made -> assertThat(made.documentId().toString()).isEqualTo(
                 stored.getUrl().substring(stored.getUrl().lastIndexOf('/') + 1)));
+    }
+
+    @Test
+    @DisplayName("gives the next judge the case's last issued order once its document is on the case, though it was "
+        + "made without a hearing")
+    void givesTheLastIssuedOrder() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        Document stored = events.documents().store("Order.pdf");
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString())).thenReturn(stored.getUrl());
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        Actor judge = events.registerActor("Anna", "Price", "caseworker-pcs", "judiciary");
+        districtJudge(judge, "Anna", "Price");
+        var asJudge = events.external(caseReference, MAKE_ORDER).as(judge);
+        assertThat(asJudge.start().caseContext().lastOrder()).as("its document is not made yet").isNull();
+
+        orderDocumentService.generateAndAttach(scheduledGeneration());
+
+        assertThat(asJudge.start().caseContext().lastOrder()).satisfies(last -> {
+            assertThat(last.orderType()).isEqualTo(OrderType.FREE_FORM);
+            assertThat(last.state()).isEqualTo(OrderState.ISSUED);
+            assertThat(last.documentId().toString())
+                .isEqualTo(stored.getUrl().substring(stored.getUrl().lastIndexOf('/') + 1));
+        });
     }
 
     @Test
