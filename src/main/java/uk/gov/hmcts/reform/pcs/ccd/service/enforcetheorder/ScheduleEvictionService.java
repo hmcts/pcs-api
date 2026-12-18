@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.notify.service.EvictionScheduledNotificationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -53,6 +54,7 @@ public class ScheduleEvictionService {
     private final AddressFormatter addressFormatter;
     private final RecipientAddressResolver recipientAddressResolver;
     private final EnforcementOrderMediator enforcementOrderMediator;
+    private final EvictionScheduledNotificationService evictionScheduledNotificationService;
     private final FeatureToggleService featureToggleService;
 
     /**
@@ -102,6 +104,7 @@ public class ScheduleEvictionService {
             .courtGivenPermissionToDispenseWithService(request.courtGivenPermissionToDispenseWithService())
             .scheduledEvictionDate(request.scheduledEvictionDate().atZone(UK_ZONE_ID).toInstant())
             .build());
+        evictionScheduledNotificationService.sendClaimantEvictionScheduledEmailNotification(pcsCase);
     }
 
     /**
