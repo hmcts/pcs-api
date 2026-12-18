@@ -32,14 +32,17 @@ public interface ClaimActivityLogRepository extends JpaRepository<ClaimActivityL
                                                               @Param("status") ClaimActivityStatus status,
                                                               @Param("createdAfter") LocalDateTime createdAfter);
 
-    // AC08: a notice was issued for this HMC hearing request version when its audit row (HearingNoticeIssuedDetails)
-    // is on the case.
+    // AC08: a notice was issued for this listing of an HMC hearing request version when its audit row
+    // (HearingNoticeIssuedDetails) is on the case. Times are compared as timestamps, not as JSON text.
     @Query(value = "SELECT EXISTS (SELECT 1 FROM claim_activity_log WHERE case_id = :caseId "
         + "AND activity_type = 'DOCUMENTS_CREATED' AND status = 'SUCCESS' "
         + "AND details ->> 'hmcHearingId' = :hmcHearingId "
-        + "AND details ->> 'requestVersion' = CAST(:requestVersion AS varchar))", nativeQuery = true)
+        + "AND details ->> 'requestVersion' = CAST(:requestVersion AS varchar) "
+        + "AND CAST(details ->> 'receivedDateTime' AS timestamp) "
+        + "IS NOT DISTINCT FROM CAST(:receivedDateTime AS timestamp))", nativeQuery = true)
     boolean existsHearingNoticeIssued(@Param("caseId") UUID caseId, @Param("hmcHearingId") String hmcHearingId,
-                                      @Param("requestVersion") int requestVersion);
+                                      @Param("requestVersion") int requestVersion,
+                                      @Param("receivedDateTime") LocalDateTime receivedDateTime);
 
     // The latest notice number issued for a hearing listed through HMC, from its HearingNoticeIssuedDetails audit rows
     @Query(value = "SELECT MAX(CAST(details ->> 'noticeNumber' AS int)) FROM claim_activity_log "

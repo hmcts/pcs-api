@@ -52,6 +52,7 @@ class HearingNoticeServiceTest {
         DEFENDANT_ID, DEFENDANT_PAYLOAD, "defendant notice", HearingNoticeDocumentGenerator.TEMPLATE_ID, HEARING_DATE);
 
     private static final long HMC_CASE_REFERENCE = 1234567812345678L;
+    private static final LocalDateTime HMC_RECEIVED = LocalDateTime.of(2026, 12, 6, 9, 0);
     private static final HmcHearingNoticeTaskData HMC_TASK = hmcTask(2);
     private static final HmcHearingNoticeRenderContext HMC_CLAIMANT_CONTEXT = new HmcHearingNoticeRenderContext(
         CLAIMANT_ID, HmcHearingNoticePayload.builder().build(), HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID,
@@ -168,7 +169,7 @@ class HearingNoticeServiceTest {
         }
 
         @Test
-        void shouldAttachUnderAKeyForTheRequestVersion() {
+        void shouldAttachUnderAKeyForTheListing() {
             stubHmcContexts();
             when(documentGenerator.generate(any(HmcHearingNoticeRenderContext.class))).thenReturn("url");
 
@@ -177,10 +178,12 @@ class HearingNoticeServiceTest {
             verify(systemEventExecutor).execute(eq(HMC_CASE_REFERENCE),
                 eq(HearingNoticeService.idempotencyKey(HMC_TASK)),
                 any());
-            // An amended request has a new request version, and must get its own notices.
+            // An amended request has a new request version, and a relisting on the same version a new received
+            // time: each must get its own notices.
             assertThat(HearingNoticeService.idempotencyKey(HMC_TASK))
                 .isEqualTo(HearingNoticeService.idempotencyKey(hmcTask(2)))
-                .isNotEqualTo(HearingNoticeService.idempotencyKey(hmcTask(3)));
+                .isNotEqualTo(HearingNoticeService.idempotencyKey(hmcTask(3)))
+                .isNotEqualTo(HearingNoticeService.idempotencyKey(hmcTask(2, HMC_RECEIVED.plusHours(1))));
         }
 
         @Test
@@ -264,8 +267,13 @@ class HearingNoticeServiceTest {
     }
 
     private static HmcHearingNoticeTaskData hmcTask(int requestVersion) {
+        return hmcTask(requestVersion, HMC_RECEIVED);
+    }
+
+    private static HmcHearingNoticeTaskData hmcTask(int requestVersion, LocalDateTime receivedDateTime) {
         return HmcHearingNoticeTaskData.builder()
-            .caseReference(HMC_CASE_REFERENCE).hmcHearingId("2000000123").requestVersion(requestVersion).build();
+            .caseReference(HMC_CASE_REFERENCE).hmcHearingId("2000000123").requestVersion(requestVersion)
+            .receivedDateTime(receivedDateTime).build();
     }
 
     private static MissingHearingDataException missingVenue() {

@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -144,7 +145,8 @@ class ClaimActivityLogServiceTest {
             partyRepository, appMapper);
         PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
         PartyEntity recipient = mock(PartyEntity.class);
-        HearingNoticeIssuedDetails audit = new HearingNoticeIssuedDetails("2000000123", 2, 1,
+        HearingNoticeIssuedDetails audit = new HearingNoticeIssuedDetails("2000000123", 2,
+            LocalDateTime.of(2026, 12, 6, 9, 0, 0, 123_456_000), 1,
             UUID.fromString("0f0e0d0c-0000-1111-2222-333344445555"), "Hearing Notice 1 - Defendant 1",
             Instant.parse("2026-12-07T10:00:00Z"), HearingNoticeIssuedDetails.DeliveryMethod.CASE_FILE_VIEW);
 
@@ -155,7 +157,8 @@ class ClaimActivityLogServiceTest {
         assertThat(saved.getStatus()).isEqualTo(ClaimActivityStatus.SUCCESS);
         assertThat(saved.getParty()).isSameAs(recipient);
         assertThat(appMapper.readValue(saved.getDetails(), HearingNoticeIssuedDetails.class)).isEqualTo(audit);
-        assertThat(saved.getDetails()).contains("\"generatedAt\":\"2026-12-07T10:00:00Z\"",
+        assertThat(saved.getDetails()).contains("\"receivedDateTime\":\"2026-12-06T09:00:00.123456\"",
+            "\"generatedAt\":\"2026-12-07T10:00:00Z\"",
             "\"deliveryMethod\":\"CASE_FILE_VIEW\"");
     }
 
