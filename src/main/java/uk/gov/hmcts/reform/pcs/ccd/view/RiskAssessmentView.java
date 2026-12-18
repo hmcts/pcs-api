@@ -78,13 +78,17 @@ public class RiskAssessmentView {
         WarrantEntity warrant = application.getWarrantDetails();
         addAnswer(rows, EVICT_EVERYONE_LABEL, warrant.getEvictEveryone(), List.of());
         addSelectedDefendants(rows, application);
-        addAnswer(rows, DEFENDANTS_DOB_KNOWN_LABEL, warrant.getDefendantsDOBKnown(),
-                  warrant.getDefendantsDOBKnown() == VerticalYesNo.YES
-                      ? details(warrant.getDefendantsDOBDetails()) : List.of());
+        addAnswer(rows, DEFENDANTS_DOB_KNOWN_LABEL, warrant.getDefendantsDOBKnown(), List.of());
+        if (warrant.getDefendantsDOBKnown() == VerticalYesNo.YES) {
+            addTextAnswer(rows, "What are the defendants’ dates of birth?", warrant.getDefendantsDOBDetails());
+        }
         RiskProfileEntity risk = application.getRiskProfileDetails();
         if (risk != null) {
-            addAnswer(rows, RISK_TO_BAILIFF_LABEL, risk.getAnyRiskToBailiff(), selectedRisks(risk));
-            addVulnerability(rows, risk);
+            addAnswer(rows, RISK_TO_BAILIFF_LABEL, risk.getAnyRiskToBailiff(), List.of());
+            addRiskRows(rows, risk);
+            addAnswer(rows, VULNERABLE_PEOPLE_LABEL, risk.getVulnerablePeoplePresent(),
+                      risk.getVulnerablePeoplePresent() == YesNoNotSure.YES
+                          ? details(risk.getVulnerableReasonText()) : List.of());
         }
         addAnswer(rows, DIFFICULT_ACCESS_LABEL, warrant.getIsDifficultToAccessProperty(),
                   warrant.getIsDifficultToAccessProperty() == VerticalYesNo.YES
@@ -109,19 +113,23 @@ public class RiskAssessmentView {
         }
     }
 
-    private List<String> selectedRisks(RiskProfileEntity risk) {
+    private void addRiskRows(List<RiskAssessmentRow> rows, RiskProfileEntity risk) {
         if (risk.getAnyRiskToBailiff() != YesNoNotSure.YES || risk.getRiskCategories() == null) {
-            return List.of();
+            return;
         }
-        List<String> risks = new ArrayList<>();
-        Arrays.stream(RiskCategory.values())
+        List<RiskCategory> categories = Arrays.stream(RiskCategory.values())
             .filter(risk.getRiskCategories()::contains)
-            .forEach(category -> {
-                risks.add(category == RiskCategory.AGENCY_VISITS
-                    ? "Police or social services visits to the property" : category.getLabel());
-                risks.addAll(details(riskDescription(category, risk)));
-            });
-        return risks;
+            .toList();
+        if (categories.isEmpty()) {
+            return;
+        }
+        List<String> labels = categories.stream()
+            .map(category -> category == RiskCategory.AGENCY_VISITS
+                ? "Police or social services visits to the property" : category.getLabel())
+            .toList();
+        rows.add(new RiskAssessmentRow("What kind of risks do they pose to the bailiff?",
+                                       labels.getFirst(), labels.subList(1, labels.size())));
+        categories.forEach(category -> addTextAnswer(rows, category.getText(), riskDescription(category, risk)));
     }
 
     private String riskDescription(RiskCategory category, RiskProfileEntity riskDetails) {
@@ -139,15 +147,10 @@ public class RiskAssessmentView {
         };
     }
 
-    private void addVulnerability(List<RiskAssessmentRow> rows, RiskProfileEntity risk) {
-        List<String> vulnerabilityDetails = new ArrayList<>();
-        if (risk.getVulnerablePeoplePresent() == YesNoNotSure.YES) {
-            if (risk.getVulnerableCategory() != null) {
-                vulnerabilityDetails.add(risk.getVulnerableCategory().getLabel());
-            }
-            vulnerabilityDetails.addAll(details(risk.getVulnerableReasonText()));
+    private void addTextAnswer(List<RiskAssessmentRow> rows, String question, String answer) {
+        if (answer != null && !answer.isBlank()) {
+            rows.add(new RiskAssessmentRow(question, answer, List.of()));
         }
-        addAnswer(rows, VULNERABLE_PEOPLE_LABEL, risk.getVulnerablePeoplePresent(), vulnerabilityDetails);
     }
 
     private void addAnswer(List<RiskAssessmentRow> rows, String question, HasLabel answer, List<String> details) {

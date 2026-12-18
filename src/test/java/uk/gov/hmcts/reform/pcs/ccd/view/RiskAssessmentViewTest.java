@@ -34,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -188,9 +189,10 @@ class RiskAssessmentViewTest {
         risk.setRiskCategories(Set.of(category));
         application.setRiskProfileDetails(risk);
 
-        assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
-            "Does anyone living at the property pose a risk to the bailiff?", "Yes",
-            List.of(category.getLabel(), description(category))));
+        assertThat(rowsFor(application)).containsExactly(
+            new RiskAssessmentRow("Does anyone living at the property pose a risk to the bailiff?", "Yes", List.of()),
+            new RiskAssessmentRow("What kind of risks do they pose to the bailiff?", category.getLabel(), List.of()),
+            new RiskAssessmentRow(category.getText(), description(category), List.of()));
     }
 
     @Test
@@ -201,9 +203,12 @@ class RiskAssessmentViewTest {
         risk.setRiskCategories(Set.of(RiskCategory.AGENCY_VISITS));
         application.setRiskProfileDetails(risk);
 
-        assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
-            "Does anyone living at the property pose a risk to the bailiff?", "Yes",
-            List.of("Police or social services visits to the property", description(RiskCategory.AGENCY_VISITS))));
+        assertThat(rowsFor(application)).containsExactly(
+            new RiskAssessmentRow("Does anyone living at the property pose a risk to the bailiff?", "Yes", List.of()),
+            new RiskAssessmentRow("What kind of risks do they pose to the bailiff?",
+                                  "Police or social services visits to the property", List.of()),
+            new RiskAssessmentRow("Why did the police visit the property?",
+                                  description(RiskCategory.AGENCY_VISITS), List.of()));
     }
 
     @Test
@@ -213,17 +218,27 @@ class RiskAssessmentViewTest {
         risk.setAnyRiskToBailiff(YesNoNotSure.YES);
         risk.setRiskCategories(Set.of(RiskCategory.values()));
         application.setRiskProfileDetails(risk);
-        List<String> details = List.of(
-            "Violent or aggressive behaviour", description(RiskCategory.VIOLENT_OR_AGGRESSIVE),
-            "History of firearm possession", description(RiskCategory.FIREARMS_POSSESSION),
-            "Criminal or antisocial behaviour", description(RiskCategory.CRIMINAL_OR_ANTISOCIAL),
-            "Verbal or written threats", description(RiskCategory.VERBAL_OR_WRITTEN_THREATS),
-            "Member of a group that protests evictions", description(RiskCategory.PROTEST_GROUP_MEMBER),
-            "Police or social services visits to the property", description(RiskCategory.AGENCY_VISITS),
-            "Aggressive dogs or other animals", description(RiskCategory.AGGRESSIVE_ANIMALS));
-
-        assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
-            "Does anyone living at the property pose a risk to the bailiff?", "Yes", details));
+        assertThat(rowsFor(application)).containsExactly(
+            new RiskAssessmentRow("Does anyone living at the property pose a risk to the bailiff?", "Yes", List.of()),
+            new RiskAssessmentRow("What kind of risks do they pose to the bailiff?", "Violent or aggressive behaviour",
+                List.of("History of firearm possession", "Criminal or antisocial behaviour",
+                        "Verbal or written threats",
+                        "Member of a group that protests evictions", "Police or social services visits to the property",
+                        "Aggressive dogs or other animals")),
+            new RiskAssessmentRow("How have they been violent or aggressive?",
+                                  description(RiskCategory.VIOLENT_OR_AGGRESSIVE), List.of()),
+            new RiskAssessmentRow("What is their history of firearm possession?",
+                                  description(RiskCategory.FIREARMS_POSSESSION), List.of()),
+            new RiskAssessmentRow("What is their history of criminal or antisocial behaviour?",
+                                  description(RiskCategory.CRIMINAL_OR_ANTISOCIAL), List.of()),
+            new RiskAssessmentRow("What kind of verbal or written threats have they made?",
+                                  description(RiskCategory.VERBAL_OR_WRITTEN_THREATS), List.of()),
+            new RiskAssessmentRow("Which group are they a member of and how have they protested?",
+                                  description(RiskCategory.PROTEST_GROUP_MEMBER), List.of()),
+            new RiskAssessmentRow("Why did the police visit the property?",
+                                  description(RiskCategory.AGENCY_VISITS), List.of()),
+            new RiskAssessmentRow("What kind of animal do they have?",
+                                  description(RiskCategory.AGGRESSIVE_ANIMALS), List.of()));
     }
 
     @ParameterizedTest
@@ -267,9 +282,10 @@ class RiskAssessmentViewTest {
         risk.setRiskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE));
         risk.setViolentDetails(details);
 
-        assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
-            "Does anyone living at the property pose a risk to the bailiff?", "Yes",
-            List.of(RiskCategory.VIOLENT_OR_AGGRESSIVE.getLabel())));
+        assertThat(rowsFor(application)).containsExactly(
+            new RiskAssessmentRow("Does anyone living at the property pose a risk to the bailiff?", "Yes", List.of()),
+            new RiskAssessmentRow("What kind of risks do they pose to the bailiff?",
+                                  "Violent or aggressive behaviour", List.of()));
     }
 
     @Test
@@ -281,13 +297,13 @@ class RiskAssessmentViewTest {
         risk.setRiskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE));
         risk.setViolentDetails(details);
 
-        assertThat(rowsFor(application).getFirst().getDetails())
-            .containsExactly(RiskCategory.VIOLENT_OR_AGGRESSIVE.getLabel(), details);
+        assertThat(rowsFor(application)).contains(
+            new RiskAssessmentRow("How have they been violent or aggressive?", details, List.of()));
     }
 
     @ParameterizedTest
     @EnumSource(VulnerableCategory.class)
-    void shouldPassTheVulnerableCategoryAndReason(VulnerableCategory category) {
+    void shouldShowTheVulnerabilityReasonWithoutAddingACategoryLabel(VulnerableCategory category) {
         EnforcementApplicationEntity application = application();
         RiskProfileEntity risk = application.getRiskProfileDetails();
         risk.setVulnerablePeoplePresent(YesNoNotSure.YES);
@@ -295,7 +311,7 @@ class RiskAssessmentViewTest {
         risk.setVulnerableReasonText("Support required");
 
         assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
-            "Is anyone living at the property vulnerable?", "Yes", List.of(category.getLabel(), "Support required")));
+            "Is anyone living at the property vulnerable?", "Yes", List.of("Support required")));
     }
 
     @ParameterizedTest
@@ -311,13 +327,19 @@ class RiskAssessmentViewTest {
         warrant.setAdditionalInformationDetails("Parking available");
         boolean yes = answer == VerticalYesNo.YES;
 
-        assertThat(rowsFor(application)).containsExactly(
-            new RiskAssessmentRow("Do you know the defendants’ dates of birth?", answer.getLabel(),
-                                  yes ? List.of("Billy: 1 February 1978") : List.of()),
-            new RiskAssessmentRow("Is it difficult to access the property?", answer.getLabel(),
-                                  yes ? List.of("Communal entrance") : List.of()),
-            new RiskAssessmentRow("Do you want to tell us anything else that could help with the eviction?",
-                                  answer.getLabel(), yes ? List.of("Parking available") : List.of()));
+        List<RiskAssessmentRow> expected = new ArrayList<>();
+        expected.add(new RiskAssessmentRow("Do you know the defendants’ dates of birth?",
+                                           answer.getLabel(), List.of()));
+        if (yes) {
+            expected.add(new RiskAssessmentRow("What are the defendants’ dates of birth?",
+                                              "Billy: 1 February 1978", List.of()));
+        }
+        expected.add(new RiskAssessmentRow("Is it difficult to access the property?", answer.getLabel(),
+                                           yes ? List.of("Communal entrance") : List.of()));
+        expected.add(new RiskAssessmentRow("Do you want to tell us anything else that could help with the eviction?",
+                                           answer.getLabel(), yes ? List.of("Parking available") : List.of()));
+
+        assertThat(rowsFor(application)).containsExactlyElementsOf(expected);
     }
 
     @Test

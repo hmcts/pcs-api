@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.ccd.renderer.tabs;
 
 import io.pebbletemplates.pebble.PebbleEngine;
 import io.pebbletemplates.pebble.template.PebbleTemplate;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -35,17 +37,17 @@ class RiskAssessmentRendererTest {
     void shouldRenderTheRequestedAudienceOnly(boolean claimantView) {
         String html = renderer.render(Instant.parse("2026-10-10T12:00:00Z"), List.of(), claimantView);
 
-        assertThat(html).contains("10 October 2026", "govuk-section-break--visible")
+        assertThat(html).contains("10 October 2026")
             .doesNotContain("Print", "onclick=");
         if (claimantView) {
             assertThat(html).contains("Your risk assessment", "Information provided by you", "when you were")
-                .doesNotContain("Bailiff note", "Risk assessment level", "not added yet", "not set yet",
-                                "select action");
+                .doesNotContain("Bailiff note", "Risk assessment level", "No notes added yet", "Add a bailiff note",
+                                "not set yet", "select action");
         } else {
             assertThat(html).contains("Bailiff note", "Risk assessment level", "Claimant risk assessment",
                 "Information provided by the claimant", "when they were",
-                "not added yet (click on the 'select action' button above)",
-                "not set yet (click on the 'select action' button above)");
+                "No notes added yet. To add one, select ‘Add a bailiff note’ from the ‘Next step’ menu.",
+                "Not set yet (To set the risk level, select ‘Set risk level’ from the ‘Next step’ menu.)");
         }
     }
 
@@ -65,16 +67,38 @@ class RiskAssessmentRendererTest {
         assertThat(html).contains("Information provided by you on " + expectedDate + " when you were");
     }
 
-    @Test
-    void shouldRenderTheQuestionAnswerAndDetailsInOrder() {
-        List<RiskAssessmentRow> rows = List.of(new RiskAssessmentRow(
-            "Does anyone living at the property pose a risk to the bailiff?", "Yes",
-            List.of("Violent or aggressive behaviour", "Police attended last week")));
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldSeparateQuestionsAndDivideTheValuesWithinEachAnswer(boolean claimantView) {
+        List<RiskAssessmentRow> rows = List.of(
+            new RiskAssessmentRow("Does anyone living at the property pose a risk to the bailiff?", "Yes", List.of()),
+            new RiskAssessmentRow("What kind of risks do they pose to the bailiff?", "Violent or aggressive behaviour",
+                                  List.of("Aggressive dogs or other animals")),
+            new RiskAssessmentRow("How have they been violent or aggressive?", "Police attended last week", List.of()),
+            new RiskAssessmentRow("Is anyone living at the property vulnerable?", "Yes", List.of("Support required")),
+            new RiskAssessmentRow("Is it difficult to access the property?", "No", List.of()),
+            new RiskAssessmentRow("Do you want to tell us anything else that could help with the eviction?",
+                                  "Yes", List.of("Contact the caretaker")));
 
-        String html = renderer.render(Instant.parse("2026-10-10T12:00:00Z"), rows, false);
+        Document document = Jsoup.parse(renderer.render(Instant.parse("2026-10-10T12:00:00Z"), rows, claimantView));
+        var assessment = document.selectFirst("dl.govuk-summary-card");
+        assertThat(assessment).isNotNull();
+        var renderedRows = assessment.select(".govuk-summary-list__row");
 
-        assertThat(html).containsSubsequence("<dt", "Does anyone living at the property pose a risk to the bailiff?",
-            "<dd", ">Yes<", "Violent or aggressive behaviour", "Police attended last week");
+        assertThat(renderedRows).hasSize(6);
+        assertThat(renderedRows.get(1).selectFirst("dt").text())
+            .isEqualTo("What kind of risks do they pose to the bailiff?");
+        assertThat(renderedRows.get(1).select("dd p").eachText())
+            .containsExactly("Violent or aggressive behaviour", "Aggressive dogs or other animals");
+        assertThat(renderedRows.get(1).select("dd hr")).hasSize(1);
+        assertThat(renderedRows.get(2).selectFirst("dt").text())
+            .isEqualTo("How have they been violent or aggressive?");
+        assertThat(renderedRows.get(3).select("dd p").eachText()).containsExactly("Yes", "Support required");
+        assertThat(renderedRows.get(3).select("dd hr")).hasSize(1);
+        assertThat(renderedRows.get(4).select("dd hr")).isEmpty();
+        assertThat(renderedRows.get(5).select("dd hr")).hasSize(1);
+        assertThat(assessment.select("dt[class~=govuk-!-width-one-half]")).hasSize(6);
+        assertThat(assessment.select("dd[class~=govuk-!-width-one-half]")).hasSize(6);
     }
 
     @Test
