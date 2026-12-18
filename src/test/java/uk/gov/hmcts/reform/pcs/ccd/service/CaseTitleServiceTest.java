@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
@@ -99,6 +100,77 @@ class CaseTitleServiceTest {
                   Property address: null
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
+    }
+
+    @Test
+    void shouldShowAllAddressLinesExceptCountryInCaseTitleForInternalUsers() {
+        // Given
+        underTest = new CaseTitleService(new AddressFormatter(), userRoleService, featureToggleService,
+                                         new DocumentIdExtractor());
+        stubUserRole(UserRole.JUDGE);
+        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(caseWithFullPropertyAddress(), CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle)
+            .contains("Property address: 264a, Flat 2, Upper Richmond Road, London, Greater London, SW15 6TQ")
+            .doesNotContain("United Kingdom");
+    }
+
+    @Test
+    void shouldShowAllAddressLinesExceptCountryInCaseTitleForOtherUsers() {
+        // Given
+        underTest = new CaseTitleService(new AddressFormatter(), userRoleService, featureToggleService,
+                                         new DocumentIdExtractor());
+        stubUserRole(UserRole.CLAIMANT);
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(caseWithFullPropertyAddress(), CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle)
+            .contains("Property address: 264a, Flat 2, Upper Richmond Road, London, Greater London, SW15 6TQ")
+            .doesNotContain("United Kingdom");
+    }
+
+    @Test
+    void shouldShowStreetFromAddressLine3InCaseTitleWhenAddressLine2IsBlank() {
+        // Given
+        underTest = new CaseTitleService(new AddressFormatter(), userRoleService, featureToggleService,
+                                         new DocumentIdExtractor());
+        stubUserRole(UserRole.CLAIMANT);
+        PCSCase caseData = PCSCase.builder()
+            .propertyAddress(AddressUK.builder()
+                                 .addressLine1("264a")
+                                 .addressLine2("")
+                                 .addressLine3("Upper Richmond Road")
+                                 .postTown("London")
+                                 .postCode("SW15 6TQ")
+                                 .country("United Kingdom")
+                                 .build())
+            .build();
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(caseData, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).contains("Property address: 264a, Upper Richmond Road, London, SW15 6TQ\n");
+    }
+
+    private static PCSCase caseWithFullPropertyAddress() {
+        return PCSCase.builder()
+            .propertyAddress(AddressUK.builder()
+                                 .addressLine1("264a")
+                                 .addressLine2("Flat 2")
+                                 .addressLine3("Upper Richmond Road")
+                                 .postTown("London")
+                                 .county("Greater London")
+                                 .postCode("SW15 6TQ")
+                                 .country("United Kingdom")
+                                 .build())
+            .build();
     }
 
     private void stubUserRole(UserRole userRole) {
