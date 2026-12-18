@@ -10,7 +10,7 @@ export const serviceRequest = {
   selectPBALabel: `Select a PBA`,
   pbaIndex1: 1,
   pbaValue: `PBA0093901`,
-  pbaReferenceLable: `Enter a reference for your PBA account statements`,
+  pbaReferenceLabel: `Enter a reference for your PBA account statements`,
   pbaReferenceInputText: `UniqueCaseIdentifier-Automation`,
   continueButton: `Continue`,
   confirmPaymentButton: `Confirm payment`,
