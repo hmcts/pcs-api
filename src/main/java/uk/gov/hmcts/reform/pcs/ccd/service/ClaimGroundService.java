@@ -31,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.refdata.GroundsKeyMapper;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.ArrayList;
@@ -57,6 +58,13 @@ public class ClaimGroundService {
     private final PrivateLandlordClaimGroundService privateLandlordClaimGroundService;
 
     public List<ClaimGroundEntity> createClaimGroundEntities(PCSCase pcsCase) {
+        List<ClaimGroundEntity> grounds = buildGrounds(pcsCase);
+        CombinedLicenceType tenancyType = tenancyType(pcsCase);
+        grounds.forEach(ground -> setGroundsKeys(ground, tenancyType));
+        return grounds;
+    }
+
+    private List<ClaimGroundEntity> buildGrounds(PCSCase pcsCase) {
 
         if (LegislativeCountry.WALES.equals(pcsCase.getLegislativeCountry())) {
             OccupationLicenceDetailsWales licenceDetails = pcsCase.getOccupationLicenceDetailsWales();
@@ -83,6 +91,27 @@ public class ClaimGroundService {
             case SECURE_CONTRACT, STANDARD_CONTRACT -> throw new IllegalStateException(
                 "Tenancy type " + tenancyLicenceType + " is for a property in Wales");
         };
+    }
+
+    private CombinedLicenceType tenancyType(PCSCase pcsCase) {
+        if (LegislativeCountry.WALES.equals(pcsCase.getLegislativeCountry())) {
+            return pcsCase.getOccupationLicenceDetailsWales().getOccupationLicenceTypeWales().getCombinedLicenceType();
+        }
+        return pcsCase.getTenancyLicenceDetails().combinedLicenceType();
+    }
+
+    /**
+     * Saves the MRD grounds type key alongside the legacy code and category, and the sub-ground keys for
+     * grounds that have sub-grounds. A ground with no MRD key is saved without one.
+     */
+    private void setGroundsKeys(ClaimGroundEntity ground, CombinedLicenceType tenancyType) {
+        GroundsKeyMapper.groundsTypeKey(ground.getCategory(), ground.getCode(), tenancyType)
+            .ifPresent(ground::setGroundsTypeKey);
+
+        boolean hasReason = ground.getReason() != null && !ground.getReason().isBlank();
+        boolean isRentArrears = Boolean.TRUE.equals(ground.getIsRentArrears());
+        ground.getGroundsSubtypeKeys().addAll(
+            GroundsKeyMapper.subGroundKeys(ground.getCategory(), ground.getCode(), isRentArrears, hasReason));
     }
 
     private List<ClaimGroundEntity> getAssuredTenancyGroundsWithReason(PCSCase pcsCase) {

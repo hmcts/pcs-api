@@ -36,11 +36,14 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
@@ -144,6 +147,7 @@ public class HearingServiceTest {
         assertThat(hearingEntity.getIssueNotice()).isEqualTo(VerticalYesNo.YES);
         assertThat(hearingEntity.getIsWithoutNotice()).isEqualTo(VerticalYesNo.YES);
         assertThat(hearingEntity.getAdditionalInformation()).isEqualTo("additional information");
+        assertThat(hearingEntity.getHearingTypeKey()).isNull();
         assertThat(hearingEntity.getHearingNoticeParties()).hasSize(1);
         assertThat(hearingEntity.getHearingNoticeParties().getFirst().getParty()).isEqualTo(partyEntity);
         assertThat(hearingEntity.getNoticeNumber()).isEqualTo(1);
@@ -521,6 +525,44 @@ public class HearingServiceTest {
     }
 
     @Test
+    void shouldResolveHearingTypeFromMrdKeyWhenLoadingWithFallbackToLegacyColumn() {
+        // Given: one hearing whose MRD key is the source of truth, and one with no key (legacy fallback)
+        long caseReference = 12345L;
+        HearingEntity keyedHearing = HearingEntity.builder()
+            .id(1)
+            // Key disagrees with the legacy type column: the key must win
+            .type(HearingType.OTHER)
+            .hearingTypeKey(HearingType.APPLICATION.getMrdKey())
+            .hearingDate(LocalDateTime.of(2026, 8, 3, 14, 30))
+            .durationDays(1).durationHours(1).durationMinutes(0)
+            .build();
+
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
+            .hearings(List.of(keyedHearing))
+            .build();
+        when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
+
+        DynamicMultiSelectStringList partyList = DynamicMultiSelectStringList.builder()
+            .listItems(List.of(DynamicStringListElement.builder().code(UUID.randomUUID().toString()).build()))
+            .build();
+        PCSCase keyedCase = PCSCase.builder().selectedHearingId("1").hearing(Hearing.builder().build())
+            .partyMultiSelectionList(partyList).build();
+
+        // When / Then: key resolves to APPLICATION despite the legacy column being OTHER
+        hearingService.prepopulateEditableHearing(caseReference, keyedCase);
+        assertThat(keyedCase.getHearing().getType()).isEqualTo(HearingType.APPLICATION);
+
+        // Given a hearing with no key -> fall back to the legacy type column
+        keyedHearing.setHearingTypeKey(null);
+        PCSCase fallbackCase = PCSCase.builder().selectedHearingId("1").hearing(Hearing.builder().build())
+            .partyMultiSelectionList(partyList).build();
+
+        // When / Then
+        hearingService.prepopulateEditableHearing(caseReference, fallbackCase);
+        assertThat(fallbackCase.getHearing().getType()).isEqualTo(HearingType.OTHER);
+    }
+
+    @Test
     void shouldPrepopulateEditableHearingAndNoticeRecipients() {
         // Given
         long caseReference = 12345L;
@@ -667,6 +709,68 @@ public class HearingServiceTest {
         assertThat(pcsCase.getSelectedHearingId()).isEqualTo("1");
         assertThat(pcsCase.getHearing().getNotes()).isEqualTo("existing notes");
         assertThat(pcsCase.getHearing().getAdditionalInformation()).isEqualTo("existing information");
+    }
+
+    @Test
+    void shouldPrepopulateTheCancellationReasonFromItsKey() {
+        // Given
+        when(hearingRepository.findCancellationReasonLabel("CANC-1")).thenReturn(Optional.of("Case settled"));
+
+        // When
+        Hearing hearing = prepopulatedHearing(cancelledHearing("CANC-1", "old free text"));
+
+        // Then
+        assertThat(hearing.getCancellationReason()).isEqualTo("Case settled");
+    }
+
+    @Test
+    void shouldPrepopulateTheLegacyCancellationReasonWhenThereIsNoKey() {
+        // When
+        Hearing hearing = prepopulatedHearing(cancelledHearing(null, "old free text"));
+
+        // Then
+        assertThat(hearing.getCancellationReason()).isEqualTo("old free text");
+        verify(hearingRepository, never()).findCancellationReasonLabel(any());
+    }
+
+    @Test
+    void shouldPrepopulateTheLegacyCancellationReasonWhenTheKeyIsNotFound() {
+        // Given
+        when(hearingRepository.findCancellationReasonLabel("UNKNOWN")).thenReturn(Optional.empty());
+
+        // When
+        Hearing hearing = prepopulatedHearing(cancelledHearing("UNKNOWN", "old free text"));
+
+        // Then
+        assertThat(hearing.getCancellationReason()).isEqualTo("old free text");
+    }
+
+    private Hearing prepopulatedHearing(HearingEntity selectedHearing) {
+        long caseReference = 12345L;
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().hearings(List.of(selectedHearing)).build();
+        when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
+        PCSCase pcsCase = PCSCase.builder()
+            .partyMultiSelectionList(DynamicMultiSelectStringList.builder()
+                .listItems(List.of(DynamicStringListElement.builder().code(UUID.randomUUID().toString()).build()))
+                .build())
+            .build();
+
+        hearingService.initialiseEditableHearing(caseReference, pcsCase, null);
+
+        return pcsCase.getHearing();
+    }
+
+    private static HearingEntity cancelledHearing(String cancellationReasonKey, String cancellationReason) {
+        return HearingEntity.builder()
+            .id(1)
+            .type(HearingType.APPLICATION)
+            .hearingDate(LocalDateTime.of(2026, 8, 3, 14, 30))
+            .durationDays(0)
+            .durationHours(1)
+            .durationMinutes(30)
+            .caseManagementCancellationReasonKey(cancellationReasonKey)
+            .cancellationReason(cancellationReason)
+            .build();
     }
 
     @Test

@@ -129,6 +129,51 @@ class ClaimEntityTest {
     }
 
     @Test
+    void shouldDualWriteEntityRoleCodeKeyAlongsideRole() {
+        // Given
+        PartyEntity claimant = mock(PartyEntity.class);
+        PartyEntity defendant = mock(PartyEntity.class);
+
+        // When
+        underTest.addParty(claimant, PartyRole.CLAIMANT);
+        underTest.addParty(defendant, PartyRole.DEFENDANT);
+
+        // Then: per migration V066 the entity_role_code key is written on the party, not the claim_party
+        verify(claimant).setEntityRoleCodeKey(PartyRole.CLAIMANT.getMrdKey());
+        verify(defendant).setEntityRoleCodeKey(PartyRole.DEFENDANT.getMrdKey());
+    }
+
+    @Test
+    void shouldWriteNoEntityRoleCodeKeyForAnUnderlesseeOrMortgagee() {
+        // Given
+        PartyEntity underlessee = mock(PartyEntity.class);
+
+        // When
+        underTest.addParty(underlessee, PartyRole.UNDERLESSEE_OR_MORTGAGEE);
+
+        // Then: MRD has no key for this role, and entity_role_code_key only accepts keys in entity_role_code
+        verify(underlessee).setEntityRoleCodeKey(null);
+    }
+
+    @Test
+    void shouldWriteClaimantTypeKeyOnClaimantPartyOnly() {
+        // Given
+        underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+        PartyEntity claimant = mock(PartyEntity.class);
+        PartyEntity defendant = mock(PartyEntity.class);
+
+        // When
+        underTest.addParty(claimant, PartyRole.CLAIMANT);
+        underTest.addParty(defendant, PartyRole.DEFENDANT);
+
+        // Then
+        List<ClaimPartyEntity> claimParties = underTest.getClaimParties();
+        assertThat(claimParties.get(0).getClaimantTypeKey())
+            .isEqualTo(ClaimantType.PRIVATE_LANDLORD.getMrdKey());
+        assertThat(claimParties.get(1).getClaimantTypeKey()).isNull();
+    }
+
+    @Test
     void shouldBeAPrivateLandlordCitizenClaimWhenTheCreatorHasAnIdamIdAndNoOrganisation() {
         PcsCaseEntity pcsCase = caseCreatedBy("citizen-idam-id", null);
         underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);

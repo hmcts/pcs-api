@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.entity.SdpClaimSnapshotEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -106,12 +107,14 @@ public class SdpClaimSnapshotJdbcRepository {
         SELECT cp.claim_id,
                cp.party_id,
                cp.role,
+               p.entity_role_code_key,
                EXISTS (
                    SELECT 1
                    FROM claim_party_organisation o
                    WHERE o.party_id = cp.party_id AND o.active = 'YES'
                ) AS represented
         FROM claim_party cp
+        JOIN party p ON p.id = cp.party_id
         WHERE cp.claim_id IN (:ids)
         """;
 
@@ -237,9 +240,14 @@ public class SdpClaimSnapshotJdbcRepository {
         return new SdpClaimSnapshotParty(
             rs.getObject(CLAIM_ID, UUID.class),
             rs.getObject(PARTY_ID, UUID.class),
-            rs.getString("role"),
+            role(rs.getString("entity_role_code_key"), rs.getString("role")),
             rs.getBoolean("represented")
         );
+    }
+
+    // The role from the party's MRD entity role code key, or the legacy claim_party.role when there is no key.
+    private static String role(String entityRoleCodeKey, String legacyRole) {
+        return PartyRole.fromMrdKey(entityRoleCodeKey).map(Enum::name).orElse(legacyRole);
     }
 
     private SdpClaimSnapshotPayment mapPayment(ResultSet rs, int rowNum) throws SQLException {

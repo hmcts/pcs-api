@@ -50,7 +50,7 @@ public class TenancyLicenceView {
         boolean privateLandlord = mainClaim(pcsCaseEntity)
             .map(ClaimEntity::isPrivateLandlordClaim)
             .orElse(false);
-        CombinedLicenceType combinedLicenceType = tenancyLicence.getType();
+        CombinedLicenceType combinedLicenceType = resolveLicenceType(tenancyLicence);
         TenancyLicenceDetails tenancyLicenceDetails = TenancyLicenceDetails.builder()
             .typeOfTenancyLicence(englandTenancyType(combinedLicenceType))
             .privateLandlordTypeOfTenancyLicence(privateLandlord
@@ -84,7 +84,7 @@ public class TenancyLicenceView {
 
     private void setOccupationLicenceFields(PCSCase pcsCase, TenancyLicenceEntity tenancyLicence,
                                             PcsCaseEntity pcsCaseEntity) {
-        CombinedLicenceType combinedLicenceType = tenancyLicence.getType();
+        CombinedLicenceType combinedLicenceType = resolveLicenceType(tenancyLicence);
         List<ListValue<Document>> documents = getOccupationLicenceDocument(pcsCaseEntity);
 
         OccupationLicenceDetailsWales occupationLicence = OccupationLicenceDetailsWales.builder()
@@ -95,6 +95,16 @@ public class TenancyLicenceView {
             .build();
 
         pcsCase.setOccupationLicenceDetailsWales(occupationLicence);
+    }
+
+    /**
+     * Resolves the tenancy type from the MRD key ({@code tenancy_type_key}), falling back to the legacy
+     * {@code type} column when the key is null/unresolved (e.g. old un-backfilled cases). The resolved
+     * {@link CombinedLicenceType} drives the enum label shown to the user.
+     */
+    private CombinedLicenceType resolveLicenceType(TenancyLicenceEntity tenancyLicence) {
+        return CombinedLicenceType.fromMrdKey(tenancyLicence.getTenancyTypeKey())
+            .orElseGet(tenancyLicence::getType);
     }
 
     private List<ListValue<Document>> getTenancyLicenceDocument(PcsCaseEntity pcsCaseEntity) {

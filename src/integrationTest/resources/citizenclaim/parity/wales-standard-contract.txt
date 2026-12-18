@@ -64,42 +64,55 @@ pcsCase:
           category: PRIVATE_LANDLORD_ASSURED_OTHER
           code: OTHER
           description: Another reason
+          groundsTypeKey: AAA3-grounds-010
           isRentArrears: false
         -
           category: WALES_STANDARD_OTHER_DISCRETIONARY
           code: ESTATE_MANAGEMENT_GROUNDS_S160
+          groundsTypeKey: AAA3-grounds-050
           isRentArrears: false
         -
           category: WALES_STANDARD_OTHER_DISCRETIONARY
           code: OTHER_BREACH_OF_CONTRACT_S157
+          groundsTypeKey: AAA3-grounds-051
           isRentArrears: false
           reason: Pets kept
         -
           category: WALES_STANDARD_OTHER_DISCRETIONARY
           code: RENT_ARREARS_S157
+          groundsTypeKey: AAA3-grounds-051
           isRentArrears: true
         -
           category: WALES_STANDARD_OTHER_ESTATE_MANAGEMENT
           code: BUILDING_WORKS
+          groundsSubtypeKeys:
+            - AAA3-sub-grounds-008
+          groundsTypeKey: AAA3-grounds-050
           isRentArrears: false
           reason: Building works planned
         -
           category: WALES_STANDARD_OTHER_ESTATE_MANAGEMENT
           code: CHARITIES
+          groundsSubtypeKeys:
+            - AAA3-sub-grounds-010
+          groundsTypeKey: AAA3-grounds-050
           isRentArrears: false
           reason: Let by a charity
         -
           category: WALES_STANDARD_OTHER_MANDATORY
           code: LANDLORD_BREAK_CLAUSE_S199
+          groundsTypeKey: AAA3-grounds-058
           isRentArrears: false
           reason: Break clause used
         -
           category: WALES_STANDARD_OTHER_MANDATORY
           code: SERIOUS_ARREARS_PERIODIC_S181
+          groundsTypeKey: AAA3-grounds-054
           isRentArrears: true
           reason: Three months unpaid
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             address:
               addressLine1: 2 Owner Road
@@ -116,6 +129,7 @@ pcsCase:
               contactByPost: YES
               contactByText: NO
             emailAddress: jane.landlord@example.com
+            entityRoleCodeKey: CLAI
             firstName: Jane
             idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
             lastName: Landlord
@@ -138,6 +152,7 @@ pcsCase:
             claimParties:
               -
                 <cycle>
+            entityRoleCodeKey: DEFE
             nameKnown: NO
             removed: false
           rank: 2
@@ -150,12 +165,14 @@ pcsCase:
             claimParties:
               -
                 <cycle>
+            entityRoleCodeKey: DEFE
             firstName: Tom
             lastName: Tenant
             nameKnown: YES
             removed: false
           rank: 1
           role: DEFENDANT
+      claimTypeKey: AAA3-WPL
       claimantCircumstances: I rely on the rent to pay my mortgage.
       claimantCircumstancesProvided: YES
       claimantType: PRIVATE_LANDLORD
@@ -265,6 +282,7 @@ pcsCase:
       claimCreator: true
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             <cycle>
           rank: 1
@@ -275,6 +293,7 @@ pcsCase:
         contactByPost: YES
         contactByText: NO
       emailAddress: jane.landlord@example.com
+      entityRoleCodeKey: CLAI
       firstName: Jane
       idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
       lastName: Landlord
@@ -297,6 +316,7 @@ pcsCase:
             <cycle>
           rank: 2
           role: DEFENDANT
+      entityRoleCodeKey: DEFE
       nameKnown: NO
       removed: false
     -
@@ -309,6 +329,7 @@ pcsCase:
             <cycle>
           rank: 1
           role: DEFENDANT
+      entityRoleCodeKey: DEFE
       firstName: Tom
       lastName: Tenant
       nameKnown: YES
@@ -324,5 +345,6 @@ pcsCase:
     rentFrequency: MONTHLY
     rentPerDay: 41.06
     startDate: 2023-04-01
+    tenancyTypeKey: AAA3-STN
     type: STANDARD_CONTRACT
 citizenClaimSubmission: 1 row

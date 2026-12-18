@@ -439,7 +439,10 @@ public class HearingService {
         VerticalYesNo issueNotice = hearing.getIssueNotice();
         VerticalYesNo isWithoutNotice = hearing.getIsWithoutNotice();
 
+        // Dual-write: the legacy type enum column (the fallback when a row has no key) and the new MRD
+        // hearing_type key.
         hearingEntity.setType(hearingType);
+        hearingEntity.setHearingTypeKey(hearingType != null ? hearingType.getMrdKey() : null);
         hearingEntity.setNoticeWording(hearing.getNoticeWording());
         hearingEntity.setHearingDate(hearing.getDate());
         hearingEntity.setDurationDays(hearing.getDurationDays());
@@ -548,7 +551,7 @@ public class HearingService {
     private Hearing mapToHearing(HearingEntity hearing) {
         return Hearing.builder()
             .hearingId(hearing.getId())
-            .type(hearing.getType())
+            .type(resolveHearingType(hearing))
             .otherHearingType(hearing.getOtherHearingType())
             .noticeWording(hearing.getNoticeWording())
             .date(hearing.getHearingDate())
@@ -559,8 +562,30 @@ public class HearingService {
             .issueNotice(hearing.getIssueNotice())
             .isWithoutNotice(hearing.getIsWithoutNotice())
             .additionalInformation(hearing.getAdditionalInformation())
-            .cancellationReason(hearing.getCancellationReason())
+            .cancellationReason(resolveCancellationReason(hearing))
             .build();
+    }
+
+    /**
+     * Resolves the hearing type from the MRD key ({@code hearing_type_key}), falling back to the legacy
+     * {@code type} column when the key is null/unresolved (e.g. old un-backfilled hearings).
+     */
+    private HearingType resolveHearingType(HearingEntity hearing) {
+        return HearingType.fromMrdKey(hearing.getHearingTypeKey())
+            .orElseGet(hearing::getType);
+    }
+
+    /**
+     * Resolves the cancellation reason from the MRD key ({@code case_management_cancellation_reason_key}), set by the
+     * manage hearing R2 cancel screen, as its label. Falls back to the legacy free-text {@code cancellation_reason}
+     * column when there is no key or it is not found.
+     */
+    private String resolveCancellationReason(HearingEntity hearing) {
+        String key = hearing.getCaseManagementCancellationReasonKey();
+        if (key == null) {
+            return hearing.getCancellationReason();
+        }
+        return hearingRepository.findCancellationReasonLabel(key).orElseGet(hearing::getCancellationReason);
     }
 
     private Hearing copyHearing(Hearing hearing) {

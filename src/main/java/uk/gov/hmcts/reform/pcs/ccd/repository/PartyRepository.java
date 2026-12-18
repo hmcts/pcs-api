@@ -30,10 +30,20 @@ public interface PartyRepository extends JpaRepository<PartyEntity, UUID> {
     @Query("""
         SELECT cp.claim FROM ClaimPartyEntity cp
         WHERE cp.party.idamId = :idamId
-        AND cp.role = :role
+        AND (cp.party.entityRoleCodeKey = :roleKey
+             OR (cp.party.entityRoleCodeKey IS NULL AND cp.role = :role))
         AND cp.party.removed = false
         """)
-    List<ClaimEntity> findClaimsByIdamIdAndRole(@Param("idamId") String idamId, @Param("role") PartyRole role);
+    List<ClaimEntity> findClaimsByIdamIdAndRole(@Param("idamId") String idamId, @Param("role") PartyRole role,
+                                                @Param("roleKey") String roleKey);
+
+    /**
+     * Claims where the user has the given role. The role is matched on the party's MRD entity role code key, falling
+     * back to the legacy {@code claim_party.role} column for parties with no key.
+     */
+    default List<ClaimEntity> findClaimsByIdamIdAndRole(String idamId, PartyRole role) {
+        return findClaimsByIdamIdAndRole(idamId, role, role.getMrdKey());
+    }
 
     Optional<PartyEntity> findByIdAndPcsCaseCaseReference(UUID id, long caseReference);
 

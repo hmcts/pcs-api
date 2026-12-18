@@ -58,6 +58,7 @@ pcsCase:
           reason: Subletting
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             address:
               addressLine1: 2 Owner Road
@@ -74,6 +75,7 @@ pcsCase:
               contactByPost: YES
               contactByText: NO
             emailAddress: jane.landlord@example.com
+            entityRoleCodeKey: CLAI
             firstName: Jane
             idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
             lastName: Landlord
@@ -96,6 +98,7 @@ pcsCase:
             claimParties:
               -
                 <cycle>
+            entityRoleCodeKey: DEFE
             nameKnown: NO
             removed: false
           rank: 2
@@ -108,12 +111,14 @@ pcsCase:
             claimParties:
               -
                 <cycle>
+            entityRoleCodeKey: DEFE
             firstName: Tom
             lastName: Tenant
             nameKnown: YES
             removed: false
           rank: 1
           role: DEFENDANT
+      claimTypeKey: AAA3-PLD
       claimantCircumstances: I rely on the rent to pay my mortgage.
       claimantCircumstancesProvided: YES
       claimantType: PRIVATE_LANDLORD
@@ -189,6 +194,7 @@ pcsCase:
       claimCreator: true
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             <cycle>
           rank: 1
@@ -199,6 +205,7 @@ pcsCase:
         contactByPost: YES
         contactByText: NO
       emailAddress: jane.landlord@example.com
+      entityRoleCodeKey: CLAI
       firstName: Jane
       idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
       lastName: Landlord
@@ -221,6 +228,7 @@ pcsCase:
             <cycle>
           rank: 2
           role: DEFENDANT
+      entityRoleCodeKey: DEFE
       nameKnown: NO
       removed: false
     -
@@ -233,6 +241,7 @@ pcsCase:
             <cycle>
           rank: 1
           role: DEFENDANT
+      entityRoleCodeKey: DEFE
       firstName: Tom
       lastName: Tenant
       nameKnown: YES
