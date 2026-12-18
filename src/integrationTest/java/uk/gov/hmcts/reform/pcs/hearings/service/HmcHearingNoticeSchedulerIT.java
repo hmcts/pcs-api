@@ -16,7 +16,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -30,6 +32,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.task.HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
@@ -57,6 +60,9 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper objectMapper;
+    // The notice itself is covered by its own tests: here the task only has to call it
+    @MockitoBean
+    private HearingNoticeService hearingNoticeService;
 
     @BeforeEach
     void setUp() {
@@ -189,6 +195,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         CompletionHandler<HmcHearingNoticeTaskData> completion = hmcHearingNoticeTask.execute(instance, context);
 
         assertThat(completion).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+        verify(hearingNoticeService).generateAndAttach(dataOf(task));
     }
 
     private static HmcHearingNoticeTaskData hearing(String hmcHearingId, int requestVersion,

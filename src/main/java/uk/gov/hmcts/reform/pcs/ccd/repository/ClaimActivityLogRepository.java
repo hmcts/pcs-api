@@ -32,5 +32,16 @@ public interface ClaimActivityLogRepository extends JpaRepository<ClaimActivityL
                                                               @Param("status") ClaimActivityStatus status,
                                                               @Param("createdAfter") LocalDateTime createdAfter);
 
-}
+    // AC08: an HMC hearing's first notice was issued when its audit row (HearingNoticeIssuedDetails) is on the case,
+    // whatever request version or listing it was for.
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM claim_activity_log WHERE case_id = :caseId "
+        + "AND activity_type = 'DOCUMENTS_CREATED' AND status = 'SUCCESS' "
+        + "AND details ->> 'hmcHearingId' = :hmcHearingId)", nativeQuery = true)
+    boolean existsHearingNoticeIssued(@Param("caseId") UUID caseId, @Param("hmcHearingId") String hmcHearingId);
 
+    // The latest notice number issued for a hearing listed through HMC, from its HearingNoticeIssuedDetails audit rows
+    @Query(value = "SELECT MAX(CAST(details ->> 'noticeNumber' AS int)) FROM claim_activity_log "
+        + "WHERE case_id = :caseId AND activity_type = 'DOCUMENTS_CREATED' AND status = 'SUCCESS' "
+        + "AND details ->> 'hmcHearingId' IS NOT NULL", nativeQuery = true)
+    Integer findLatestHearingNoticeNumber(@Param("caseId") UUID caseId);
+}
