@@ -44,6 +44,7 @@ pcsCase:
           category: PRIVATE_LANDLORD_ASSURED_OTHER
           code: OTHER
           description: Another reason
+          groundsTypeKey: AAA3-grounds-010
           isRentArrears: false
         -
           category: PRIVATE_LANDLORD_REGULATED_DISCRETIONARY

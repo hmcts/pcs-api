@@ -63,6 +63,7 @@ pcsCase:
         -
           category: WALES_STANDARD_OTHER_DISCRETIONARY
           code: ANTISOCIAL_BEHAVIOUR_S157
+          groundsTypeKey: AAA3-grounds-051
           isRentArrears: false
           reason: Noise every night
       claimParties:

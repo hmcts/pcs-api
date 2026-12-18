@@ -43,6 +43,7 @@ pcsCase:
         -
           category: WALES_SECURE_DISCRETIONARY
           code: ESTATE_MANAGEMENT_GROUNDS_S160
+          groundsTypeKey: AAA3-grounds-050
           isRentArrears: false
         -
           category: WALES_SECURE_DISCRETIONARY
@@ -52,6 +53,9 @@ pcsCase:
         -
           category: WALES_SECURE_ESTATE_MANAGEMENT
           code: RESERVE_SUCCESSORS
+          groundsSubtypeKeys:
+            - AAA3-sub-grounds-014
+          groundsTypeKey: AAA3-grounds-050
           isRentArrears: false
           reason: A reserve successor
         -

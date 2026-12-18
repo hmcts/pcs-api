@@ -43,10 +43,12 @@ pcsCase:
         -
           category: PRIVATE_LANDLORD_ASSURED_DISCRETIONARY
           code: GROUND_10
+          groundsTypeKey: AAA3-grounds-038
           isRentArrears: true
         -
           category: PRIVATE_LANDLORD_ASSURED_DISCRETIONARY
           code: GROUND_14
+          groundsTypeKey: AAA3-grounds-042
           isRentArrears: false
           reason: Repeated noise complaints from neighbours.
         -
@@ -57,6 +59,7 @@ pcsCase:
         -
           category: PRIVATE_LANDLORD_ASSURED_MANDATORY
           code: GROUND_8
+          groundsTypeKey: AAA3-grounds-004
           isRentArrears: true
       claimParties:
         -

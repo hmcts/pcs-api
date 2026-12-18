@@ -818,6 +818,7 @@ class ClaimGroundServiceTest {
                     .description("Other ground description")
                     .reason("Other ground reason")
                     .isRentArrears(false)
+                    .groundsTypeKey("AAA3-grounds-010")
                     .build()
             );
     }
