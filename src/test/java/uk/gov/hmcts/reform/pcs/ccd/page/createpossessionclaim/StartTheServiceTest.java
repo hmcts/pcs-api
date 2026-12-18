@@ -11,9 +11,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 
 class StartTheServiceTest extends BasePageTest {
 
-    private static final String PCOL_PARAGRAPH = "Solicitors or legal representatives must continue to submit claims "
-        + "using Possession Claim Online (PCOL)";
-
     @BeforeEach
     void setUp() {
         setPageUnderTest(new StartTheService());
@@ -29,8 +26,8 @@ class StartTheServiceTest extends BasePageTest {
             .contains("You can use this online service if you’re a registered provider of social housing or a "
                           + "community landlord and the property you want to claim possession of is in England or "
                           + "Wales.")
-            .contains(PCOL_PARAGRAPH)
-            .contains("This service is also available in Welsh (Cymraeg).");
+            .contains("This service is also available in Welsh (Cymraeg).")
+            .doesNotContain("PCOL");
     }
 
     @Test

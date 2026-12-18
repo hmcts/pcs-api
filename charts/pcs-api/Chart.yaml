@@ -3,7 +3,7 @@ appVersion: "1.0"
 description: A Helm chart for pcs-api App
 name: pcs-api
 home: https://github.com/hmcts/pcs-api
-version: 0.0.141
+version: 0.0.143
 maintainers:
   - name: HMCTS pcs team
 dependencies:
@@ -19,7 +19,7 @@ dependencies:
     repository: 'oci://hmctsprod.azurecr.io/helm'
     condition: ccd.enabled
   - name: xui-webapp
-    version: 1.0.56
+    version: 1.0.57
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: xui-webapp.enabled
   - name: xui-mo-webapp
@@ -47,7 +47,7 @@ dependencies:
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: am-org-role-mapping-service.enabled
   - name: pcs-frontend
-    version: 0.0.97
+    version: 0.0.99
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: pcs-frontend.enabled
   #    Work Allocation
