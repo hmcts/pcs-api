@@ -228,11 +228,44 @@ class SubmitEventHandlerTest {
             assertThat(genAppRequest.getUploadedDocuments()).isNull();
         }
 
+        @Test
+        @DisplayName("Transfer draft order is saved")
+        void whenATransferIsSubmittedThenTheDraftOrderIsSaved() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.UPLOAD_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getDraftOrderWording())
+                .isEqualTo("<p>Enforcement is transferred to the High Court.</p>");
+        }
+
+        @Test
+        @DisplayName("Written transfer statement is saved")
+        void whenTheClaimantWroteAStatementThenItIsSavedAsWhatOrderWanted() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.WRITE_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getWhatOrderWanted()).isEqualTo("The defendant has not left");
+        }
+
+        @Test
+        @DisplayName("Uploaded transfer statement saves no text")
+        void whenTheClaimantUploadedAStatementThenNoStatementTextIsSaved() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.UPLOAD_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getWhatOrderWanted()).isNull();
+        }
+
         private XuiGenAppRequest transferRequest(StatementMethod statementMethod) {
             return XuiGenAppRequest.builder()
                 .applicationType(GenAppType.TRANSFER_TO_HIGH_COURT)
                 .applicantPartyId(UUID.randomUUID().toString())
                 .statementMethod(statementMethod)
+                .transferStatement("The defendant has not left")
+                .transferDraftOrder("<p>Enforcement is transferred to the High Court.</p>")
                 .build();
         }
 

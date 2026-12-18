@@ -84,7 +84,8 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
 
         if (createGenAppRequest instanceof XuiGenAppRequest xuiGenAppRequest
             && xuiGenAppRequest.getApplicationType() == GenAppType.TRANSFER_TO_HIGH_COURT) {
-            addTransferDocuments(caseData, xuiGenAppRequest);
+            addHighCourtTransferAnswers(xuiGenAppRequest);
+            addHighCourtTransferDocuments(caseData, xuiGenAppRequest);
         }
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
@@ -254,7 +255,15 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
             .orElseGet(caseData::getCitizenGenAppRequest);
     }
 
-    private static void addTransferDocuments(PCSCase caseData, XuiGenAppRequest xuiGenAppRequest) {
+    private static void addHighCourtTransferAnswers(XuiGenAppRequest xuiGenAppRequest) {
+        xuiGenAppRequest.setDraftOrderWording(xuiGenAppRequest.getTransferDraftOrder());
+
+        if (xuiGenAppRequest.getStatementMethod() == StatementMethod.WRITE_STATEMENT) {
+            xuiGenAppRequest.setWhatOrderWanted(xuiGenAppRequest.getTransferStatement());
+        }
+    }
+
+    private static void addHighCourtTransferDocuments(PCSCase caseData, XuiGenAppRequest xuiGenAppRequest) {
         List<AdditionalDocument> documents = new ArrayList<>();
         if (xuiGenAppRequest.getStatementMethod() == StatementMethod.UPLOAD_STATEMENT) {
             documents.addAll(ListValueUtils.unwrapListItems(caseData.getGenAppStatementDocuments()));

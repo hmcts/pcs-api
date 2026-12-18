@@ -39,11 +39,7 @@ public class XuiGenAppRequest implements GenAppRequest {
     @CCD(label = "What do you want to apply for?")
     private DefendantGenAppType defendantGenAppType;
 
-    /**
-     * No longer set: replaced by genAppTypeOptions. Kept in the definition while pcs-api releases still send it:
-     * the pipeline imports this definition before the release that stops sending it is deployed, and CCD rejects
-     * callback data with a field its definition lacks. Remove once every environment runs a release without it.
-     */
+    //TODO : Remove once reached production, tracked on HDPI-11766
     @CCD(label = "What do you want to apply for?")
     private ClaimantGenAppType claimantGenAppType;
 
