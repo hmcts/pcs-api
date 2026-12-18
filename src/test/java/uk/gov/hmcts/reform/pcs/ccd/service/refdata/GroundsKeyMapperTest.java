@@ -34,4 +34,23 @@ class GroundsKeyMapperTest {
             .isEmpty();
     }
 
+    @Test
+    void shouldGiveBothSubGroundsForGroundOneWithArrearsAndBreach() {
+        assertThat(GroundsKeyMapper.subGroundKeys(
+            ClaimGroundCategory.SECURE_OR_FLEXIBLE_DISCRETIONARY, "RENT_ARREARS_OR_BREACH_OF_TENANCY", true, true))
+            .containsExactlyInAnyOrder("AAA3-sub-grounds-001", "AAA3-sub-grounds-002");
+    }
+
+    @Test
+    void shouldGiveOnlyArrearsSubGroundWhenNoBreachReason() {
+        assertThat(GroundsKeyMapper.subGroundKeys(
+            ClaimGroundCategory.SECURE_OR_FLEXIBLE_DISCRETIONARY, "RENT_ARREARS_OR_BREACH_OF_TENANCY", true, false))
+            .containsExactly("AAA3-sub-grounds-001");
+    }
+
+    @Test
+    void shouldGiveNoSubGroundsForOtherGrounds() {
+        assertThat(GroundsKeyMapper.subGroundKeys(
+            ClaimGroundCategory.ASSURED_DISCRETIONARY, "RENT_ARREARS_GROUND10", true, true)).isEmpty();
+    }
 }

@@ -101,12 +101,17 @@ public class ClaimGroundService {
     }
 
     /**
-     * Saves the MRD grounds type key alongside the legacy code and category. Grounds with no mapping get no key
-     * until the full DA mapping is available.
+     * Saves the MRD grounds type key alongside the legacy code and category, and the sub-ground keys for
+     * secure/flexible ground 1. Grounds with no mapping get no key until the full DA mapping is available.
      */
     private void setGroundsKeys(ClaimGroundEntity ground, CombinedLicenceType tenancyType) {
         GroundsKeyMapper.groundsTypeKey(ground.getCategory(), ground.getCode(), tenancyType)
             .ifPresent(ground::setGroundsTypeKey);
+
+        boolean hasReason = ground.getReason() != null && !ground.getReason().isBlank();
+        boolean isRentArrears = Boolean.TRUE.equals(ground.getIsRentArrears());
+        ground.getGroundsSubtypeKeys().addAll(
+            GroundsKeyMapper.subGroundKeys(ground.getCategory(), ground.getCode(), isRentArrears, hasReason));
     }
 
     private List<ClaimGroundEntity> getAssuredTenancyGroundsWithReason(PCSCase pcsCase) {
