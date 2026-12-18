@@ -38,8 +38,17 @@ class ScanDocumentAccessTest {
     }
 
     private static Document documentCreatedBy(String creator) {
+        return documentCreatedBy(creator, DOCUMENT_URL, DOCUMENT_URL + "/binary");
+    }
+
+    private static Document documentCreatedBy(String creator, String self, String binary) {
         Document document = new Document();
         document.createdBy = creator;
+        document.links = new Document.Links();
+        document.links.self = new Document.Link();
+        document.links.self.href = self;
+        document.links.binary = new Document.Link();
+        document.links.binary.href = binary;
         return document;
     }
 
@@ -55,7 +64,9 @@ class ScanDocumentAccessTest {
             .thenReturn(documentCreatedBy("caseworker-1"));
 
         // When / Then
-        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isTrue();
+        assertThat(underTest().verifiedLinks("http://sent/documents/" + DOCUMENT_ID,
+                                             "http://sent/documents/" + DOCUMENT_ID + "/binary"))
+            .contains(new ScanDocumentAccess.DocumentLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary"));
     }
 
     @Test
@@ -66,7 +77,31 @@ class ScanDocumentAccessTest {
             .thenReturn(documentCreatedBy("caseworker-a"));
 
         // When / Then
-        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isFalse();
+        assertThat(underTest().verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseALinkCdamGivesToAnotherHostOrDocument() {
+        // Given
+        signedInAs("caseworker-1");
+        when(caseDocumentClientApi.getMetadataForDocument("Bearer user", "s2s", DOCUMENT_ID))
+            .thenReturn(documentCreatedBy("caseworker-1", DOCUMENT_URL,
+                                          "http://dm-store/documents/" + UUID.randomUUID() + "/binary"));
+
+        // When / Then
+        assertThat(underTest().verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseADocumentCdamGivesNoLinksFor() {
+        // Given
+        signedInAs("caseworker-1");
+        Document document = new Document();
+        document.createdBy = "caseworker-1";
+        when(caseDocumentClientApi.getMetadataForDocument("Bearer user", "s2s", DOCUMENT_ID)).thenReturn(document);
+
+        // When / Then
+        assertThat(underTest().verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isEmpty();
     }
 
     @Test
@@ -77,7 +112,7 @@ class ScanDocumentAccessTest {
             .thenReturn(documentCreatedBy(null));
 
         // When / Then
-        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isFalse();
+        assertThat(underTest().verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isEmpty();
     }
 
     @Test
@@ -89,7 +124,7 @@ class ScanDocumentAccessTest {
             .thenThrow(mock(FeignException.Forbidden.class));
 
         // When / Then
-        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isFalse();
+        assertThat(underTest().verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isEmpty();
     }
 
     @Test
@@ -101,15 +136,15 @@ class ScanDocumentAccessTest {
             .thenThrow(mock(FeignException.NotFound.class));
 
         // When / Then
-        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isFalse();
+        assertThat(underTest().verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isEmpty();
     }
 
     @Test
     void shouldRefuseABinaryUrlOfAnotherDocumentWithoutAskingCdam() {
         // When / Then
-        assertThat(underTest().currentUserCanRead(
-            DOCUMENT_URL, "http://dm-store/documents/" + UUID.randomUUID() + "/binary")).isFalse();
-        assertThat(underTest().currentUserCanRead("http://example/not-a-document", "http://example/binary")).isFalse();
+        assertThat(underTest().verifiedLinks(
+            DOCUMENT_URL, "http://dm-store/documents/" + UUID.randomUUID() + "/binary")).isEmpty();
+        assertThat(underTest().verifiedLinks("http://example/not-a-document", "http://example/binary")).isEmpty();
         verifyNoInteractions(caseDocumentClientApi);
     }
 }

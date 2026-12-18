@@ -149,6 +149,7 @@ public class PaperScanService {
             .orElseThrow(() -> new ScanNotFoundException(scanId));
         scan.setPcsCase(pcsCase);
         scan.setStatus(PaperScanStatus.CASE_CREATED);
+        scan.setDocumentHashToken(null);
     }
 
     /**

@@ -406,6 +406,21 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldFlagAClaimantWithNoFirstNameForCheckingUnlessItLooksLikeAnOrganisation() {
+        // Given
+        AnalyzeResult person = result(List.of(footer(1, "N119 Particulars of claim (05.26)")),
+            pair("Name of claimant (including any reference)", "Smith", 0.95, 1, 1.0));
+        AnalyzeResult company = result(List.of(footer(1, "N119 Particulars of claim (05.26)")),
+            pair("Name of claimant (including any reference)", "Greenfield Housing Association", 0.95, 1, 1.0));
+
+        // When / Then
+        assertThat(field(underTest.map(person), ScanField.CLAIMANT_NAME).outcome())
+            .isEqualTo(FieldOutcome.LOW_CONFIDENCE);
+        assertThat(field(underTest.map(company), ScanField.CLAIMANT_NAME).outcome())
+            .isEqualTo(FieldOutcome.EXTRACTED);
+    }
+
+    @Test
     void shouldKeepAHeadingAndItsKeyOnTheSameLineEitherSideOfAGridBoundary() {
         // Given
         List<Paragraph> paragraphs = List.of(

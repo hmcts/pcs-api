@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess.DocumentLinks;
 
 import java.util.List;
 import java.util.Map;
@@ -71,13 +72,15 @@ class PaperScanControllerTest {
     void shouldStoreTheUploadedScanForTheCaseworker() {
         // Given
         signedInAs("hearing-centre-admin");
-        when(documentAccess.currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).thenReturn(true);
+        when(documentAccess.verifiedLinks("http://sent/documents/" + DOCUMENT_ID, "http://sent/documents/" + DOCUMENT_ID + "/binary"))
+            .thenReturn(Optional.of(new DocumentLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")));
         when(paperScanService.create(USER_ID, DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash"))
             .thenReturn(SCAN_ID);
 
         // When
-        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(
-            new DocumentReference(DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash")));
+        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(new DocumentReference(
+            "http://sent/documents/" + DOCUMENT_ID, "http://sent/documents/" + DOCUMENT_ID + "/binary", "claim.pdf",
+            "hash")));
 
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -102,7 +105,7 @@ class PaperScanControllerTest {
     void shouldRefuseAnUploadOfADocumentTheCaseworkerCannotRead() {
         // Given
         signedInAs("hearing-centre-admin");
-        when(documentAccess.currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).thenReturn(false);
+        when(documentAccess.verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")).thenReturn(Optional.empty());
 
         // When
         ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(

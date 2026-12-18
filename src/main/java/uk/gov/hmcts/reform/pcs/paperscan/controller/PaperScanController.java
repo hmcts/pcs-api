@@ -88,13 +88,15 @@ public class PaperScanController {
             return forbidden();
         }
         DocumentReference document = request == null ? null : request.document();
-        if (document == null || StringUtils.isBlank(document.url()) || StringUtils.isBlank(document.binaryUrl())
-            || !documentAccess.currentUserCanRead(document.url(), document.binaryUrl())) {
+        Optional<ScanDocumentAccess.DocumentLinks> links = document == null || StringUtils.isBlank(document.url())
+            || StringUtils.isBlank(document.binaryUrl()) ? Optional.empty()
+            : documentAccess.verifiedLinks(document.url(), document.binaryUrl());
+        if (links.isEmpty()) {
             return ResponseEntity.badRequest().body(new Errors(List.of("Upload the scanned claim again.")));
         }
 
-        UUID scanId = paperScanService.create(userId.get(), document.url(), document.binaryUrl(), document.filename(),
-                                              document.hashToken());
+        UUID scanId = paperScanService.create(userId.get(), links.get().url(), links.get().binaryUrl(),
+                                              document.filename(), document.hashToken());
         return ResponseEntity.status(HttpStatus.CREATED).body(new ScanCreated(scanId.toString()));
     }
 

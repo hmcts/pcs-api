@@ -27,24 +27,36 @@ public class ScanDocumentAccess {
     private final SecurityContextService securityContextService;
 
     /**
-     * Asks CDAM for the document and compares its creator with the signed-in caseworker. The binary URL must name the
-     * same document.
+     * The links to a document, as CDAM gives them, that is the signed-in caseworker's own upload. The links the
+     * caller sent are only used to name the document: they are never kept, as the case's document is read from them.
      *
      * @param url the document's URL
      * @param binaryUrl the document's binary URL
+     * @return the document's self and binary links from CDAM, empty when the document is not the caseworker's
      */
-    public boolean currentUserCanRead(String url, String binaryUrl) {
+    public Optional<DocumentLinks> verifiedLinks(String url, String binaryUrl) {
         Optional<UUID> documentId = DocumentEntity.dmStoreDocumentId(url);
         if (documentId.isEmpty() || !documentId.equals(DocumentEntity.dmStoreDocumentId(binaryUrl))) {
-            return false;
+            return Optional.empty();
         }
         try {
             Document document = caseDocumentClientApi.getMetadataForDocument(
                 securityContextService.getCurrentUserAuthToken(), authTokenGenerator.generate(), documentId.get());
-            return document != null && document.createdBy != null
-                && IdamUserIds.normalise(document.createdBy).equals(securityContextService.getCurrentUserId());
+            if (document == null || document.createdBy == null
+                || !IdamUserIds.normalise(document.createdBy).equals(securityContextService.getCurrentUserId())
+                || document.links == null || document.links.self == null || document.links.binary == null) {
+                return Optional.empty();
+            }
+            String self = document.links.self.href;
+            String binary = document.links.binary.href;
+            return documentId.equals(DocumentEntity.dmStoreDocumentId(self))
+                && documentId.equals(DocumentEntity.dmStoreDocumentId(binary))
+                ? Optional.of(new DocumentLinks(self, binary)) : Optional.empty();
         } catch (FeignException.NotFound | FeignException.Forbidden | FeignException.Unauthorized e) {
-            return false;
+            return Optional.empty();
         }
+    }
+
+    public record DocumentLinks(String url, String binaryUrl) {
     }
 }

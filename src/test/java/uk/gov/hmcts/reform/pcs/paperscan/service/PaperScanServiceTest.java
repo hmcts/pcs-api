@@ -210,6 +210,7 @@ class PaperScanServiceTest {
 
         // Then
         assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.CASE_CREATED);
+        assertThat(scan.getDocumentHashToken()).isNull();
     }
 
     @Test

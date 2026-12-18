@@ -151,9 +151,6 @@ public final class ScanValueParser {
     }
 
     /**
-     * Whether the postcode box of text from {@link #addressBoxes} is filled in with something that is not a postcode.
-     */
-    /**
      * Whether the first line box of text from {@link #addressBoxes} is blank.
      */
     public static boolean hasBlankFirstLineBox(String boxedAddress) {
@@ -161,6 +158,9 @@ public final class ScanValueParser {
         return boxes.length == ADDRESS_BOXES && boxes[0].isBlank();
     }
 
+    /**
+     * Whether the postcode box of text from {@link #addressBoxes} is filled in with something that is not a postcode.
+     */
     public static boolean hasInvalidPostcodeBox(String boxedAddress) {
         String[] boxes = boxedAddress.split("\t", -1);
         if (boxes.length != ADDRESS_BOXES) {
@@ -332,6 +332,13 @@ public final class ScanValueParser {
             names.add(name);
         }
         return names;
+    }
+
+    /**
+     * Whether a name reads as an organisation's, by the words such names carry or by having a digit.
+     */
+    public static boolean looksLikeOrganisation(String name) {
+        return name != null && isNotPerson(name);
     }
 
     private static boolean isNotPerson(String fragment) {

@@ -165,6 +165,29 @@ class PaperClaimReviewServiceTest {
         assertThat(start.answers().additionalClaimants()).isNull();
     }
 
+    @Test
+    void shouldReadANameWithoutAFirstNameAsAPersonUnlessItLooksLikeAnOrganisation() {
+        // Given
+        ExtractedField names = new ExtractedField(ScanField.CLAIMANT_NAME, "Claimant name(s)",
+            "Mr and Mrs Smith", 0.9, 1, FieldOutcome.LOW_CONFIDENCE);
+        ExtractedField last = new ExtractedField(ScanField.CLAIMANT_NAME, "Claimant name(s)",
+            "\tSmith", 0.9, 1, FieldOutcome.LOW_CONFIDENCE);
+
+        // When
+        PaperClaimReviewStart together = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(names)).build());
+        PaperClaimReviewStart alone = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(last)).build());
+
+        // Then
+        assertThat(together.answers().claimant())
+            .isEqualTo(new PaperClaimReviewRequest.Claimant("PERSON", null, "Smith", null));
+        assertThat(together.answers().additionalClaimants())
+            .containsExactly(new PaperClaimReviewRequest.Claimant("PERSON", null, "Smith", null));
+        assertThat(alone.answers().claimant())
+            .isEqualTo(new PaperClaimReviewRequest.Claimant("PERSON", null, "Smith", null));
+    }
+
     private static List<String> preselected(PaperClaimReviewStart start, String set) {
         return start.options().groundSets().get(set).stream()
             .filter(PaperClaimReviewStart.GroundOption::preselected)

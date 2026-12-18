@@ -149,7 +149,7 @@ public class PaperClaimReviewService {
         List<Claimant> claimants = scan.fields().stream()
             .filter(read -> read.field() == ScanField.CLAIMANT_NAME && read.outcome().hasUsableValue())
             .flatMap(read -> ScanValueParser.partyNames(read.text()).stream())
-            .map(name -> name.firstName() == null
+            .map(name -> name.firstName() == null && ScanValueParser.looksLikeOrganisation(name.lastName())
                 ? new Claimant(Claimant.ORGANISATION, null, null, name.lastName())
                 : new Claimant(Claimant.PERSON, name.firstName(), name.lastName(), null))
             .toList();

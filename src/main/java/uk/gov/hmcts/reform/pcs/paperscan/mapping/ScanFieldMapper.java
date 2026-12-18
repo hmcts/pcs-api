@@ -126,9 +126,14 @@ public class ScanFieldMapper {
         if (!field.applyTo(PCSCase.builder().build(), found.text())) {
             return FieldOutcome.UNREADABLE;
         }
-        return found.needsChecking() || found.confidence() == null
+        return found.needsChecking() || hasPersonWithoutFirstName(field, found.text()) || found.confidence() == null
             || found.confidence() < LOW_CONFIDENCE_THRESHOLD
             ? FieldOutcome.LOW_CONFIDENCE : FieldOutcome.EXTRACTED;
+    }
+
+    private static boolean hasPersonWithoutFirstName(ScanField field, String text) {
+        return field == ScanField.CLAIMANT_NAME && ScanValueParser.partyNames(text).stream()
+            .anyMatch(name -> name.firstName() == null && !ScanValueParser.looksLikeOrganisation(name.lastName()));
     }
 
     private Optional<Found> read(Source source, FormLayout layout) {
