@@ -21,7 +21,7 @@ test.use({ storageState: undefined })
 
 let confirmDecision: ReturnType<typeof confirmEnforcementDecision>;
 
-test.beforeEach(async ({ page, context }) => {  
+test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
@@ -38,6 +38,8 @@ test.beforeEach(async ({ page, context }) => {
   });
 
   await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadYesJourney });
+  await performAction('updatePaymentAPI');
+  await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
   await dismissCookieBanner(page, 'additional');
   await performAction('login', user.hearingCenterAdmin);
