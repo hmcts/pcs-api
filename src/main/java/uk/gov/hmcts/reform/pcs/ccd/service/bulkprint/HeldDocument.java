@@ -16,7 +16,7 @@ public record HeldDocument(HeldPackType type, DocumentEntity document) implement
 
     @Override
     public String label() {
-        return document.getFileName();
+        return HeldPack.withoutPdfExtension(document.getFileName());
     }
 
     @Override

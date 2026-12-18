@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldDocument;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackType;
+import uk.gov.hmcts.reform.pcs.ccd.service.releasepack.ReleasePackRecipientService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -41,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.MAX_PACKS;
 
 @ExtendWith(MockitoExtension.class)
 class ReleasePackTest extends BaseEventTest {
@@ -53,6 +55,8 @@ class ReleasePackTest extends BaseEventTest {
     private PcsCaseEntity pcsCaseEntity;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private ReleasePackRecipientService recipientService;
     @InjectMocks
     private ReleasePack releasePack;
 
@@ -118,6 +122,46 @@ class ReleasePackTest extends BaseEventTest {
     }
 
     @Test
+    void shouldAskForRecipientsOfEachChosenPackSeparately() {
+        List<Field<?, ?, ?, ?>> recipients = eventFields()
+            .filter(field -> field.getId().matches("releasePack_Pack\\d+Recipients"))
+            .toList();
+
+        assertThat(recipients).hasSize(MAX_PACKS);
+        assertThat(recipients).allSatisfy(field -> {
+            assertThat(field.getPage()).isEqualTo("releasePackRecipients");
+            assertThat(field.getContext()).isEqualTo(DisplayContext.Mandatory);
+            String slot = field.getId().replaceAll("\\D", "");
+            assertThat(field.getShowCondition()).isEqualTo("releasePack_Pack" + slot + "Name=\"*\"");
+        });
+    }
+
+    @Test
+    void shouldHeadEachChosenPacksRecipientsWithItsName() {
+        List<Field<?, ?, ?, ?>> headings = eventFields()
+            .filter(field -> field.getId().matches("releasePackRecipients-pack\\d+Heading"))
+            .toList();
+
+        assertThat(headings).hasSize(MAX_PACKS);
+        assertThat(headings).allSatisfy(field -> {
+            String slot = field.getId().replaceAll("\\D", "");
+            assertThat(field.getPage()).isEqualTo("releasePackRecipients");
+            assertThat(field.getLabel()).contains("${releasePack_Pack" + slot + "Name}");
+            assertThat(field.getShowCondition()).isEqualTo("releasePack_Pack" + slot + "Name=\"*\"");
+        });
+    }
+
+    @Test
+    void shouldLabelThePackChoiceAsPacksToReleaseForCheckYourAnswers() {
+        Field<?, ?, ?, ?> packs = eventFields()
+            .filter(field -> "releasePackSelection".equals(field.getId()))
+            .findFirst()
+            .orElseThrow();
+
+        assertThat(packs.getCaseEventFieldLabel()).isEqualTo("Packs to release");
+    }
+
+    @Test
     void shouldCarryHasHeldPacksSoItsRolesCanReadTheShowCondition() {
         Field<?, ?, ?, ?> hasHeldPacks = eventFields()
             .filter(field -> "hasHeldPacks".equals(field.getId()))
@@ -148,8 +192,8 @@ class ReleasePackTest extends BaseEventTest {
         assertThat(selection.getListItems())
             .extracting(DynamicStringListElement::getCode, DynamicStringListElement::getLabel)
             .containsExactly(
-                tuple(claimForm.getId().toString(), "Claim form.pdf"),
-                tuple(genAppForm.getId().toString(), "General application.pdf"));
+                tuple(claimForm.getId().toString(), "Claim form"),
+                tuple(genAppForm.getId().toString(), "General application"));
     }
 
     @Test

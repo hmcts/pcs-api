@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.releasepack.ReleasePackRecipi
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.releasepack.WhichPacksPage;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
+import uk.gov.hmcts.reform.pcs.ccd.service.releasepack.ReleasePackRecipientService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -34,17 +35,18 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 
 /**
  * Lets court staff release packs that bulk print is holding back, for example for translation.
- * Shown only while something is held. Choosing recipients and sending comes later with HDPI-9031 and HDPI-9043.
+ * Shown only while something is held. Sending comes later with HDPI-9043.
  */
 @Component
 @AllArgsConstructor
 public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
 
-    static final String NOT_AVAILABLE = "Releasing packs is not available";
+    public static final String NOT_AVAILABLE = "Releasing packs is not available";
 
     private final PcsCaseService pcsCaseService;
     private final HeldPackFinder heldPackFinder;
     private final FeatureToggleService featureToggleService;
+    private final ReleasePackRecipientService recipientService;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -65,10 +67,14 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(and(featureFlagsEnabled(RELEASE_PACK), "hasHeldPacks=\"Yes\""))
             .grant(Permission.CRUD, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            // Field permissions come from the fields' access classes, so recipients can be ticked but pack
+            // sections cannot be added or removed.
+            .explicitGrants()
+            .showSummary()
             .endButtonLabel("Submit");
 
         new PageBuilder(eventBuilder)
-            .add(new WhichPacksPage())
+            .add(new WhichPacksPage(pcsCaseService, recipientService, featureToggleService))
             .add(new ReleasePackRecipientsPage());
     }
 
