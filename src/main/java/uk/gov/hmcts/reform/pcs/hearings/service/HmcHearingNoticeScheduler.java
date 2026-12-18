@@ -1,7 +1,10 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
+import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,15 +29,18 @@ public class HmcHearingNoticeScheduler {
     static final String STANDARD_PRIORITY = "Standard";
 
     private final SchedulerClient schedulerClient;
+    private final JacksonSerializer serializer;
     private final FeatureToggleService featureToggleService;
     private final Clock ukClock;
     private final LocalTime standardSendTime;
 
     public HmcHearingNoticeScheduler(SchedulerClient schedulerClient,
+                                     ObjectMapper objectMapper,
                                      FeatureToggleService featureToggleService,
                                      @Qualifier("ukClock") Clock ukClock,
                                      @Value("${hmc-hearing-notice.standard-send-time}") String standardSendTime) {
         this.schedulerClient = schedulerClient;
+        this.serializer = new JacksonSerializer(objectMapper);
         this.featureToggleService = featureToggleService;
         this.ukClock = ukClock;
         this.standardSendTime = LocalTime.parse(standardSendTime);
@@ -45,7 +51,8 @@ public class HmcHearingNoticeScheduler {
      * a standard one's at the next standard send time (UK time), to fit the Xerox print run. Any other priority,
      * including none, is logged as a warning and due straight away. The task ID is the HMC hearing ID and request
      * version. List Assist can relist a hearing, for example on a new date, without a new request version, so when
-     * that task is still waiting it is given the new listing and due time instead. A task running at that moment
+     * that task is still waiting for a listing HMC received at a different time, it is given the new listing and due
+     * time instead. A repeated message for the same listing leaves the task as it is. A task running at that moment
      * cannot be changed: the scheduler client throws, and the HMC message is delivered again later.
      */
     public void schedule(HmcHearingNoticeTaskData data) {
@@ -76,10 +83,28 @@ public class HmcHearingNoticeScheduler {
             return;
         }
 
+        if (isWaitingForTheSameListing(instanceId, data)) {
+            log.info("Hearing notice task {} for hearing {} on case {} is already waiting for this listing: not "
+                         + "changed", instanceId, data.getHmcHearingId(), data.getCaseReference());
+            return;
+        }
+
         schedulerClient.reschedule(task);
         log.info("Updated hearing notice task {} for hearing {} request version {} on case {} with its latest "
                      + "listing, priority {}, scheduled for {}", instanceId, data.getHmcHearingId(),
                  data.getRequestVersion(), data.getCaseReference(), priority, scheduledTo);
+    }
+
+    // The client knows no tasks, so it hands back the waiting task's data still serialized. A task with no received
+    // time was scheduled before it was stored, so it is treated as another listing.
+    private boolean isWaitingForTheSameListing(String instanceId, HmcHearingNoticeTaskData data) {
+        return schedulerClient.getScheduledExecution(
+                TaskInstanceId.of(HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName(),
+                                  instanceId))
+            .map(waiting -> serializer.deserialize(HmcHearingNoticeTaskData.class, waiting.getRawData()))
+            .map(HmcHearingNoticeTaskData::getReceivedDateTime)
+            .map(received -> received.equals(data.getReceivedDateTime()))
+            .orElse(false);
     }
 
     static String instanceId(HmcHearingNoticeTaskData data) {

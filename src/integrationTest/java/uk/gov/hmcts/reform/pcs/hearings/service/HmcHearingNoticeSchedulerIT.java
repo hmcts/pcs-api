@@ -43,6 +43,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
 
     private static final String TASK_NAME = HMC_HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName();
     private static final LocalTime STANDARD_SEND_TIME = LocalTime.of(15, 0);
+    private static final LocalDateTime FIRST_LISTING = LocalDateTime.of(2026, 12, 18, 9, 0);
 
     @Autowired
     private HmcHearingNoticeScheduler scheduler;
@@ -115,6 +116,19 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("a repeated message about the same listing leaves the waiting task as it is")
+    void sameListingLeavesTheWaitingTask() {
+        scheduler.schedule(hearing("2000000008", 1, "Standard"));
+        Instant runsAt = onlyTask().getExecutionTime();
+
+        scheduler.schedule(hearing("2000000008", 1, "Urgent"));
+
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+        assertThat(task.getExecutionTime()).isEqualTo(runsAt);
+        assertThat(dataOf(task).getHearingPriority()).isEqualTo("Standard");
+    }
+
+    @Test
     @DisplayName("a hearing relisted on the same request version updates its waiting task")
     void sameVersionRelistedUpdatesTheWaitingTask() {
         scheduler.schedule(hearing("2000000007", 1, "Standard"));
@@ -122,6 +136,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
             .caseReference(1234567890123456L)
             .hmcHearingId("2000000007")
             .requestVersion(1)
+            .receivedDateTime(FIRST_LISTING.plusHours(2))
             .hearingDays(List.of(
                 new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 2, 1, 14, 0), 90, "231596")))
             .hearingTypeKey("AAA3-FPH")
@@ -180,6 +195,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
             .caseReference(1234567890123456L)
             .hmcHearingId(hmcHearingId)
             .requestVersion(requestVersion)
+            .receivedDateTime(FIRST_LISTING)
             .hearingDays(List.of(
                 new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 1, 11, 10, 0), 60, "231596"),
                 new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 1, 12, 10, 0), 60, "231596")))
