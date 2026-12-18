@@ -10,6 +10,7 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.model.AccessCodeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantAccessCodeService;
 
@@ -37,7 +38,15 @@ public class AccessCodeGenerationComponent {
     private static final String MDC_FAILURE_REASON = "failureReason";
 
     public static final TaskDescriptor<AccessCodeTaskData> ACCESS_CODE_TASK_DESCRIPTOR =
-        TaskDescriptor.of(ACCESS_CODE_GENERATION_TASK_NAME, AccessCodeTaskData.class);
+        taskDescriptorForCaseType(CaseType.getCaseType());
+
+    static TaskDescriptor<AccessCodeTaskData> taskDescriptorForCaseType(String caseType) {
+        // Staging shares AAT's scheduler table. Preserve the canonical name for queued PCS jobs.
+        String taskName = "PCS".equals(caseType)
+            ? ACCESS_CODE_GENERATION_TASK_NAME
+            : ACCESS_CODE_GENERATION_TASK_NAME + "-" + caseType;
+        return TaskDescriptor.of(taskName, AccessCodeTaskData.class);
+    }
 
     private final DefendantAccessCodeService defendantAccessCodeService;
     private final int maxRetries;
@@ -75,7 +84,7 @@ public class AccessCodeGenerationComponent {
                 boolean finalAttempt = isFinalAttempt(attempt);
 
                 MDC.put(MDC_CASE_REFERENCE, caseReferenceString);
-                MDC.put(MDC_TASK_NAME, ACCESS_CODE_GENERATION_TASK_NAME);
+                MDC.put(MDC_TASK_NAME, ACCESS_CODE_TASK_DESCRIPTOR.getTaskName());
                 // partyId is an opaque UUID, not the access code - safe to stamp on telemetry, and lets
                 // App Insights pinpoint the exact failing defendant, not just the case.
                 MDC.put(MDC_PARTY_ID, defendantPartyId.toString());
