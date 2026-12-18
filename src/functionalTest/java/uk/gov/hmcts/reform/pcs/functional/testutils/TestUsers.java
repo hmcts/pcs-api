@@ -12,11 +12,7 @@ public final class TestUsers {
         citizenUser,
         solicitorUser,
         localAuthoritySolicitor1,
-        localAuthoritySolicitor2,
         orgSolicitor1,
-        orgSolicitor2,
-        hearingCentreAdmin,
-        hearingCentreTeamLeader,
         defendantCitizen1
     }
 
@@ -48,11 +44,7 @@ public final class TestUsers {
             case citizenUser -> TestConstants.PCS_CITIZEN_USER;
             case solicitorUser -> TestConstants.PCS_SOLICITOR_USER;
             case localAuthoritySolicitor1 -> TestConstants.LOCAL_AUTHORITY_SOLICITOR_1_USERNAME;
-            case localAuthoritySolicitor2 -> TestConstants.LOCAL_AUTHORITY_SOLICITOR_2_USERNAME;
             case orgSolicitor1 -> TestConstants.ORG_SOLICITOR_1_USERNAME;
-            case orgSolicitor2 -> TestConstants.ORG_SOLICITOR_2_USERNAME;
-            case hearingCentreAdmin -> TestConstants.HEARING_CENTRE_ADMIN_USERNAME;
-            case hearingCentreTeamLeader -> TestConstants.HEARING_CENTRE_TEAM_LEADER_USERNAME;
             case defendantCitizen1 -> TestConstants.DEFENDANT_CITIZEN_1_USERNAME;
         };
     }

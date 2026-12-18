@@ -224,7 +224,7 @@ public class CCDDataStoreApiSteps extends ApiSteps<CCDDataStoreApiSteps> {
             .header("Accept",acceptVal)
             .header("Content-Type","application/json")
             .queryParam("pageId", pageId)
-            .body(requestBody)
+            .body(requestBody.toPrettyString())
             .when().post("/case-types/{caseType}/validate");
         return this;
     }
@@ -259,7 +259,7 @@ public class CCDDataStoreApiSteps extends ApiSteps<CCDDataStoreApiSteps> {
             .pathParam("caseReference", this.caseReference)
             .header("Accept", "application/vnd.uk.gov.hmcts.ccd-data-store-api.create-event.v2+json;charset=UTF-8")
             .header("experimental", true)
-            .body(requestBody)
+            .body(requestBody.toPrettyString())
             .when().post("/cases/{caseReference}/events");
         return this;
     }
@@ -280,10 +280,10 @@ public class CCDDataStoreApiSteps extends ApiSteps<CCDDataStoreApiSteps> {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Failed to parse event data as JSON", e);
         }
-        if (!(parsedEventData instanceof ObjectNode eventDataObject)) {
-            throw new IllegalArgumentException("Event data must be a JSON object");
+        if (parsedEventData instanceof ObjectNode eventDataObject) {
+            return eventDataObject;
         }
-        return eventDataObject;
+        throw new IllegalArgumentException("Event data must be a JSON object");
     }
 
     private static ObjectNode eventRequest(String event, ObjectNode data, String token) {

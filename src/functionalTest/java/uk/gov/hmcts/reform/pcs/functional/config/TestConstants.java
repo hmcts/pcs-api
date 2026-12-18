@@ -19,11 +19,7 @@ public class TestConstants {
     public static final String PCS_CITIZEN_USER = "pcs-citizen-" + UUID.randomUUID() + "@test.com";
     
     public static final String LOCAL_AUTHORITY_SOLICITOR_1_USERNAME = "pcs.local.auth1@hmcts.net";
-    public static final String LOCAL_AUTHORITY_SOLICITOR_2_USERNAME = "";
     public static final String ORG_SOLICITOR_1_USERNAME = "pcs.solicitor.org1@hmcts.net";
-    public static final String ORG_SOLICITOR_2_USERNAME = "";
-    public static final String HEARING_CENTRE_ADMIN_USERNAME = "";
-    public static final String HEARING_CENTRE_TEAM_LEADER_USERNAME = "";
     public static final String DEFENDANT_CITIZEN_1_USERNAME = "PCS_citizen@gmail.com";
     public static final String PCS_SOLICITOR_AUTOMATION_IDAM_UID = getEnv("PCS_SOLICITOR_AUTOMATION_UID");
     public static final String GENERIC_PASSWORD = getEnv("IDAM_PCS_USER_PASSWORD");
