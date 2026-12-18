@@ -424,6 +424,28 @@ class ClaimResponseServiceTest {
     }
 
     @Test
+    void shouldUpdateClaimantProvidedAddressWhenDefendantDisputesIt() {
+        // Given
+        AddressEntity existingAddress = AddressEntity.builder().addressLine1("Claimant Street").build();
+        testParty.setAddress(existingAddress);
+
+        final PossessionClaimResponse response = buildResponse(
+            Party.builder().address(AddressUK.builder().addressLine1("Defendant Street").build()).build(),
+            DefendantResponses.builder()
+                .contactByEmail(VerticalYesNo.YES)
+                .correspondenceAddressConfirmation(VerticalYesNo.NO)
+                .build()
+        );
+
+        // When
+        underTest.saveDraftDataForParty(response, testParty, CASE_REFERENCE);
+
+        // Then
+        assertThat(testParty.getAddress().getAddressLine1()).isEqualTo("Defendant Street");
+        assertThat(testParty.getAddressKnown()).isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
     void shouldSetAddressSameAsPropertyToNoWhenCorrespondenceAddressConfirmationIsNo() {
         testParty.setAddressSameAsProperty(VerticalYesNo.YES);
 

@@ -78,9 +78,9 @@ public class ClaimResponseService {
     /**
      * Updates party's contact details (phone number, email address, first name, and last name).
      * The name is only filled in when the claimant did not give one for this party; a name the claimant gave
-     * is kept whatever the defendant answers. The address is only updated if the claimant did not provide it,
-     * indicated by the confirmation fields being null (the confirmation question is only shown when the
-     * claimant provided the value). Only updates if the values are provided (non-blank).
+     * is kept whatever the defendant answers. The defendant can change their correspondence address: it is
+     * updated when they dispute the address the claimant gave or when the claimant gave none and they were
+     * asked to confirm the property address. Only updates if the values are provided (non-blank).
      */
     private void updatePartyContactDetails(PartyEntity party, DefendantContactDetails defendantContactDetails,
                                            DefendantResponses defendantResponses) {
