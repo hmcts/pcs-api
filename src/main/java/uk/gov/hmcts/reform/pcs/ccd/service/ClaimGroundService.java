@@ -102,7 +102,7 @@ public class ClaimGroundService {
 
     /**
      * Saves the MRD grounds type key alongside the legacy code and category, and the sub-ground keys for
-     * secure/flexible ground 1. Grounds with no mapping get no key until the full DA mapping is available.
+     * grounds that have sub-grounds. A ground with no MRD key is saved without one.
      */
     private void setGroundsKeys(ClaimGroundEntity ground, CombinedLicenceType tenancyType) {
         GroundsKeyMapper.groundsTypeKey(ground.getCategory(), ground.getCode(), tenancyType)

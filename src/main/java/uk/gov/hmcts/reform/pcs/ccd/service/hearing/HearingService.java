@@ -439,8 +439,8 @@ public class HearingService {
         VerticalYesNo issueNotice = hearing.getIssueNotice();
         VerticalYesNo isWithoutNotice = hearing.getIsWithoutNotice();
 
-        // Dual-write: keep the legacy type enum column and set the new MRD hearing_type key
-        // (transition fallback; the legacy column is dropped in a later cleanup ticket).
+        // Dual-write: the legacy type enum column (the fallback when a row has no key) and the new MRD
+        // hearing_type key.
         hearingEntity.setType(hearingType);
         hearingEntity.setHearingTypeKey(hearingType != null ? hearingType.getMrdKey() : null);
         hearingEntity.setNoticeWording(hearing.getNoticeWording());

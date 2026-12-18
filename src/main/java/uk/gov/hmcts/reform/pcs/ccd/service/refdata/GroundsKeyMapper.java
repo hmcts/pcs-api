@@ -26,7 +26,7 @@ import static java.util.Map.entry;
  * The broad PCS {@code category} has no MRD equivalent and is not mapped.
  *
  * <p>The keys and their parents come from the MRD grounds and sub-grounds list, matched to PCS grounds by
- * their labels. Grounds with no matching key in that list get no key (null) until the DA confirms one.
+ * their labels. Grounds with no matching key in that list get no key (null).
  */
 public final class GroundsKeyMapper {
 
@@ -112,7 +112,7 @@ public final class GroundsKeyMapper {
         entry("SECURE_OR_FLEXIBLE_OTHER|OTHER", GENERIC_OTHER_GROUND_TYPE),
 
         // Wales secure contract
-        // FAILURE_TO_GIVE_UP_POSSESSION_S170 has no key until the BA confirms whether it is section 165 (060)
+        // FAILURE_TO_GIVE_UP_POSSESSION_S170 has no key: section 170 is a standard contract ground
         entry("WALES_SECURE_MANDATORY|LANDLORD_NOTICE_S186", "AAA3-grounds-055"),
         entry("WALES_SECURE_MANDATORY|FAILURE_TO_GIVE_UP_POSSESSION_S191", "AAA3-grounds-057"),
         entry("WALES_SECURE_MANDATORY|LANDLORD_NOTICE_S199", "AAA3-grounds-058"),

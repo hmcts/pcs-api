@@ -26,10 +26,10 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WAL
 public enum ClaimantType implements HasLabel {
 
     PRIVATE_LANDLORD("Private landlord", "AAA3-PLD", Set.of(ENGLAND, WALES)),
-    // TODO(HDPI-8826): confirm with DA — mapped to AAA3-SHS "Social Housing" by meaning (no exact label match)
+    // MRD calls this "Social Housing"
     PROVIDER_OF_SOCIAL_HOUSING("Registered provider of social housing or local authority",
         "AAA3-SHS", Set.of(ENGLAND)),
-    // TODO(HDPI-8826): confirm with DA — mapped to AAA3-RCL "Registered Community Landlord" by meaning
+    // MRD calls this "Registered Community Landlord"
     COMMUNITY_LANDLORD("Community landlord", "AAA3-RCL", Set.of(WALES)),
     MORTGAGE_LENDER("Mortgage lender", "AAA3-MPL", Set.of(ENGLAND, WALES)),
     OTHER("Other", "AAA3-OTH", Set.of(ENGLAND, WALES));

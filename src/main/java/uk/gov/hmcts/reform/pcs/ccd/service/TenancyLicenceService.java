@@ -116,8 +116,8 @@ public class TenancyLicenceService {
     }
 
     /**
-     * Dual-writes the tenancy type: the legacy {@code type} enum column (kept as the transition
-     * fallback) and the new {@code tenancy_type_key} MRD key column. Removed in a later cleanup ticket.
+     * Dual-writes the tenancy type: the legacy {@code type} enum column (the fallback when a
+     * row has no key) and the new {@code tenancy_type_key} MRD key column.
      */
     private void setTenancyType(TenancyLicenceEntity tenancyLicenceEntity, CombinedLicenceType combinedLicenceType) {
         tenancyLicenceEntity.setType(combinedLicenceType);
