@@ -31,6 +31,6 @@ public class PaymentsStatementDocument {
     )
     private String description;
 
-    @CCD(label = "Document")  // copy ACCEPT_TYPES from UploadedDocument if you want the same restriction
+    @CCD(label = "Document")
     private Document document;
 }

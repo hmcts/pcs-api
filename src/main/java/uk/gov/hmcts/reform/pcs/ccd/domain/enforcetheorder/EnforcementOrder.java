@@ -10,7 +10,6 @@ import uk.gov.hmcts.ccd.sdk.External;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SolicitorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PaymentsStatementDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
@@ -109,15 +108,13 @@ public class EnforcementOrder {
 
     @CCD(
         label = "Add document",
-        hint = "Upload a document to the system",
-        access = SolicitorAccess.class
+        hint = "Upload a document to the system"
     )
     private List<ListValue<PaymentsStatementDocument>> warrantUploadedDocuments;
 
     @CCD(
         label = "Add document",
-        hint = "Upload a document to the system",
-        access = SolicitorAccess.class
+        hint = "Upload a document to the system"
     )
     private List<ListValue<PaymentsStatementDocument>> writUploadedDocuments;
 }
