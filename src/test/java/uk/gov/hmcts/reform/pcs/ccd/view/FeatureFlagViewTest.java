@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -40,6 +41,8 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
 
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
+
+    private static final Set<String> RETIRED_FIELDS = Set.of("release1bEnabled");
 
     private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = Map.ofEntries(
         Map.entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, FeatureFlags::getDefendantGeneralApplicationsR2Enabled),
@@ -98,7 +101,9 @@ class FeatureFlagViewTest {
     @Test
     void shouldHaveGetterForEveryFeatureFlagsField() {
         long fieldCount = Arrays.stream(FeatureFlags.class.getDeclaredFields())
-            .filter(field -> !field.isSynthetic()).count();
+            .filter(field -> !field.isSynthetic())
+            .filter(field -> !RETIRED_FIELDS.contains(field.getName()))
+            .count();
 
         assertThat(FLAG_GETTERS).as("FLAG_GETTERS above must contain an entry for every field in FeatureFlags")
             .hasSize((int) fieldCount);
