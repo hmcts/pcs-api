@@ -56,7 +56,7 @@ class IdamAuthenticationFilterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/ccd", "/ccd/cases", "/callbacks", "/callbacks/mid-event", "/serviceHearingValues", 
-        "/serviceLinkedCases"})
+        "/serviceLinkedCases", "/paper-scans", "/paper-scans/abc/review"})
     void shouldFilterForSpecificRequestPaths(String requestURI) {
         when(request.getRequestURI()).thenReturn(requestURI);
 

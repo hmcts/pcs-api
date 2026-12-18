@@ -25,7 +25,7 @@ import java.util.List;
 public class IdamAuthenticationFilter extends OncePerRequestFilter {
 
     private static final List<String> FILTER_PATHS = List.of("/ccd", "/callbacks", 
-        "/serviceHearingValues", "/serviceLinkedCases");
+        "/serviceHearingValues", "/serviceLinkedCases", "/paper-scans");
 
     private final IdamAuthenticator idamAuthenticator;
 
