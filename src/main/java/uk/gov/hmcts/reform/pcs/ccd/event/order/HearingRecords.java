@@ -65,10 +65,11 @@ class HearingRecords {
         return !Boolean.TRUE.equals(hearing.getCancelled());
     }
 
-    /** One of the case's hearings that an order can be made at. */
+    /** One of the case's hearings that an order can be made at. Hearings from HMC are not offered to judges. */
     HearingEntity hearing(PcsCaseEntity pcsCase, int hearingId) {
         return hearingRepository.findById(hearingId)
             .filter(hearing -> hearing.getPcsCase() != null && hearing.getPcsCase().getId().equals(pcsCase.getId()))
+            .filter(hearing -> hearing.getHmcHearingId() == null)
             .filter(HearingRecords::canHaveOrder)
             .orElseThrow(() -> ExternalRejection.because("The hearing is not one of this case's hearings"));
     }
