@@ -3,8 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
-import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
@@ -20,8 +18,8 @@ import java.util.Set;
  * Breathing Space or is stayed. A hearing for an application or of another type does not move the
  * main claim. Cancelling the last main-claim hearing of a case in Hearing Readiness moves it to Case
  * Progression to wait for the next action; a case already moved on by a judicial order stays put.
- * Moving to Hearing Readiness closes the open request to list a hearing. None of this happens until
- * case management release 2 is switched on.
+ * None of this happens until case management release 2 is switched on. The request to list a hearing is
+ * not closed here: XUI completes it as the user who adds the hearing.
  */
 @Component
 @Slf4j
@@ -33,7 +31,6 @@ public class HearingReadiness {
     private static final Set<HearingType> MAIN_CLAIM_HEARINGS = EnumSet.of(HearingType.POSSESSION,
                                                                            HearingType.ADJOURNED);
 
-    private final CamundaService camundaService;
     private final FeatureToggleService featureToggleService;
 
     /** The state the case moves to now that this hearing has been added, if it moves at all. */
@@ -45,7 +42,6 @@ public class HearingReadiness {
             log.info("Case {} stays in {} after a {} hearing was added", caseReference, current, hearing.getType());
             return Optional.empty();
         }
-        camundaService.cancelTask(caseReference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
         return Optional.of(State.HEARING_READINESS);
     }
 
