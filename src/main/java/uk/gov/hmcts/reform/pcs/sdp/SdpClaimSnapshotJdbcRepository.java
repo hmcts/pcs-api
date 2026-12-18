@@ -92,6 +92,12 @@ public class SdpClaimSnapshotJdbcRepository {
         ORDER BY c.id
         """;
 
+    private static final String ALL_CLAIM_IDS_SQL = """
+        SELECT c.id AS claim_id
+        FROM claim c
+        ORDER BY c.id
+        """;
+
     // Insert a snapshot bookmark or update version and exported_at when the claim already has a row.
     private static final String UPSERT_SQL = """
         INSERT INTO sdp_claim_snapshot (claim_id, snapshot_version, exported_at)
@@ -162,6 +168,14 @@ public class SdpClaimSnapshotJdbcRepository {
     public List<UUID> findIdsForExport() {
         return jdbcTemplate.query(
             ID_SQL,
+            new MapSqlParameterSource(),
+            (rs, rowNum) -> rs.getObject(CLAIM_ID, UUID.class)
+        );
+    }
+
+    public List<UUID> findAllClaimIds() {
+        return jdbcTemplate.query(
+            ALL_CLAIM_IDS_SQL,
             new MapSqlParameterSource(),
             (rs, rowNum) -> rs.getObject(CLAIM_ID, UUID.class)
         );
