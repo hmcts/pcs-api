@@ -168,7 +168,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
             .map(AcceptReject::getLabel)
             .orElse("not recorded");
 
-        return "%s application: Decision was %s.".formatted(applicationTypeLabel, decisionLabel);
+        return "%s application decision was: %s.".formatted(applicationTypeLabel, decisionLabel);
     }
 
     private EnforcementApplicationDecisionEntity createEnforcementDecisionEntity(EnforcementDecision decision) {
