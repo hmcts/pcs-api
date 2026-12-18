@@ -1,6 +1,7 @@
 import { test } from '@utils/test-fixtures';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
-import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
+import { caseInfo } from '@utils/actions/custom-actions';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { hearingCreateEditSummary, hearingsTab } from '@data/page-data-figma';
 import { staff } from '@data/user-data/staff.user.data';
@@ -8,7 +9,6 @@ import { judicial } from '@data/user-data/judicial.user.data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
-const HMC_FLAG = 'hmc-integration-enabled';
 const HEARING_JOURNEY_TIMEOUT = 10 * 60 * 1000;
 const SUBMIT_BLOCKED_REASON = 'Hearing request fails on the final Submit request page: HMC needs entity_role_code_key on every party '
   + '(CLAI for the claimant, DEFE for defendants). This value has to be set in the DB by hand and cannot be automated, '
@@ -23,7 +23,7 @@ test.use({ storageState: undefined });
 test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
-  await performAction('skipTestIfFlagOff', HMC_FLAG);
+  await performAction('skipTestIfFlagOff', LD_FLAGS.HMC_INTEGRATION);
   await test.step('Given an issued Social Landlord rent arrears claim', async () => {
     await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
     await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload() });
@@ -34,18 +34,17 @@ test.beforeEach(async ({ page, context }) => {
 });
 
 test.afterEach(async () => {
-  if (caseNumber) {
-    await performAction('deleteCaseRole', '[CREATOR]');
+  if (caseInfo.id) {
+    await performAction('deleteCaseRole', '[CLAIMANTSOLICITOR]');
   }
   PageContentValidation.finaliseTest();
 });
 
-test.describe('[Common Component Hearings - HMC] @nightly @CC @hmc', {
+test.describe('[Common Component Hearings - HMC] @CC @hmc', {
   annotation: [
     { type: 'issue', description: 'HDPI-10359' },
     { type: 'scope', description: 'ExUI Hearings tab through HMC: role-based access and the request, amend and cancel journeys up to the HMC boundary' },
     { type: 'note', description: 'ExUI pre-fills the request from pcs-api /serviceHearingValues, so the summary checks cover the PCS defaults' },
-    { type: 'note', description: `Skips when ${HMC_FLAG} is off in the environment` },
   ],
 }, () => {
 
