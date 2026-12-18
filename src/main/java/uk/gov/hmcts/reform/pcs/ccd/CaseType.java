@@ -319,7 +319,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
     private void buildRiskAssessmentTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
         builder.tab("riskAssessment", "Risk assessment")
             .showCondition("enfShowConditions.canViewRiskAssessment=\"Yes\"")
-            .label("riskAssessmentMarkdownLabel", null, "${riskAssessmentMarkdown}")
+            .field("riskAssessmentMarkdownLabel")
             .field("riskAssessmentMarkdown", NEVER_SHOW);
     }
 

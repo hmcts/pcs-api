@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Reads the definition written by {@code generateCCDConfig} and pins what HDPI-9534 relies on:
  * one tab per topic, and field permissions deciding who sees it. Runs from the {@code definitionTest} task.
+ * Note: If running from your IDE, ensure the case definitions files are up to date with a {@code generateCCDConfig}.
  */
 @Tag("ccd-definition")
 class GeneratedDefinitionTest {
@@ -84,7 +85,7 @@ class GeneratedDefinitionTest {
             .distinct()
             .toList()));
 
-        assertThat(roleByTab).hasSize(20);
+        assertThat(roleByTab).hasSize(21);
         roleByTab.forEach((tabId, roles) -> {
             if (tabId.startsWith("support")) {
                 assertThat(roles).as(tabId).hasSize(1);
