@@ -4,7 +4,7 @@
 <dl class="govuk-summary-list">
   <div class="govuk-summary-list__row">
     <dt class="govuk-summary-list__key">Note</dt>
-    <dd class="govuk-summary-list__value">No notes added yet. To add one, select ‘Add a bailiff note’ from the ‘Next step’ menu.</dd>
+    <dd class="govuk-summary-list__value">No notes added yet. (To add one, select ‘Add a bailiff note’ from the ‘Next step’ menu.)</dd>
   </div>
 </dl>
 <h2 class="govuk-heading-m">Risk assessment level</h2>

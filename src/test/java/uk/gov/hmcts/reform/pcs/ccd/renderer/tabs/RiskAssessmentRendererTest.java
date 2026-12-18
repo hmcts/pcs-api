@@ -46,7 +46,7 @@ class RiskAssessmentRendererTest {
         } else {
             assertThat(html).contains("Bailiff note", "Risk assessment level", "Claimant risk assessment",
                 "Information provided by the claimant", "when they were",
-                "No notes added yet. To add one, select ‘Add a bailiff note’ from the ‘Next step’ menu.",
+                "No notes added yet. (To add one, select ‘Add a bailiff note’ from the ‘Next step’ menu.)",
                 "Not set yet (To set the risk level, select ‘Set risk level’ from the ‘Next step’ menu.)");
         }
     }
