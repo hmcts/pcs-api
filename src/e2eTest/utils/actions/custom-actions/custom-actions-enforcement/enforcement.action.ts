@@ -102,6 +102,7 @@ export class EnforcementAction implements IAction{
       ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)],
       ['selectPaymentByCard', () => this.selectPaymentByCard(fieldName as actionRecord, page)],
       ['enterPaymentDetails', () => this.enterPaymentDetails(fieldName as actionRecord)],
+      ['verifyEventStartIsRefused', () => this.verifyEventStartIsRefused(fieldName as actionRecord, page)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -857,5 +858,16 @@ export class EnforcementAction implements IAction{
       , ['inputText', enterPaymentDetails.emailLabel, payDetails.emailInput]
     );
     await performAction('clickButton', enterPaymentDetails.continueButton);
+  }
+
+  private async verifyEventStartIsRefused(data: actionRecord, page: Page) {
+    // Direct Playwright: a refused start returns a 502 with no on-screen message, and no shared action checks a network response.
+    const eventTriggerResponse = page.waitForResponse(
+      response => response.url().includes(`/event-triggers/${data.eventId}`),
+      { timeout: LONG_TIMEOUT }
+    );
+    await performAction('navigateToUrl', data.url as string);
+    expect((await eventTriggerResponse).ok(), `Start of ${data.eventId} is refused`).toBe(false);
+    await expect(page.locator(`h1:text-is("${data.firstPageHeader}")`)).toHaveCount(0);
   }
 }

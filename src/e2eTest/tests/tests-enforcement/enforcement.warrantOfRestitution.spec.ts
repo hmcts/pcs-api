@@ -2,6 +2,7 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { caseSummary } from '@data/page-data';
 import {
   evidenceUpload,
@@ -20,6 +21,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 test.beforeEach(async ({ page }, testInfo) => {
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
+  await performAction('skipTestIfFlagOff', LD_FLAGS.ENFORCEMENT);
   defendantDetails.length = 0;
   moneyMap.clear();
   fieldsMap.clear();

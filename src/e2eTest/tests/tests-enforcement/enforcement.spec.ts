@@ -2,6 +2,7 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { home } from '@data/page-data-cy';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
@@ -49,6 +50,7 @@ let payClaimFeeWarrant: ReturnType<typeof payTheClaimFeeConfirm>;
 test.beforeEach(async ({ page }, testInfo) => {
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
+  await performAction('skipTestIfFlagOff', LD_FLAGS.ENFORCEMENT);
   defendantDetails.length = 0;
   moneyMap.clear();
   fieldsMap.clear();
