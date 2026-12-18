@@ -67,7 +67,7 @@ public class DataTest extends CftlibTest {
     @BeforeAll
     void setUpAndPopulate() {
         try {
-            solicitorToken = idamClient.getAccessToken("pcs-solicitor1@test.com", "password");
+            solicitorToken = idamClient.getAccessToken("pcs-solicitor1@example.com", "password");
             citizenToken = idamClient.getAccessToken("citizen@pcs.com", "password");
 
             caseReference = caseCreationService.createMaximalCase(solicitorToken);
@@ -368,12 +368,11 @@ public class DataTest extends CftlibTest {
             "SELECT COUNT(*) FROM public.document d "
                 + "JOIN public.pcs_case c ON d.case_id = c.id "
                 + "WHERE c.case_reference = '" + caseReference + "'"
-                + "AND d.url = 'http://localhost:9400/documents/00000000-AA00-0000-A000-A0AA000A0000' "
+                + "AND d.url = 'http://localhost:9400/documents/' || d.document_id "
                 + "AND d.file_name = 'rent-statement - Claimant 1.pdf' "
-                + "AND d.binary_url = 'http://localhost:9400/documents/00000000-AA00-0000-A000-A0AA000A0000/binary' "
+                + "AND d.binary_url = 'http://localhost:9400/documents/' || d.document_id || '/binary' "
                 + "AND d.category_id = 'propertyDocuments' "
                 + "AND d.type = 'RENT_STATEMENT' "
-                + "AND d.document_id = '00000000-aa00-0000-a000-a0aa000a0000' "
                 + "AND date_trunc('hour', d.submitted_date) = date_trunc('hour', CURRENT_TIMESTAMP)"
         );
 

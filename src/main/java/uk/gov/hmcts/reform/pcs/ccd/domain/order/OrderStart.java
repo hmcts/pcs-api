@@ -102,8 +102,18 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                               String court) {
     }
 
-    /** One of the case's hearings, as a judge chooses which one an order is made at. */
-    public record HearingOption(int id, LocalDateTime date) {
+    /**
+     * One of the case's hearings, as a judge chooses which one an order is made at, with the orders already made at
+     * it, earliest first, for the judge to see before making another there.
+     */
+    public record HearingOption(int id, LocalDateTime date, List<MadeOrder> orders) {
+    }
+
+    /**
+     * An order made at a hearing: its id, so the page can leave out the order being changed, its type, where it is,
+     * when it got there, and once issued its document's DM Store id, for the judge to open.
+     */
+    public record MadeOrder(UUID id, OrderType orderType, OrderState state, Instant on, UUID documentId) {
     }
 
     /** The case's bundle, every document on it in one PDF, for a judge once one has been made. */

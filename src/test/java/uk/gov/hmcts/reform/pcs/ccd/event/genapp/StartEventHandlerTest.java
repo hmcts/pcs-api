@@ -242,7 +242,7 @@ class StartEventHandlerTest {
 
         underTest.start(eventPayload(caseData));
 
-        assertThat(caseData.getXuiGenAppRequest().getClaimantGenAppType().getListItems())
+        assertThat(caseData.getXuiGenAppRequest().getGenAppTypeOptions().getListItems())
             .extracting(DynamicStringListElement::getCode)
             .containsExactly(
                 ClaimantGenAppType.ADJOURN.name(),
@@ -265,7 +265,7 @@ class StartEventHandlerTest {
 
         underTest.start(eventPayload(caseData));
 
-        assertThat(caseData.getXuiGenAppRequest().getClaimantGenAppType().getListItems())
+        assertThat(caseData.getXuiGenAppRequest().getGenAppTypeOptions().getListItems())
             .extracting(DynamicStringListElement::getCode)
             .containsExactly(
                 ClaimantGenAppType.ADJOURN.name(),

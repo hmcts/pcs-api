@@ -50,7 +50,7 @@ public class ChooseAnApplication implements CcdPageConfiguration {
             .readonly(XuiGenAppRequest::getStandardFee, NEVER_SHOW, true)
             .readonly(XuiGenAppRequest::getMaxFee, NEVER_SHOW, true)
             .readonly(XuiGenAppRequest::getApplicationType, NEVER_SHOW, true)
-            .mandatory(XuiGenAppRequest::getClaimantGenAppType)
+            .mandatory(XuiGenAppRequest::getGenAppTypeOptions)
             .done();
     }
 
@@ -60,7 +60,7 @@ public class ChooseAnApplication implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
         XuiGenAppRequest xuiGenAppRequest = caseData.getXuiGenAppRequest();
 
-        String selectedType = xuiGenAppRequest.getClaimantGenAppType().getValueCode();
+        String selectedType = xuiGenAppRequest.getGenAppTypeOptions().getValueCode();
         xuiGenAppRequest.setApplicationType(ClaimantGenAppType.valueOf(selectedType).toGenAppType());
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)

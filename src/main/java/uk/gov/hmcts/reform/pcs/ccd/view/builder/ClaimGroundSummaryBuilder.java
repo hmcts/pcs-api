@@ -1,14 +1,17 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PossessionGroundEnum;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredDiscretionaryGround;
@@ -46,7 +49,10 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 @Component
+@RequiredArgsConstructor
 public class ClaimGroundSummaryBuilder {
+
+    private final PrivateLandlordClaimGroundService privateLandlordClaimGroundService;
 
     private static final Map<PossessionGroundEnum, BiFunction<ClaimGroundSummaryBuilder, PCSCase, String>>
         ASSURED_DRAFT_REASON_LOOKUP = Map.ofEntries(
@@ -251,8 +257,12 @@ public class ClaimGroundSummaryBuilder {
 
     private void addTenancyLicenceGrounds(List<ListValue<ClaimGroundSummary>> summaries,
                                           PCSCase draftCaseData) {
-        TenancyLicenceType tenancyType = getTenancyType(draftCaseData);
-        if (tenancyType == TenancyLicenceType.ASSURED_TENANCY) {
+        CombinedLicenceType tenancyType = getTenancyType(draftCaseData);
+        if (draftCaseData.isPrivateLandlordCase()
+            && (tenancyType == CombinedLicenceType.ASSURED_TENANCY
+            || tenancyType == CombinedLicenceType.REGULATED_TENANCY)) {
+            addPrivateLandlordGrounds(summaries, draftCaseData, tenancyType);
+        } else if (tenancyType == CombinedLicenceType.ASSURED_TENANCY) {
             if (draftCaseData.getClaimDueToRentArrears() == YesOrNo.YES) {
                 addAssuredRentArrearsGrounds(summaries, draftCaseData);
             } else if (draftCaseData.getClaimDueToRentArrears() == YesOrNo.NO) {
@@ -275,20 +285,39 @@ public class ClaimGroundSummaryBuilder {
         }
     }
 
-    private TenancyLicenceType getTenancyType(PCSCase draftCaseData) {
+    private CombinedLicenceType getTenancyType(PCSCase draftCaseData) {
         TenancyLicenceDetails tenancyLicenceDetails = draftCaseData.getTenancyLicenceDetails();
-        return tenancyLicenceDetails == null ? null : tenancyLicenceDetails.getTypeOfTenancyLicence();
+        return tenancyLicenceDetails == null ? null : tenancyLicenceDetails.combinedLicenceType();
     }
 
-    private boolean isSecureOrFlexibleTenancy(TenancyLicenceType tenancyType) {
-        return tenancyType == TenancyLicenceType.SECURE_TENANCY
-            || tenancyType == TenancyLicenceType.FLEXIBLE_TENANCY;
+    private void addPrivateLandlordGrounds(List<ListValue<ClaimGroundSummary>> summaries, PCSCase draftCaseData,
+                                           CombinedLicenceType tenancyType) {
+        List<ClaimGroundEntity> grounds = tenancyType == CombinedLicenceType.REGULATED_TENANCY
+            ? privateLandlordClaimGroundService.regulatedGrounds(draftCaseData)
+            : privateLandlordClaimGroundService.assuredGrounds(draftCaseData);
+        grounds.stream()
+            .map(ground -> ClaimGroundSummary.builder()
+                .category(ground.getCategory())
+                .code(ground.getCode())
+                .label(ClaimGroundSummary.labelFor(ground.getCategory(), ground.getCode()))
+                .reason(ground.getReason())
+                .description(ground.getDescription())
+                .isRentArrears(YesOrNo.from(Boolean.TRUE.equals(ground.getIsRentArrears())))
+                .build())
+            .map(summary -> ListValue.<ClaimGroundSummary>builder().value(summary).build())
+            .forEach(summaries::add);
     }
 
-    private boolean isIntroductoryDemotedOrOtherTenancy(TenancyLicenceType tenancyType) {
-        return tenancyType == TenancyLicenceType.INTRODUCTORY_TENANCY
-            || tenancyType == TenancyLicenceType.DEMOTED_TENANCY
-            || tenancyType == TenancyLicenceType.OTHER;
+    private boolean isSecureOrFlexibleTenancy(CombinedLicenceType tenancyType) {
+        return tenancyType == CombinedLicenceType.SECURE_TENANCY
+            || tenancyType == CombinedLicenceType.FLEXIBLE_TENANCY;
+    }
+
+    private boolean isIntroductoryDemotedOrOtherTenancy(CombinedLicenceType tenancyType) {
+        return tenancyType == CombinedLicenceType.INTRODUCTORY_TENANCY
+            || tenancyType == CombinedLicenceType.DEMOTED_TENANCY
+            || tenancyType == CombinedLicenceType.EXCLUDED_TENANCY
+            || tenancyType == CombinedLicenceType.OTHER;
     }
 
     private void addAssuredRentArrearsGrounds(List<ListValue<ClaimGroundSummary>> summaries,

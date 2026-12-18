@@ -4,8 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 import uk.gov.hmcts.ccd.sdk.External;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -26,12 +27,14 @@ import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SolicitorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenRoleAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
@@ -44,13 +47,15 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.NotificationsTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
+import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
@@ -105,7 +110,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -122,12 +126,14 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 /**
  * The main domain model representing a possessions case.
  */
-@Builder(toBuilder = true)
+@SuperBuilder(toBuilder = true)
+@NoArgsConstructor
 @Data
 public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
     public static final String NOTICE_EMAIL_EXPLANATION_LABEL = "Explain how it was served by email";
+    public static final String NOTICE_NOT_SERVED_REASON_LABEL = "Why haven’t you served notice?";
     public static final String NOTICE_OTHER_EXPLANATION_LABEL = "Explain what the other means were";
     public static final String OTHER_GROUND_DESCRIPTION_LABEL = "Enter your grounds for possession";
     public static final String PRE_ACTION_PROTOCOL_INCOMPLETE_EXPLANATION_LABEL =
@@ -158,7 +164,15 @@ public class PCSCase {
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
 
-    @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
+    @CCD(
+        label = "Select who you’re making this claim for",
+        typeOverride = FieldType.FixedRadioList,
+        typeParameterOverride = "ClaimMadeFor",
+        searchable = false
+    )
+    private ClaimMadeFor claimMadeFor;
+
+    @CCD(access = {ClaimantAccess.class, DefendantAccess.class, InternalCaseFlagAccess.class, InternalUserAccess.class})
     private List<ListValue<Party>> allClaimants;
 
     @CCD(
@@ -177,7 +191,7 @@ public class PCSCase {
     private VerticalYesNo multipleRepresentedParties;
 
     @CCD(
-        access = {DefendantAccess.class}
+        access = {DefendantAccess.class, InternalUserAccess.class}
     )
     @External
     private AddressUK propertyAddress;
@@ -211,8 +225,7 @@ public class PCSCase {
         label = "Linked cases",
         typeParameterOverride = "CaseLink")
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    @Builder.Default
-    private List<ListValue<CaseLink>> caseLinks = new ArrayList<>();
+    private List<ListValue<CaseLink>> caseLinks;
 
     @CCD(
         access = {CaseLinkingAccess.class},
@@ -328,7 +341,8 @@ public class PCSCase {
     @CCD(
         label = "Who is the claimant in this case?",
         hint = "If you’re a legal representative, you should select the type of claimant you’re representing",
-        typeOverride = DynamicRadioList
+        typeOverride = DynamicRadioList,
+        access = {InternalCaseFlagAccess.class, InternalUserAccess.class}
     )
     private DynamicStringList claimantType;
 
@@ -337,6 +351,12 @@ public class PCSCase {
 
     @CCD(searchable = false)
     private YesOrNo showClaimantTypeNotEligibleWales;
+
+    /**
+     * Set from the claimant type so that page show conditions can hide the social and community landlord pages.
+     */
+    @CCD(searchable = false)
+    private YesOrNo claimantTypePrivateLandlord;
 
     @CCD(
         label = "Is your claim a trespass claim?"
@@ -397,7 +417,7 @@ public class PCSCase {
      * Combined list of all defendants in the case (i.e. primary defendant + additional defendants).
      */
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, InternalCaseFlagAccess.class,
-        AcaSystemUserAccess.class, DefendantReadAccess.class})
+        AcaSystemUserAccess.class, DefendantReadAccess.class, InternalUserAccess.class})
     private List<ListValue<Party>> allDefendants;
 
     /**
@@ -501,6 +521,9 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "assuredNoArrearsReasons_")
     private NoRentArrearsGroundsReasons noRentArrearsGroundsReasons;
 
+    @JsonUnwrapped
+    private PrivateLandlordClaim privateLandlordClaim;
+
     private YesOrNo showRentSectionPage;
 
     @CCD(searchable = false)
@@ -569,7 +592,7 @@ public class PCSCase {
     private WalesDocuments requiredDocumentsWales;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private List<ListValue<UploadedDocument>> uploadedAdditionalDocuments;
@@ -732,6 +755,37 @@ public class PCSCase {
         return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
     }
 
+    /**
+     * Whether {@link #claimantTypePrivateLandlord} is Yes: set by the claimant type page, the citizen submit and the
+     * case view of a private landlord claim. A defendant's case data does not have it.
+     */
+    @JsonIgnore
+    public boolean isPrivateLandlordCase() {
+        return claimantTypePrivateLandlord == YesOrNo.YES;
+    }
+
+    /**
+     * Whether notice was served, from the answer for the case's country.
+     */
+    @JsonIgnore
+    public YesOrNo noticeServedForCountry() {
+        if (legislativeCountry == LegislativeCountry.WALES) {
+            return walesNoticeDetails != null ? walesNoticeDetails.getNoticeServed() : null;
+        }
+        return noticeServed;
+    }
+
+    /**
+     * The private landlord answers, created when the case has none yet.
+     */
+    @JsonIgnore
+    public PrivateLandlordClaim privateLandlordClaim() {
+        if (privateLandlordClaim == null) {
+            privateLandlordClaim = new PrivateLandlordClaim();
+        }
+        return privateLandlordClaim;
+    }
+
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
 
@@ -800,7 +854,7 @@ public class PCSCase {
     private List<ListValue<AdditionalDocument>> genAppSupportingDocuments;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private CitizenGenAppRequest citizenGenAppRequest;
@@ -903,14 +957,14 @@ public class PCSCase {
         searchable = false, typeOverride = TextArea)
     private String messageClosureNote;
 
-    @CCD(searchable = false, access = {StaffTabAccess.class})
+    @CCD(searchable = false, access = {NotificationsTabAccess.class})
     private String notificationsMarkdown;
 
     @CCD(
         label = "${notificationsMarkdown}",
         typeOverride = Label,
         searchable = false,
-        access = {StaffTabAccess.class}
+        access = {NotificationsTabAccess.class}
     )
     private String notificationsMarkdownLabel;
 
@@ -941,7 +995,7 @@ public class PCSCase {
 
     @CCD(
         label = "CaseNameHmctsInternal",
-        access = {GlobalSearchAccess.class, CaseLinkingAccess.class, WAAccess.class}
+        access = {GlobalSearchAccess.class, CaseLinkingAccess.class, WAAccess.class, InternalUserAccess.class}
     )
     private String caseNameHmctsInternal;
 
@@ -1329,6 +1383,18 @@ public class PCSCase {
     @CCD(label = "Are you sure you want to permanently delete this draft response? You will no longer be able "
         + "to view the details in the future.", searchable = false)
     private YesOrNo deleteDraftResponse;
+
+    @CCD(
+        access = {BailiffAccess.class},
+        searchable = false
+    )
+    private WarrantReturn warrantReturn;
+
+    @CCD(
+        searchable = false,
+        access = {BailiffAccess.class}
+    )
+    private EnforcementEventShowConditions enfShowConditions;
 
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
     private YesOrNo hasDraftResponse;

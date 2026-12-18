@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -50,6 +51,7 @@ import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.GEN_APP_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.PENDING_GEN_APP_ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.GEN_APP_ISSUE;
 import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FEES_AND_PAY_TASK_DESCRIPTOR;
 
@@ -86,6 +88,9 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         }
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)) {
+            return errorResponse(CASE_ACCESS_DENIED);
+        }
         PartyEntity applicantParty = getApplicantParty(caseReference, caseData, createGenAppRequest);
 
         if (isDuplicateRequest(createGenAppRequest, pcsCaseEntity)) {
@@ -214,6 +219,24 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         }
     }
 
+    private boolean isCitizenNamingAnotherParty(PcsCaseEntity pcsCaseEntity, GenAppRequest genAppRequest) {
+        if (genAppRequest.getApplicantPartyId() == null || !isCitizen()) {
+            return false;
+        }
+        String currentUserId = securityContextService.getCurrentUserId();
+        return pcsCaseEntity.getParties().stream()
+            .noneMatch(party -> party.getId().toString().equals(genAppRequest.getApplicantPartyId())
+                && !party.isRemoved()
+                && currentUserId != null
+                && currentUserId.equals(party.getIdamId()));
+    }
+
+    private boolean isCitizen() {
+        UserInfo userInfo = securityContextService.getCurrentUserDetails();
+        return userInfo != null && userInfo.getRoles() != null
+            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
+    }
+
     private void validateCurrentUserIsLegalRepForParty(String organisationIdForCurrentUser, UUID representedPartyId) {
         boolean isLegalRepForParty = organisationRepository
             .isOrganisationLinkedToPartyAndActive(organisationIdForCurrentUser, representedPartyId);
@@ -269,7 +292,6 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
             && genAppRepository.existsByPcsCaseAndClientReference(pcsCaseEntity, clientReference);
     }
 
-    @SuppressWarnings("SameParameterValue")
     private static SubmitResponse<State> errorResponse(String errorMessage) {
         return SubmitResponse.<State>builder()
             .errors(List.of(errorMessage))
