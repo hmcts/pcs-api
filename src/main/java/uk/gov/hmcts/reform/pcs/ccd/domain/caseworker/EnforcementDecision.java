@@ -36,6 +36,9 @@ public class EnforcementDecision {
     @CCD(searchable = false)
     private Integer writId;
 
+    @CCD(searchable = false)
+    private String enforcementApplicationId;
+
     @CCD(
         label = "Would you like to accept or reject the warrant/writ?",
         searchable = false
