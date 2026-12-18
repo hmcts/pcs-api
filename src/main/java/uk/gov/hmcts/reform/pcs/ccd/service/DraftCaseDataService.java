@@ -182,6 +182,11 @@ public class DraftCaseDataService {
         );
     }
 
+    @Transactional
+    public int discardAllUnsubmittedEventData(long caseReference, EventId eventId) {
+        return draftCaseDataRepository.deleteByCaseReferenceAndEventId(caseReference, eventId);
+    }
+
     public boolean hasUnsubmittedCaseData(long caseReference, EventId eventId) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
@@ -487,6 +492,18 @@ public class DraftCaseDataService {
                     partyId
                 )
         );
+    }
+
+    public void deleteUnsubmittedCaseDataBySystemUser(long caseReference, EventId eventId) {
+        List<DraftCaseDataEntity> drafts =
+                draftCaseDataRepository.findByCaseReferenceAndEventId(caseReference, eventId);
+
+        drafts.forEach(draft -> {
+            log.debug("Deleting draft case data for caseReference={}, eventId={}, userId={}",
+                    caseReference, eventId, draft.getIdamUserId());
+            draftCaseDataRepository.delete(draft);
+        });
+
     }
 
     public PCSCase parseCaseDataJson(String caseDataJson) {

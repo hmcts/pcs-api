@@ -1,3 +1,5 @@
+import { LD_FLAGS, whenLdFlag } from '@utils/actions/custom-actions/launchDarkly.action';
+
 export const home =
   {
     title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
@@ -15,8 +17,11 @@ export const home =
     caseDetails: 'Case Details',
     caseFileView: 'Case File View',
     judicialNotes: 'Judicial Notes',
-    caseFileFolders: ['Appeals','Applications','Orders and Notice of Hearings','Hearing documents','Property documents','Evidence','Statements of case','Correspondence','Uncategorised documents'],
+    messagesTab: 'Messages',
+    caseFileFolders: ['Appeals','Applications','Orders and Notice of Hearings','Hearing documents','Property documents','Evidence','Statements of case','Correspondence','Uncategorised documents',
+      whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, { on: ['Enforcement'], off: [] })],
     caseListTableHeader: ['Case number','Date issued','Claimant names','Defendant names','Postcode','State'],
+    tasks: 'Tasks',
     signOutButton: 'Sign out',
     saveForLater: 'Save For Later',
   };

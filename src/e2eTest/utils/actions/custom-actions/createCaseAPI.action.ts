@@ -18,26 +18,28 @@ import {
   manageHearingEventTokenApiData, manageHearingApiData,
   respondPossessionClaimSolicitorEventTokenApiData,
   submitPossessionClaimResponseApiDataForLR,
-  respondPossessionClaimCitizenApiData
+  respondPossessionClaimCitizenApiData,
+  updateCaseStateApiData,
+  updateCaseStateEventTokenApiData
 } from '@data/api-data';
 import { user } from '@data/user-data';
 import { caseNumber } from './createCase.action';
 import { performAction } from '@utils/controller';
 import { fetchCurrentUserTokenApiData } from '@data/api-data/fetchCurrentUser.api.data';
 import { formatDateTimeBST } from '@utils/common/string.utils';
+import { resolveLdFlagged } from './launchDarkly.action';
 import { IdamUtils } from '@hmcts/playwright-common';
-import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
+import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
+import { FeePaymentInfo } from '@utils/common/feePayment.utils';
+import { withUploadedTestDocuments } from '@utils/common/uploadDocument.utils';
+
+// Submit runs slow callbacks; with a 60s timeout, 5 attempts would block for ~6 minutes before failing.
+const SUBMIT_RETRIES = 2;
 
 export let caseInfo: { id: string; fid: string; state: string } = { id: '', fid: '', state: '' };
 
 export let defendantUserDetails: { id: string; name: string }[] = [];
-
-type FeePaymentInfo = {
-  serviceRequestReference?: string;
-  amount?: number;
-  paymentStatus?: string;
-};
 
 export class CreateCaseAPIAction implements IAction {
   private feePaymentReferencesByCase = new Map<string, Set<string>>();
@@ -47,7 +49,7 @@ export class CreateCaseAPIAction implements IAction {
       ['submitCaseAPI', () => this.submitCaseAPI(fieldName)],
       ['deleteCaseRole', () => this.deleteCaseRole(fieldName)],
       ['enforceCaseAPI', () => this.enforceCaseAPI(fieldName)],
-      ['fetchCurrentUserAPI', () => this.fetchCurrentUserAPI(fieldName)],
+      ['fetchCurrentUserAPI', () => this.fetchCurrentUserAPI(fieldName as any)],
       ['getCaseAPI', () => this.getCaseAPI(fieldName)],
       ['getCaseAPIForLR', () => this.getCaseAPIForLR(fieldName)],
       ['getCaseAPIDynamic', () => this.getCaseAPIDynamic(fieldName as actionRecord)],
@@ -62,7 +64,7 @@ export class CreateCaseAPIAction implements IAction {
       ['updatePaymentAPILRCC', () => this.updatePaymentAPILRCC(fieldName as actionRecord)],
       ['midEventRespondPossessionClaimCitizenAPI', () => this.midEventRespondPossessionClaimCitizenAPI(fieldName as actionRecord)],
       ['submitPossessionClaimResponseCitizenAPI', () => this.submitPossessionClaimResponseCitizenAPI()],
-
+      ['updateCaseStateAPI', () => this.updateCaseStateAPI(fieldName as actionRecord)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -77,10 +79,10 @@ export class CreateCaseAPIAction implements IAction {
       const createCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
 
       const createResponse = await this.apiRetry(() => createCaseApi.post(createCaseApiData.createCaseApiEndPoint, {
-        data: createCasePayloadData,
-        event: { id: createCaseApiData.createCaseEventName },
-        event_token: process.env.CREATE_EVENT_TOKEN,
-      })
+          data: createCasePayloadData,
+          event: { id: createCaseApiData.createCaseEventName },
+          event_token: process.env.CREATE_EVENT_TOKEN,
+        })
       );
       process.env.CASE_NUMBER = createResponse.data.id;
       caseInfo.id = createResponse.data.id;
@@ -108,18 +110,25 @@ export class CreateCaseAPIAction implements IAction {
   }
 
   private async submitCaseAPI(caseData: actionData): Promise<void> {
-    const submitCaseApi = Axios.create(submitCaseEventTokenApiData.submitCaseEventTokenApiInstance());
+    // Axios defaults to no timeout, so a hung request would otherwise wait for the gateway to give up.
+    const submitCaseApi = Axios.create({
+      ...submitCaseEventTokenApiData.submitCaseEventTokenApiInstance(),
+      timeout: LONG_TIMEOUT,
+    });
     let submitCasePayloadData: any;
     try {
-      const tokenSubmitResponse = await this.apiRetry(() => submitCaseApi.get(submitCaseEventTokenApiData.submitCaseEventTokenApiEndPoint()));
-      process.env.SUBMIT_EVENT_TOKEN = tokenSubmitResponse.data.token;
-      submitCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
-      const submitResponse = await this.apiRetry(() => submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
-        data: submitCasePayloadData,
-        event: { id: submitCaseApiData.submitCaseEventName },
-        event_token: process.env.SUBMIT_EVENT_TOKEN,
-      })
-      );
+      submitCasePayloadData = await withUploadedTestDocuments(
+        await resolveLdFlagged(typeof caseData === "object" && "data" in caseData ? caseData.data : caseData));
+      // Fetch a fresh event token on every attempt: a token used by a timed-out submit cannot be reused.
+      const submitResponse = await this.apiRetry(async () => {
+        const tokenSubmitResponse = await submitCaseApi.get(submitCaseEventTokenApiData.submitCaseEventTokenApiEndPoint());
+        process.env.SUBMIT_EVENT_TOKEN = tokenSubmitResponse.data.token;
+        return submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
+          data: submitCasePayloadData,
+          event: { id: submitCaseApiData.submitCaseEventName },
+          event_token: process.env.SUBMIT_EVENT_TOKEN,
+        }, { timeout: LONG_TIMEOUT });
+      }, SUBMIT_RETRIES);
       caseInfo.id = submitResponse.data.id;
       caseInfo.fid = submitResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
       caseInfo.state = submitResponse.data.state;
@@ -152,14 +161,23 @@ export class CreateCaseAPIAction implements IAction {
     try {
       process.env.ENFORCE_EVENT_TOKEN = (await this.apiRetry(() => enforceCaseApi.get(enforceOrderEventTokenApiData.enforceEventTokenApiEndPoint()))).data.token;
       const enforceCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
-      const enforceResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseApiEndPoint(), {
-        data: enforceCasePayloadData,
+      const requestBody = {
         event: { id: enforceWarrantApiData.enforceCaseEventName },
         event_token: process.env.ENFORCE_EVENT_TOKEN,
+        case_reference: process.env.CASE_NUMBER,
+      };
+      
+      const draftResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseDraftApiEndPoint(), {
+        event_data: enforceCasePayloadData,
+        ...requestBody
       }));
-      caseInfo.id = enforceResponse.data.id;
-      caseInfo.fid = enforceResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
-      caseInfo.state = enforceResponse.data.state;
+      console.log(`\n✅ ENFORCEMENT DRAFT APPLICATION SUCCESSFUL WITH STATUS: ${draftResponse.status}`);
+
+      const submitResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseSubmissionApiEndPoint(), {
+        data: enforceCasePayloadData,
+        ...requestBody
+      }));
+      console.log(`\n✅ ENFORCEMENT APPLICATION SUBMISSION SUCCESSFUL WITH STATUS: ${submitResponse.status}`);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
@@ -179,10 +197,11 @@ export class CreateCaseAPIAction implements IAction {
       if (!status) {
         throw new Error('Enforce the order failed: no response from server.');
       }
+      console.error(enforceWarrantApiData.enforceCasePayloadYesJourney);
       throw new Error(`Enforce the order failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }
-
+  
   private async deleteCaseRole(roleData: actionData): Promise<void> {
     const userId = user.claimantSolicitor.uid;
     let caseId = (caseInfo.id || process.env.CASE_NUMBER || caseNumber || '').replace(/-/g, '');
@@ -228,12 +247,12 @@ export class CreateCaseAPIAction implements IAction {
       if (typeof getDetails === 'string' && getDetails === 'Claim Submission Time') {
         process.env.Submission_TIME = formatDateTimeBST(createResponse.data.last_state_modified_on);
         console.log(`\n✅ The claim was submitted on "${process.env.Submission_TIME}"`)
+        console.log(`ℹ️ getCaseAPI: 'Claim Submission Time' requested, linkSolicitorAPI not called for case ${process.env.CASE_NUMBER}`);
       } else {
         await this.generateSolicitorAccessToken(user.defendantSolicitor.email as string, user.defendantSolicitor.password as string);
         const allDefendants = createResponse.data.data.allDefendants;
         const defendantIds = allDefendants.map((d: any) => d.id);
         if (defendantIds.length === 0) throw new Error(`No Defendants ID retrieved and the status is ${createResponse.status}`);
-
         // Shared across every spec in this worker, so clear it or earlier cases' defendants
         // get submitted against this one.
         defendantUserDetails.length = 0;
@@ -267,7 +286,9 @@ export class CreateCaseAPIAction implements IAction {
       console.error("Full response body:", JSON.stringify(responseBody, null, 2));
 
       if (!status) {
-        throw new Error('Defendant id not retrieved: no response from server.');
+        // Not an HTTP error response: a network failure, or an error thrown after the GET
+        // (IDAM token, linkSolicitorAPI, missing allDefendants). Keep the original message.
+        throw new Error(`Defendant id not retrieved: ${error?.code ? `${error.code} ` : ''}${error?.message ?? error}`, { cause: error });
       }
       throw new Error(`Retrieving defendant id  failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
@@ -317,7 +338,9 @@ export class CreateCaseAPIAction implements IAction {
       console.error("Full response body:", JSON.stringify(responseBody, null, 2));
 
       if (!status) {
-        throw new Error('Defendant id not retrieved: no response from server.');
+        // Not an HTTP error response: a network failure, or an error thrown after the GET
+        // (IDAM token, linkSolicitorAPI, missing allDefendants). Keep the original message.
+        throw new Error(`Defendant id not retrieved: ${error?.code ? `${error.code} ` : ''}${error?.message ?? error}`, { cause: error });
       }
       throw new Error(`Retrieving defendant id  failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
@@ -336,10 +359,17 @@ export class CreateCaseAPIAction implements IAction {
     });
   }
 
-  private async fetchCurrentUserAPI(getUser: actionData): Promise<void> {
+  private async fetchCurrentUserAPI(getUser: actionRecord): Promise<void> {
     const fetchUserCaseApi = Axios.create(fetchCurrentUserTokenApiData.fetchCurrentUserTokenApiInstance());
-
+    
     try {
+
+      if(typeof getUser === 'object' && getUser.email){
+        const userResponse = await fetchUserCaseApi.get(fetchCurrentUserTokenApiData.fetchCurrentDynamicUserApiEndPoint(getUser.email as string));
+        process.env.Display_NAME = await userResponse.data.displayName;
+        console.log(`\n✅ FETCH CURRENT USER:`);
+        console.log(`\n SUCCESSFULLY FETCHED THE CURRENT USER: "${process.env.Display_NAME}"`);
+      }else{
       if (typeof getUser === 'string' && getUser === 'Claimant') {
         const userResponse = await this.apiRetry(() => fetchUserCaseApi.get(fetchCurrentUserTokenApiData.fetchCurrentUserApiEndPoint()));
         process.env.Display_NAME = await userResponse.data.displayName;
@@ -357,6 +387,7 @@ export class CreateCaseAPIAction implements IAction {
         console.log(`\n✅ FETCH CURRENT USER:`);
         console.log(`\n SUCCESSFULLY FETCHED THE CURRENT USER: "${process.env.Display_NAME}"`);
       }
+    }
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
@@ -420,7 +451,8 @@ export class CreateCaseAPIAction implements IAction {
     let submitCasePayloadData: unknown;
     try {
       process.env.SUBMIT_EVENT_TOKEN = (await this.apiRetry(() => submitCaseApi.get(submitCaseEventTokenDynamicApiData.submitCaseEventTokenApiEndPoint()))).data.token;
-      submitCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      submitCasePayloadData = await withUploadedTestDocuments(
+        await resolveLdFlagged(typeof caseData === "object" && "data" in caseData ? caseData.data : caseData));
       const submitResponse = await this.apiRetry(() => submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
         data: submitCasePayloadData,
         event: { id: submitCaseApiData.submitCaseEventName },
@@ -474,12 +506,13 @@ export class CreateCaseAPIAction implements IAction {
     try {
       const tokenGenAppResponse = await this.apiRetry(() => makeAnApplicationApi.get(makeAnApplicationEventTokenApiData.makeAnApplicationEventTokenApiEndPoint()));
       process.env.MAA_EVENT_TOKEN = tokenGenAppResponse.data.token;
-      makeAnApplicationPayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      makeAnApplicationPayloadData = await withUploadedTestDocuments(
+        typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const genAppResponse = await this.apiRetry(() => makeAnApplicationApi.post(makeAnApplicationApiData.makeAnApplicationApiEndPoint(), {
-        data: makeAnApplicationPayloadData,
-        event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
-        event_token: process.env.MAA_EVENT_TOKEN,
-      })
+          data: makeAnApplicationPayloadData,
+          event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
+          event_token: process.env.MAA_EVENT_TOKEN,
+        })
       );
       caseInfo.id = genAppResponse.data.id;
       caseInfo.fid = genAppResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
@@ -695,7 +728,9 @@ export class CreateCaseAPIAction implements IAction {
       console.error("Full response body:", JSON.stringify(responseBody, null, 2));
 
       if (!status) {
-        throw new Error('Defendant id not retrieved: no response from server.');
+        // Not an HTTP error response: a network failure, or an error thrown after the GET
+        // (IDAM token, linkSolicitorAPI, missing allDefendants). Keep the original message.
+        throw new Error(`Defendant id not retrieved: ${error?.code ? `${error.code} ` : ''}${error?.message ?? error}`, { cause: error });
       }
       throw new Error(`Retrieving defendant id failed with status ${status}. Response received is ${responseBody?.message}`);
     }
@@ -733,7 +768,8 @@ export class CreateCaseAPIAction implements IAction {
     const makeAnApplicationApi = Axios.create(makeAnApplicationEventTokenApiData.makeAnApplicationEventTokenApiInstance());
     try {
       process.env.MAA_EVENT_TOKEN = (await this.apiRetry(() => makeAnApplicationApi.get(makeAnApplicationEventTokenApiData.makeAnApplicationEventTokenApiEndPoint()))).data.token;
-      makeAnApplicationPayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      makeAnApplicationPayloadData = await withUploadedTestDocuments(
+        typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const genAppResponse = await this.apiRetry(() => makeAnApplicationApi.post(makeAnApplicationApiData.makeAnApplicationApiEndPoint(), {
         data: makeAnApplicationPayloadData,
         event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
@@ -768,20 +804,24 @@ export class CreateCaseAPIAction implements IAction {
 
   private async midEventRespondPossessionClaimLRAPI(midEvent: actionRecord): Promise<void> {
 
-    const midEventHeader = midEventLRRespondPossessionClaimApiData.midEventLRRespondPossessionClaimApiInstance(midEvent.defendantID);
+    // Axios defaults to no timeout; without one each hung attempt waits for the gateway, and 5 retries took ~3 minutes.
+    const validateApi = Axios.create({
+      ...midEventLRRespondPossessionClaimApiData.midEventLRRespondPossessionClaimApiInstance(midEvent.defendantID),
+      timeout: LONG_TIMEOUT,
+    });
 
-    const validateApi = Axios.create(midEventHeader);
-
-    await validateApi.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`);
-
-    const midEventPayload = typeof midEvent === "object" && "data" in midEvent ? midEvent.data : midEvent;
+    const midEventPayload = await withUploadedTestDocuments(
+      typeof midEvent === "object" && "data" in midEvent ? midEvent.data : midEvent);
 
     try {
+      // Start the event first so CCD has an event context for the mid-event validate call.
+      await this.apiRetry(() =>
+        validateApi.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`), SUBMIT_RETRIES);
       const response = await this.apiRetry(() =>
         validateApi.post(
           midEventLRRespondPossessionClaimApiData.midEventLRRespondPossessionClaimApiEndPoint(),
           midEventPayload
-        )
+        ), SUBMIT_RETRIES
       );
       console.log(`\n✅ MID EVENT LEGAL REPRESENTATIVE RESPONSE SUCCESSFUL:${response.status}`);
     } catch (error: any) {
@@ -809,7 +849,7 @@ export class CreateCaseAPIAction implements IAction {
     await api.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`);
     await api.post(
       respondPossessionClaimCitizenApiData.midEventApiEndPoint(),
-      typeof midEvent === 'object' && 'data' in midEvent ? midEvent.data : midEvent
+      await withUploadedTestDocuments(typeof midEvent === 'object' && 'data' in midEvent ? midEvent.data : midEvent)
     );
   }
 
@@ -817,25 +857,28 @@ export class CreateCaseAPIAction implements IAction {
     const api = Axios.create(respondPossessionClaimCitizenApiData.eventTokenApiInstance());
     const startEvent = (await api.get(respondPossessionClaimCitizenApiData.eventTokenApiEndPoint())).data;
     await api.post(`/cases/${process.env.CASE_NUMBER}/events`,
-      respondPossessionClaimCitizenApiData.submitPayload(startEvent.token, startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1));
+      await withUploadedTestDocuments(respondPossessionClaimCitizenApiData.submitPayload(startEvent.token, startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1)));
   }
 
   private async submitPossessionClaimResponseLRAPI(rtac: actionRecord): Promise<void> {
-    const api = Axios.create(submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiInstance());
+    // Axios defaults to no timeout, so a hung request would otherwise wait for the gateway to give up.
+    const api = Axios.create({
+      ...submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiInstance(),
+      timeout: LONG_TIMEOUT,
+    });
 
-    const startEvent = (await api.get(respondPossessionClaimSolicitorEventTokenApiData.respondPossessionClaimSolicitorApiEndPoint())).data;
-
-    const eventToken = startEvent.token;
-
-    const draftVersion = startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1;
     try {
+      // Fetch a fresh event token (and draftVersion) on every attempt: a token used by a timed-out submit cannot be reused.
       await this.apiRetry(async () => {
+        const startEvent = (await api.get(respondPossessionClaimSolicitorEventTokenApiData.respondPossessionClaimSolicitorApiEndPoint())).data;
+        const draftVersion = startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1;
         const response = await api.post(submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiEndPoint(),
-          submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponsePayload(eventToken, rtac.defendantID as string, draftVersion));
+          submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponsePayload(startEvent.token, rtac.defendantID as string, draftVersion),
+          { timeout: VERY_LONG_TIMEOUT });
 
         console.log(`\n✅ SUBMIT LEGAL REPRESENTATIVE RESPONSE SUCCESSFUL FOR CASE NUMBER ${process.env.CASE_NUMBER} : STATUS ${response.status}`);
         return response;
-      });
+      }, SUBMIT_RETRIES);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
@@ -986,6 +1029,43 @@ export class CreateCaseAPIAction implements IAction {
     }
   }
 
+  private async updateCaseStateAPI(caseData: actionRecord): Promise<void> {
+    await this.getAccessToken(caseData.email as string, caseData.password as string);
+    const changeCaseStateApi = Axios.create(updateCaseStateEventTokenApiData.updateCaseStateEventTokenApiInstance());
+    let updateStatePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+    try {
+      process.env.CaseStateChange_EVENT_TOKEN = (await changeCaseStateApi.get(updateCaseStateEventTokenApiData.updateCaseStateEventTokenApiEndPoint())).data.token;
+      updateStatePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      const changeStateResponse = await changeCaseStateApi.post(updateCaseStateApiData.updateCaseStateApiEndPoint(), {
+        data: updateStatePayloadData,
+        event: { id: updateCaseStateApiData.changeStateEventName },
+        event_token: process.env.CaseStateChange_EVENT_TOKEN,
+        case_reference: process.env.CASE_NUMBER,
+      });
+      console.log(`\n✅ CASE STATE CHANGED SUCCESSFUL : STATUS ${changeStateResponse.status}`);
+    }
+    catch (error: any) {
+      const status = error?.response?.status;
+      const responseBody = error?.response?.data;
+      if (status === 404) {
+        console.error(updateStatePayloadData);
+        throw new Error(`Add a hearing: endpoint not found (404).please check the payload above \n ${error}`);
+      }
+      console.error("=== ERROR RESPONSE ===");
+      console.error("HTTP Status:", status);
+      console.error("Exception:", responseBody?.exception);
+      console.error("Error:", responseBody?.error);
+      console.error("Message:", responseBody?.message);
+      console.error("Path:", responseBody?.path);
+      console.error("Timestamp:", responseBody?.timestamp);
+      console.error("Full response body:", JSON.stringify(responseBody, null, 2));
+
+      if (!status) {
+        throw new Error('Case State Change: no response from server.');
+      }
+      throw new Error(`Case State Change failed with status ${status}.Response received is ${responseBody?.message}}`);
+    }
+  }
   private async sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
   }

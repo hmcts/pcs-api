@@ -17,8 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -27,8 +25,8 @@ import java.util.UUID;
 
 /**
  * Recurring db-scheduler task that posts ready claim packs. Reads {@code claim_activity_log} for cases with
- * generated documents and sends any pack not yet sent. Gated by the {@code BULK_PRINT} feature flag; cadence is
- * environment-configurable via {@code BULK_PRINT_SCHEDULE} (nightly by default, faster on PR/AAT).
+ * generated documents and sends any pack not yet sent. Cadence is
+ * environment-configurable via {@code BULK_PRINT_SCHEDULE} (daily at 15:00 UK time by default, faster on PR/AAT).
  *
  * <p>Building packs fetches and converts every document in them, so the sweep runs only on instances with
  * {@code BULK_PRINT_WORKER_ENABLED} on (the default). Where a separate worker release runs, the API release turns it
@@ -42,7 +40,6 @@ public class BulkPrintScheduledTask {
     public static final String BULK_PRINT_TASK_NAME = "bulk-print-task";
     private static final String MDC_TASK_NAME = "taskName";
 
-    private final FeatureToggleService featureToggleService;
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final ClaimPackSender claimPackSender;
     private final DefencePackSender defencePackSender;
@@ -52,8 +49,7 @@ public class BulkPrintScheduledTask {
     private final String schedule;
     private final Integer lookbackHours;
 
-    public BulkPrintScheduledTask(FeatureToggleService featureToggleService,
-                                        ClaimActivityLogRepository claimActivityLogRepository,
+    public BulkPrintScheduledTask(ClaimActivityLogRepository claimActivityLogRepository,
                                         ClaimPackSender claimPackSender,
                                         DefencePackSender defencePackSender,
                                         GenAppPackSender genAppPackSender,
@@ -61,7 +57,6 @@ public class BulkPrintScheduledTask {
                                         OrderPackSender orderPackSender,
                                         @Value("${bulk-print.schedule}") String schedule,
                                         @Value("${bulk-print.lookback-hours:#{null}}") Integer lookbackHours) {
-        this.featureToggleService = featureToggleService;
         this.claimActivityLogRepository = claimActivityLogRepository;
         this.claimPackSender = claimPackSender;
         this.defencePackSender = defencePackSender;
@@ -80,9 +75,6 @@ public class BulkPrintScheduledTask {
     }
 
     private void runSweep() {
-        if (!featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)) {
-            return;
-        }
         MDC.put(MDC_TASK_NAME, BULK_PRINT_TASK_NAME);
         try {
             List<UUID> caseIds = discoverCandidateCases();
@@ -98,16 +90,11 @@ public class BulkPrintScheduledTask {
     private void sendPacksForCase(UUID caseId) {
         sendPhase(caseId, "claim pack", () -> claimPackSender.sendClaimPacks(caseId));
         sendPhase(caseId, "defence pack", () -> defencePackSender.sendDefencePacks(caseId));
-        if (featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)) {
-            sendPhase(caseId, "gen app pack", () -> genAppPackSender.sendGenAppPacks(caseId));
-        }
-        if (featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
-            sendPhase(caseId, "hearing notice pack",
-                () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
-        }
-        if (featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)) {
-            sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
-        }
+        sendPhase(caseId, "gen app pack", () -> genAppPackSender.sendGenAppPacks(caseId));
+        // Hearing notices and issued orders are posted without checking their flags: only staff the flags are on for
+        // can create them, and the sweep has no user, so a flag would be checked for pcs-api, not for them.
+        sendPhase(caseId, "hearing notice pack", () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
+        sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
     }
 
     private void sendPhase(UUID caseId, String phase, PackSendPhase send) {

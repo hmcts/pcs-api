@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -15,10 +15,13 @@ import uk.gov.hmcts.ccd.sdk.type.FlagVisibility;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.LinkReason;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
@@ -29,13 +32,20 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.PostCodeCourtService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantSupportEligibilityResolver;
@@ -55,10 +65,12 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.ENGLAND;
@@ -71,11 +83,23 @@ class PcsCaseServiceTest {
     @Mock
     private PcsCaseRepository pcsCaseRepository;
     @Mock
+    private PcsCaseHardDeleteRepository pcsCaseHardDeleteRepository;
+    @Mock
+    private NotificationRepository notificationRepository;
+    @Mock
+    private ClaimPartyOrganisationRepository claimPartyOrganisationRepository;
+    @Mock
+    private ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
+    @Mock
+    private CitizenClaimSubmissionRepository citizenClaimSubmissionRepository;
+    @Mock
     private ClaimService claimService;
     @Mock
     private PartyService partyService;
     @Mock
     private DocumentService documentService;
+    @Mock
+    private DocumentImportService documentImportService;
     @Mock
     private TenancyLicenceService tenancyLicenceService;
     @Mock
@@ -94,20 +118,29 @@ class PcsCaseServiceTest {
     private DefendantSupportEligibilityResolver defendantSupportEligibilityResolver;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
+    @Mock
+    private RentSectionRoutingService rentSectionRoutingService;
 
     @Captor
     private ArgumentCaptor<PcsCaseEntity> pcsCaseEntityCaptor;
 
-    @InjectMocks
     private PcsCaseService underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new PcsCaseService(
             pcsCaseRepository,
+            pcsCaseHardDeleteRepository,
+            notificationRepository,
+            claimPartyOrganisationRepository,
+            claimPartyContactDetailsRepository,
+            citizenClaimSubmissionRepository,
             claimService,
             partyService,
             documentService,
+            documentImportService,
             tenancyLicenceService,
             addressMapper,
             caseLinkService,
@@ -116,7 +149,9 @@ class PcsCaseServiceTest {
             locationReferenceService,
             securityContextService,
             defendantSupportEligibilityResolver,
-            featureToggleService
+            featureToggleService,
+            privateLandlordTenancyAnswersCleaner,
+            rentSectionRoutingService
         );
     }
 
@@ -222,6 +257,67 @@ class PcsCaseServiceTest {
     }
 
     @Test
+    void shouldClearStaleAnswersOfALegalRepPrivateLandlordClaimBeforeCreatingTheClaim() {
+        stubFindCase();
+        stubClaimCreation();
+        PCSCase caseData = PCSCase.builder().claimantTypePrivateLandlord(YesOrNo.YES).build();
+
+        underTest.createMainClaimOnCase(CASE_REFERENCE, caseData);
+
+        InOrder inOrder = inOrder(privateLandlordTenancyAnswersCleaner, claimService);
+        inOrder.verify(privateLandlordTenancyAnswersCleaner).clearStaleAnswers(caseData, rentSectionRoutingService);
+        inOrder.verify(claimService).createMainClaimEntity(caseData);
+    }
+
+    @Test
+    void shouldRecordNoUnderlesseeOrMortgageeForALegalRepPrivateLandlordClaim() {
+        stubFindCase();
+        stubClaimCreation();
+        PCSCase caseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .hasUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .underlesseeOrMortgagee1(UnderlesseeMortgageeDetails.builder().name("Bank").build())
+            .addAdditionalUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .additionalUnderlesseeOrMortgagee(List.of())
+            .build();
+
+        underTest.createMainClaimOnCase(CASE_REFERENCE, caseData);
+
+        ArgumentCaptor<PCSCase> claimData = ArgumentCaptor.forClass(PCSCase.class);
+        verify(claimService).createMainClaimEntity(claimData.capture());
+        assertThat(claimData.getValue().getHasUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claimData.getValue().getUnderlesseeOrMortgagee1()).isNull();
+        assertThat(claimData.getValue().getAddAdditionalUnderlesseeOrMortgagee()).isNull();
+        assertThat(claimData.getValue().getAdditionalUnderlesseeOrMortgagee()).isNull();
+    }
+
+    @Test
+    void shouldKeepTheUnderlesseeOrMortgageeAnswersOfAClaimThatIsNotALegalRepPrivateLandlordClaim() {
+        stubFindCase();
+        stubClaimCreation();
+        UnderlesseeMortgageeDetails bank = UnderlesseeMortgageeDetails.builder().name("Bank").build();
+        PCSCase caseData = PCSCase.builder()
+            .hasUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .underlesseeOrMortgagee1(bank)
+            .build();
+
+        underTest.createMainClaimOnCase(CASE_REFERENCE, caseData);
+
+        assertThat(caseData.getHasUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.YES);
+        assertThat(caseData.getUnderlesseeOrMortgagee1()).isSameAs(bank);
+    }
+
+    @Test
+    void shouldNotClearAnswersOfAClaimThatIsNotALegalRepPrivateLandlordClaim() {
+        stubFindCase();
+        stubClaimCreation();
+
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        verifyNoInteractions(privateLandlordTenancyAnswersCleaner);
+    }
+
+    @Test
     void shouldCreatePartiesWithMainClaimOnCase() {
         // Given
         final PcsCaseEntity pcsCaseEntity = stubFindCase();
@@ -245,7 +341,7 @@ class PcsCaseServiceTest {
         PCSCase caseData = PCSCase.builder().build();
 
         List<DocumentEntity> documentEntities = List.of(mock(DocumentEntity.class), mock(DocumentEntity.class));
-        when(documentService.createAllDocuments(caseData)).thenReturn(documentEntities);
+        when(documentService.createAllDocuments(caseData, pcsCaseEntity)).thenReturn(documentEntities);
 
         // When
         underTest.createMainClaimOnCase(CASE_REFERENCE, caseData);
@@ -362,12 +458,46 @@ class PcsCaseServiceTest {
     }
 
     @Test
-    void shouldSetNullCaseTypeWhenClaimantIsNotSocialLandlord() {
+    void shouldSetPrivateLandlordRentArrearsCaseTypeWhenClaimHasRentArrearsGround() {
         // Given
         final PcsCaseEntity pcsCaseEntity = stubFindCase();
         ClaimEntity mainClaimEntity = stubClaimCreation();
         when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
         when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(true)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-PL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-PL");
+    }
+
+    @Test
+    void shouldSetPrivateLandlordNonRentArrearsCaseTypeWhenClaimHasNoRentArrearsGround() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(null)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-PL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RNA-PL");
+    }
+
+    @Test
+    void shouldSetNullCaseTypeWhenClaimantIsNotALandlord() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.MORTGAGE_LENDER);
 
         // When
         underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
@@ -398,7 +528,7 @@ class PcsCaseServiceTest {
     void shouldPatchCaseData() {
         // Given
         PcsCaseEntity pcsCaseEntity =  mock(PcsCaseEntity.class);
-        PCSCase caseData = PCSCase.builder().build();
+        PCSCase caseData = PCSCase.builder().caseLinks(List.of()).build();
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(java.util.Optional.of(pcsCaseEntity));
 
         // When
@@ -406,6 +536,20 @@ class PcsCaseServiceTest {
 
         // Then
         verify(caseLinkService, times(1)).mergeCaseLinks(caseData.getCaseLinks(), pcsCaseEntity);
+    }
+
+    @Test
+    void shouldNotPatchCaseLinksWhenCaseLinksNull() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        PCSCase caseData = PCSCase.builder().build();
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(java.util.Optional.of(pcsCaseEntity));
+
+        // When
+        underTest.patchCaseLinks(CASE_REFERENCE, caseData);
+
+        // Then
+        verify(caseLinkService, never()).mergeCaseLinks(any(), any());
     }
 
     @Test
@@ -673,6 +817,103 @@ class PcsCaseServiceTest {
         verify(postCodeCourtService).getCourtManagementLocation(postCode, ENGLAND);
         verify(locationReferenceService, never()).getCourtVenues(anyList());
         assertThat(caseData.getRegionId()).isNull();
+    }
+
+    @Test
+    void shouldDeleteCaseIfFound() {
+        // Given
+        UUID caseId = UUID.randomUUID();
+        PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        when(pcsCaseEntity.getId()).thenReturn(caseId);
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCaseEntity));
+
+        // When
+        underTest.deleteCase(CASE_REFERENCE);
+
+        // Then
+        InOrder inOrder = inOrder(notificationRepository, claimPartyOrganisationRepository,
+                                  claimPartyContactDetailsRepository, citizenClaimSubmissionRepository,
+                                  pcsCaseHardDeleteRepository, pcsCaseRepository);
+        inOrder.verify(notificationRepository).deleteByPcsCase_Id(caseId);
+        inOrder.verify(claimPartyOrganisationRepository).deleteByParty_PcsCase_Id(caseId);
+        inOrder.verify(claimPartyContactDetailsRepository).deleteByPcsCase_Id(caseId);
+        inOrder.verify(citizenClaimSubmissionRepository).deleteByClaim_PcsCase_Id(caseId);
+        inOrder.verify(pcsCaseHardDeleteRepository).deleteBlockingDependencies(caseId);
+        inOrder.verify(pcsCaseRepository).delete(pcsCaseEntity);
+    }
+
+    @Test
+    void shouldHandleDeleteCaseIfCaseNotFound() {
+        // Given
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.empty());
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.deleteCase(CASE_REFERENCE));
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(CaseNotFoundException.class)
+            .hasMessage("No case found with reference %s", CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldReturnDocumentsIfFound() {
+        // Given
+        List<DocumentEntity> documents = List.of(DocumentEntity.builder().url("url1").build(),
+                DocumentEntity.builder().url("url2").build());
+        List<String> expectedDocs = List.of("url1","url2");
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().documents(documents).build();
+
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE))
+                .thenReturn(Optional.ofNullable(pcsCaseEntity));
+
+        // When
+        List<String> docs = underTest.getDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(docs).isEqualTo(expectedDocs);
+    }
+
+    @Test
+    void shouldReturnEmptyListIfNoDocumentsFound() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().documents(List.of()).build();
+
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE))
+                .thenReturn(Optional.ofNullable(pcsCaseEntity));
+
+        // When
+        List<String> docs = underTest.getDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(docs).isEmpty();
+    }
+
+    @Test
+    void shouldHandleExceptionIfCaseNotFoundWhileFindingDocuments() {
+        // Given
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.empty());
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.getDocumentUrls(CASE_REFERENCE));
+
+        // Then
+        assertThat(throwable)
+                .isInstanceOf(CaseNotFoundException.class)
+                .hasMessage("No case found with reference %s", CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldDeleteDocuments() {
+        // Given
+        List<String> documents = List.of("url1", "url2");
+
+        // When
+        underTest.deleteDocumentsFromCdam(documents, CASE_REFERENCE);
+
+        // Then
+        verify(documentImportService).deleteDocument("url1");
+        verify(documentImportService).deleteDocument("url2");
     }
 
     private Flags createFlags(List<ListValue<FlagDetail>> flagDetails) {

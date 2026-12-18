@@ -2,7 +2,7 @@ import { Locator, Page } from '@playwright/test';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import { SelectAction } from '@utils/actions/element-actions/select.action';
 import { ClickButtonAction } from '@utils/actions/element-actions/clickButton.action';
-import { caseSummary } from '@data/page-data/caseSummary.page.data';
+import { caseSummary } from '@data/index.selector.enforcement';
 import { pageHeading } from '@utils/common/locator.utils';
 import { actionRetries, LONG_TIMEOUT, MEDIUM_TIMEOUT } from 'playwright.config';
 

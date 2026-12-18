@@ -19,7 +19,8 @@ export const user = {
   },
   hearingCenterAdmin:  {
     email: 'pcs-hearing-centre-administrator-01@justice.gov.uk',
-    password: process.env.IDAM_PCS_USER_PASSWORD
+    password: process.env.IDAM_PCS_USER_PASSWORD,
+    userName: 'pcs hearing centre administrator first'
   },
   defendantSolicitor2:  {
     email: 'pcs-defendant-solicitor2@test.com',
@@ -93,8 +94,16 @@ export const user = {
     email: 'pcs.other.charity.orguser4@test.com',
     password: process.env.IDAM_PCS_USER_PASSWORD
   },
-  judicialJudgeUser: {
+    judicialJudgeUser: {
     email: 'chieficcjudge.nichols@ejudiciary.net',
+    password: process.env.IDAM_PCS_USER_PASSWORD,
+    org:  'Chief Insolvency and Companies Court',
+    name : 'Kenneth Nichols',
+    court: 'Central London County Court',
+    location: 'Central London'
+  },
+  bailiffAdmin: {
+    email: 'pcs-bailif-admin-test@hmcts.net',
     password: process.env.IDAM_PCS_USER_PASSWORD
   },
 };

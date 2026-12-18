@@ -33,7 +33,7 @@ public class RiskProfileEntity {
     @OneToOne(fetch = LAZY)
     @JoinColumn(name = "enf_application_id", nullable = false)
     @JsonBackReference
-    private EnforcementOrderEntity enfApplication;
+    private EnforcementApplicationEntity enfApplication;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)

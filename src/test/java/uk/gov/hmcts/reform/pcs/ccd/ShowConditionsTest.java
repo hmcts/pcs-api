@@ -15,34 +15,34 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 class ShowConditionsTest {
 
     private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = Map.ofEntries(
-        Map.entry(RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled"),
-        Map.entry(RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled"),
-        Map.entry(RELEASE_1B, "featureFlags.release1bEnabled"),
+        Map.entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, "featureFlags.defendantGeneralApplicationsR2Enabled"),
         Map.entry(RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled"),
-        Map.entry(CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled"),
-        Map.entry(WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled"),
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, "featureFlags.cuiRespondToClaimLrEnabled"),
         Map.entry(MAKE_ORDER, "featureFlags.makeOrderEnabled"),
         Map.entry(ENFORCEMENT, "featureFlags.enforcementEnabled"),
+        Map.entry(RECORD_WARRANT_RETURN, "featureFlags.recordWarrantReturnEnabled"),
+        Map.entry(DELETE_UNISSUED_CLAIM, "featureFlags.deleteUnissuedClaimEnabled"),
         Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
-        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled")
+        Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
+        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
+        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, "featureFlags.lrPrivateLandlordMakeAClaimEnabled")
     );
 
     @Test
@@ -106,9 +106,8 @@ class ShowConditionsTest {
 
     @Test
     void shouldCreateShowConditionForDisabledFeatureFlag() {
-        String actualShowCondition = ShowConditions.featureFlagsDisabled(RELEASE_1_DOT_4);
-
-        assertThat(actualShowCondition).isEqualTo("featureFlags.release1dot4Enabled=\"NO\"");
+        assertThat(ShowConditions.featureFlagsDisabled(RELEASE_1_DOT_4))
+            .isEqualTo("featureFlags.release1dot4Enabled=\"NO\"");
     }
 
     @ParameterizedTest
@@ -145,15 +144,15 @@ class ShowConditionsTest {
     private static Stream<Arguments> featureFlagCombinations() {
         return Stream.of(
             argumentSet("two flags",
-                        List.of(RELEASE_1_DOT_2, CASEWORKER_EVENTS),
-                        enabled(RELEASE_1_DOT_2) + " AND " + enabled(CASEWORKER_EVENTS)),
+                        List.of(CASE_MANAGEMENT_R2, CUI_RESPOND_TO_CLAIM_LR),
+                        enabled(CASE_MANAGEMENT_R2) + " AND " + enabled(CUI_RESPOND_TO_CLAIM_LR)),
             argumentSet("two flags, order preserved",
-                        List.of(CUI_RESPOND_TO_CLAIM_LR, RELEASE_1_DOT_3),
-                        enabled(CUI_RESPOND_TO_CLAIM_LR) + " AND " + enabled(RELEASE_1_DOT_3)),
+                        List.of(CUI_RESPOND_TO_CLAIM_LR, CASE_MANAGEMENT_R2),
+                        enabled(CUI_RESPOND_TO_CLAIM_LR) + " AND " + enabled(CASE_MANAGEMENT_R2)),
             argumentSet("three flags",
-                        List.of(RELEASE_1_DOT_2, RELEASE_1_DOT_3, WALES_MAKE_A_CLAIM),
-                        enabled(RELEASE_1_DOT_2) + " AND " + enabled(RELEASE_1_DOT_3)
-                            + " AND " + enabled(WALES_MAKE_A_CLAIM))
+                        List.of(CASE_MANAGEMENT_R2, RELEASE_1_DOT_4, ENFORCEMENT),
+                        enabled(CASE_MANAGEMENT_R2) + " AND " + enabled(RELEASE_1_DOT_4)
+                            + " AND " + enabled(ENFORCEMENT))
         );
     }
 
@@ -166,5 +165,4 @@ class ShowConditionsTest {
         GREEN,
         BLUE
     }
-
 }

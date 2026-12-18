@@ -36,7 +36,8 @@ export class ClickLinkAction implements IAction {
   }
 
   private async clickLink(page: Page, fieldName: string): Promise<void> {
-    const locator = page.locator(`a:text-is("${fieldName}"), .govuk-details__summary-text:text-is("${fieldName}")`);
+    const locator = page.locator(`a:text-is("${fieldName}"), .govuk-details__summary-text:text-is("${fieldName}")`)
+      .or(page.getByRole('link', { name: fieldName, exact: true }));
     await locator.click();
   }
 
@@ -83,10 +84,12 @@ export class ClickLinkAction implements IAction {
     const [newPage] = await Promise.all([page.waitForEvent('popup'), link.click()]);
     await newPage.waitForLoadState('domcontentloaded');
     const newPageTitle = await newPage.title();
-    if (!newPageTitle.includes(header)) {
-      throw new Error(`Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}"`);
+    const newPageHeader = await newPage.locator('h1').first().innerText();
+    if (!(newPageTitle.includes(header) || newPageHeader.includes(header))) {
+      throw new Error(`Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}", Actual header: "${newPageHeader}"`);
     }
     await newPage.close();
     await originalPage.bringToFront();
   }
+
 }

@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantOfRestitutionRepository;
@@ -26,25 +26,27 @@ public class WarrantOfRestitutionStrategy implements EnforcementTypeStrategy {
     private final DocumentService documentService;
 
     @Override
-    public void process(EnforcementOrderEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
+    public void process(EnforcementApplicationEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
         riskProfileService.processRisk(enforcementOrder, enforcementOrderEntity);
         processWarrantOfRestitution(enforcementOrder, enforcementOrderEntity);
         processDocuments(enforcementOrder, enforcementOrderEntity);
     }
 
     private void processWarrantOfRestitution(EnforcementOrder enforcementOrder,
-                                             EnforcementOrderEntity enforcementOrderEntity) {
+                                             EnforcementApplicationEntity enforcementOrderEntity) {
         WarrantOfRestitutionEntity warrantOfRestitutionEntity = warrantOfRestitutionMapper.toEntity(enforcementOrder,
                 enforcementOrderEntity);
         WarrantOfRestitutionEntity saved = warrantOfRestitutionRepository.save(warrantOfRestitutionEntity);
         enforcementOrderEntity.setWarrantOfRestitutionDetails(saved);
     }
 
-    private void processDocuments(EnforcementOrder enforcementOrder, EnforcementOrderEntity enforcementOrderEntity) {
+    private void processDocuments(EnforcementOrder enforcementOrder,
+                                  EnforcementApplicationEntity enforcementOrderEntity) {
         if (enforcementOrder.getWarrantOfRestitutionDetails() != null
                 && !CollectionUtils.isEmpty(
                         enforcementOrder.getWarrantOfRestitutionDetails().getAdditionalDocuments())) {
-            List<DocumentEntity> documentEntities = documentService.createAllDocuments(enforcementOrder);
+            List<DocumentEntity> documentEntities = documentService.createAllDocuments(enforcementOrder,
+                enforcementOrderEntity.getPcsCase());
             enforcementOrderEntity.addDocuments(documentEntities);
             enforcementOrderRepository.save(enforcementOrderEntity);
         }

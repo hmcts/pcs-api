@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.docassembly.domain.OutputType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
@@ -34,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.reference.service.JudicialProfileService;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -60,6 +62,7 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 public class OrderDocumentService {
 
     static final String TEMPLATE_ID = "CV-PCS-GOR-ENG-Order.docx";
+    static final String HIGH_COURT = "High Court of Justice King's Bench Division";
 
     private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
 
@@ -77,13 +80,15 @@ public class OrderDocumentService {
     private final ClaimActivityLogService claimActivityLogService;
     private final NotificationService notificationService;
     private final PackSkipRules packSkipRules;
+    private final JudicialProfileService judicialProfiles;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
         if (orderRepository.existsByIdAndDocumentIsNotNull(orderId)) {
             return;
         }
-        OrderDocumentPayload payload = withCourt(generation.getPayload(), generation.getCaseReference());
+        OrderDocumentPayload payload = withJudge(
+            withCourt(generation.getPayload(), generation.getCaseReference()), orderId);
         String dmStoreUrl = docAssemblyService.generateDocument(
             payload, TEMPLATE_ID, OutputType.PDF, payload.getOrderTitle());
         systemEventExecutor.execute(generation.getCaseReference(), caseworker(generation), orderId,
@@ -105,11 +110,25 @@ public class OrderDocumentService {
                 "No court venue found for epimsId " + epimsId + " on case " + caseReference);
         }
         CourtVenue court = venues.getFirst();
-        payload.setCourtName(court.courtName());
+        payload.setCourtName(court.displayName());
         payload.setCourtAddress(Stream.of(court.courtAddress(), court.postcode())
             .filter(part -> part != null && !part.isBlank())
             .collect(Collectors.joining(", ")));
-        payload.setSealName(payload.isHighCourtSeal() ? "High Court" : court.courtName());
+        payload.setSealName(payload.isHighCourtSeal() ? HIGH_COURT : court.displayName());
+        return payload;
+    }
+
+    /**
+     * The judge who made the order, named with their judicial title as Judicial Reference Data has them, looked up as
+     * the document is made. A judge it cannot name fails the job, which is retried: an order is never sealed without
+     * its judge's name and title.
+     */
+    private OrderDocumentPayload withJudge(OrderDocumentPayload payload, UUID orderId) {
+        String judge = orderRepository.findById(orderId)
+            .map(OrderEntity::getAuthorIdamUserId)
+            .orElseThrow(() -> new IllegalStateException("No order " + orderId));
+        payload.setJudgeName(judicialProfiles.orderJudgeName(judge).orElseThrow(() -> new IllegalStateException(
+            "No judicial title and name in Judicial Reference Data for the judge who made order " + orderId)));
         return payload;
     }
 
@@ -155,24 +174,27 @@ public class OrderDocumentService {
 
     /**
      * What the document of an order being issued says, from the case as it stands; it does not change after. The
-     * court is added as the document is made.
+     * court and the judge are added as the document is made.
      */
     public OrderDocumentPayload payload(OrderEntity order, OrderStepEntity issued) {
         PcsCaseEntity pcsCase = order.getPcsCase();
+        OrderType orderType = issued.getOrderType();
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
         return OrderDocumentPayload.builder()
             .caseNumber(caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference()))
-            .orderTitle(issued.getOrderType().getDocumentTitle())
+            .orderTitle(orderType.getDocumentTitle())
             .parties(claim.map(c -> Stream.concat(
                 parties(c, PartyRole.CLAIMANT, "Claimant"), parties(c, PartyRole.DEFENDANT, "Defendant")).toList())
                 .orElse(List.of()))
             .propertyAddress(addressFormatter.formatFullAddressWithoutCountry(
                 addressMapper.toAddressUK(pcsCase.getPropertyAddress()), AddressFormatter.COMMA_DELIMITER))
-            .judgeName(Optional.ofNullable(order.getAuthorName()).orElse("the Judge"))
             .orderDate(ORDER_DATE.format(order.getMadeOn()))
             .orderHtml(issued.getOrderHtml())
             .countyCourtSeal(order.getSeal() == OrderSeal.COUNTY_COURT)
             .highCourtSeal(order.getSeal() == OrderSeal.HIGH_COURT)
+            .outrightPossessionNotes(orderType == OrderType.OUTRIGHT_POSSESSION)
+            .suspendedPossessionNotes(orderType == OrderType.SUSPENDED_POSSESSION)
+            .generalNotes(orderType != OrderType.OUTRIGHT_POSSESSION && orderType != OrderType.SUSPENDED_POSSESSION)
             .build();
     }
 

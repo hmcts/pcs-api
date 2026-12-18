@@ -1,11 +1,5 @@
-type BreathingSpaceDate = { day: string; month: string; year: string };
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
-import {
-  BAILIFF_MANAGEMENT_ENABLED,
-  resolveLdFlagged,
-  whenLdFlag,
-} from '@utils/actions/custom-actions/launchDarkly.action'
 import test, { errors, expect, Page } from '@playwright/test';
 import { waitForSpinner } from '@utils/common/locator.utils';
 import { IAction, actionData, actionRecord } from '@utils/interfaces';
@@ -33,12 +27,23 @@ import {
   confirmManageParties,
   manageHearing,
   selectDocument,
-  confirmEditHearing, confirmAmend, confirmUpload,
+  confirmEditHearing,
+  confirmAmend,
+  confirmUpload,
   uploadADocument,
   addHearing,
   confirmHearing,
   updatePartyDetails,
-  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes, checkFullPartyDetails, enterBreathingSpace, enterBreathingSpacecheckYourAnswers
+  confirmCancelHearing,
+  confirmJudicialNotes,
+  addJudicialNotes,
+  checkFullPartyDetails,
+  enterBreathingSpace,
+  enterBreathingSpacecheckYourAnswers, sendAndReplyMessage,
+  confirmSentMessage, sendNewMessage, confirmReplyMessage, replyToMessage, replyToMessageDetails,
+  recordWarrantReturn,
+  decideEnforcement,
+  confirmEnforcementDecision
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -53,12 +58,15 @@ import {
 } from '@utils/actions/element-actions/uploadFile.action';
 import path from 'path';
 import { compareMaps } from '@utils/common/compareMaps.util';
+import {makeAnOrder} from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { manageHearingApiData } from "@data/api-data";
+import { checkYourAnswersRecordWarrantOutcome, confirmRecordWarrantOutcome } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
 
-export const caseTabMap = new Map<string, string>();
+export const caseTabMap = new Map<string, string>(); 
 
 export class CaseManagementAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord): Promise<void> {
@@ -102,9 +110,13 @@ export class CaseManagementAction implements IAction {
       ['validateCaseNotesDetails', () => this.validateCaseNotesDetails(page, fieldName as actionRecord)],
       ['addJudicialNotes', () => this.addJudicialNotes(fieldName as actionRecord)],
       ['confirmAddJudicialNotes', () => this.confirmAddJudicialNotes(fieldName as actionRecord)],
-      ['validateJudgeNotesTab', () => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
+      ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
+      ['validateJudgeNotesTab',() => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
       ['validateFullPartyDetails', () => this.validateFullPartyDetails(page, fieldName as actionRecord)],
-      ['confirmRemoveParty', () => this.confirmRemoveParty(page, fieldName as actionRecord)],
+      ['confirmRemoveParty', () => this.confirmRemoveParty(fieldName as actionRecord)],
+      ['verifySavedDraftOrderDetails', () => this.verifySavedDraftOrderDetails(page, fieldName as actionRecord)],
+      ['makeAnOrderDetailsProvided', () => this.makeAnOrderDetailsProvided(fieldName as actionRecord)],
+      ['verifyPreviewSectionNumberedList',() => this.verifyPreviewSectionNumberedList(page)],
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
       ['validateEnterBreathingSpacePage', () => this.validateEnterBreathingSpacePage()],
       ['selectBreathingSpaceType', () => this.selectBreathingSpaceType(fieldName as actionRecord)],
@@ -120,6 +132,21 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
+      ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
+      ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
+      ['sendOrReplyMessage', ()=> this.sendOrReplyMessage(fieldName as actionRecord)],
+      ['sendNewMessage', ()=> this.sendNewMessage(fieldName as actionRecord)],
+      ['confirmSentMessage',()=> this.confirmSentMessage()],
+      ['verifyOpenMessageDetails', ()=> this.verifyOpenMessageDetails(page, fieldName as actionRecord)],
+      ['selectReplyToMessage', () => this.selectReplyToMessage(page, fieldName as actionRecord)],
+      ['replyToMessageWithDetails', ()=> this.replyToMessageWithDetails(fieldName as actionRecord)],
+      ['confirmReplyMessage', () => this.confirmReplyMessage()],
+      ['decideEnforcementDecision', () => this.decideEnforcementDecision(fieldName as any)],
+      ['confirmEnforcementDecision', () => this.confirmEnforcementDecision(page, fieldName as any)],
+      ['changeRecordWarrantOutcome', () => this.changeRecordWarrantOutcome(fieldName as actionRecord)],
+      ['previousRecordWarrantOutcome', () => this.previousRecordWarrantOutcome(fieldName as actionRecord)],
+      ['cancelRecordWarrantOutcome', () => this.cancelRecordWarrantOutcome()],
+      ['confirmRecordWarrantOutcome', () => this.confirmRecordWarrantOutcome(fieldName as actionRecord)],
     ]);
 
 
@@ -128,6 +155,7 @@ export class CaseManagementAction implements IAction {
       throw new Error(`No action found for '${action}'`);
     }
     await actionToPerform();
+    
   }
 
   private async validateCheckYourAnswersPage(data: {
@@ -239,12 +267,12 @@ export class CaseManagementAction implements IAction {
     });
   }
 
-  private async cancelCheckYourAnswersAndValidate(data: { referenceNumber: string }) {
-    await performAction('clickButton', enterBreathingSpacecheckYourAnswers.cancelLink);
-    await performValidation('mainHeader', enterBreathingSpace.cancelReturnHeader);
-    await performValidation('elementNotToBeVisible', { elementType: 'text', text: data.referenceNumber });
-  }
-  private async validateReferenceNumberLengthError() {
+private async cancelCheckYourAnswersAndValidate(data: { referenceNumber: string }) {
+  await performAction('clickButton', enterBreathingSpacecheckYourAnswers.cancelLink);
+  await performValidation('mainHeader', enterBreathingSpace.cancelReturnHiddenHeader);
+  await performValidation('elementNotToBeVisible', { elementType: 'text', text: data.referenceNumber });
+}
+private async validateReferenceNumberLengthError() {
     await performAction('inputErrorValidation', {
       validationType: enterBreathingSpace.errorValidationType.one,
       inputArray: enterBreathingSpace.errorValidationField.errorTextField,
@@ -256,15 +284,15 @@ export class CaseManagementAction implements IAction {
   }
   private async validateFutureStartDateError() {
     await performAction('inputErrorValidation', {
-      validationType: enterBreathingSpace.errorValidationType.five,
-      inputArray: enterBreathingSpace.errorValidationField.errorDateField,
-      label1: enterBreathingSpace.dayTextLabel,
-      label2: enterBreathingSpace.monthTextLabel,
-      label3: enterBreathingSpace.yearTextLabel,
-      question: enterBreathingSpace.whenDidBreathingSpaceStartQuestion,
-      header: enterBreathingSpace.eventCouldNotBeCreatedHeader,
-      header1: enterBreathingSpace.eventCouldNotBeCreatedHeader,
-      button: enterBreathingSpace.continueButton,
+        validationType: enterBreathingSpace.errorValidationType.five,
+        inputArray: enterBreathingSpace.errorValidationField.errorDateField,
+        label1: enterBreathingSpace.dayTextLabel,
+        label2: enterBreathingSpace.monthTextLabel,
+        label3: enterBreathingSpace.yearTextLabel,
+        question: enterBreathingSpace.whenDidBreathingSpaceStartQuestion,
+        header: enterBreathingSpace.eventCouldNotBeCreatedErrorMessageHeader,
+        header1: enterBreathingSpace.eventCouldNotBeCreatedErrorMessageHeader,
+        button: enterBreathingSpace.continueButton,
     });
   }
   private async enterBreathingSpaceDetailsAndCancel(data: {
@@ -322,7 +350,7 @@ export class CaseManagementAction implements IAction {
     await performValidation('text', { elementType: 'inlineText', text: enterBreathingSpace.whenIsExpectedEndDateHiddenHintText });
 
     const futureDate = CaseManagementCommonUtils.getRandomDate(enterBreathingSpace.dateTypeHiddenUserInput);
-    CaseManagementAction.enteredExpectedEndDate = String(futureDate);
+     CaseManagementAction.enteredExpectedEndDate = String(futureDate);
     await performAction(
       'inputDate',
       enterBreathingSpace.whenIsExpectedEndDateHiddenTextLabel,
@@ -330,11 +358,11 @@ export class CaseManagementAction implements IAction {
     );
   }
 
-  private static readonly months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  private formatDisplayDate(entered: string): string {
-    const [d, m, y] = entered.split(/[\/\-\s]/).map(Number);
-    return `${d} ${CaseManagementAction.months[m - 1]} ${y}`;
-  }
+private static readonly months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+private formatDisplayDate(entered: string): string {
+  const [d, m, y] = entered.split(/[\/\-\s]/).map(Number);
+  return `${d} ${CaseManagementAction.months[m - 1]} ${y}`;
+}
   private async navigateToSummaryPage(page: Page) {
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
     await expect(async () => {
@@ -435,7 +463,6 @@ export class CaseManagementAction implements IAction {
 
   private async enterApplicationDetails(appDetails: actionRecord) {
     await this.validateCaseDetails(appDetails.submitPayload);
-    let date = CaseManagementCommonUtils.getRandomDate(appDetails.dateType as string);
     await performAction('clickRadioButton', { question: appDetails.question1, option: appDetails.option1 });
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
     await performAction('clickRadioButton', { question: appDetails.question2, option: appDetails.option2 });
@@ -968,6 +995,84 @@ export class CaseManagementAction implements IAction {
     await performAction('reTryOnCallBackError', addJudicialNotes.continueButton, judicialNotes.nextPage as string);
   }
 
+  private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
+    // await this.validateCaseDetails(warrantReturn.submitPayload);
+    await performAction('select', warrantReturn.question, warrantReturn.option);
+    if (warrantReturn.outcome) {
+      await performAction('select', recordWarrantReturn.outcomeSelectHiddenLabel, warrantReturn.outcome);
+    }
+    if (warrantReturn.returnName) {
+      await performAction('select', recordWarrantReturn.returnNameSelectHiddenLabel, warrantReturn.returnName);
+    }
+    // Eviction successful asks for an Eviction date and time; Eviction unsuccessful, Eviction cancelled and Interim ask
+    // for a Return date and time. evictionDateTime goes into dateAndTimeQuestion (default: Eviction date and time).
+    if (warrantReturn.evictionDateTime) {
+      const question = (warrantReturn.dateAndTimeQuestion as string) ?? recordWarrantReturn.evictionDateTimeHiddenQuestion;
+      await this.enterOutcomeDateTime(page, question, warrantReturn.evictionDateTime as string);
+    }
+    if (warrantReturn.returnDateTime) {
+      await this.enterOutcomeDateTime(page, recordWarrantReturn.returnDateTimeHiddenQuestion, warrantReturn.returnDateTime as string);
+    }
+    if (warrantReturn.additionalDetails) {
+      await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
+    }
+    if (warrantReturn.nextPage) {
+      await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, warrantReturn.nextPage as string);
+    } else {
+      await performAction('clickButton', recordWarrantReturn.continueButton);
+    }
+  }
+
+  // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
+  // Direct locators: the shared inputDate action expects CCD markup (a <span> question), but pcs-frontend renders a
+  // <legend>, and the page keeps a hidden "Return date and time" group per return type (role queries skip hidden ones).
+  private async enterOutcomeDateTime(page: Page, question: string, dateTime: string, captureForCYA = true): Promise<void> {
+    const [day, month, year, hour, minute] = dateTime.split('/');
+    const group = page.getByRole('group', { name: question });
+    const fields: [string, string][] = [
+      [recordWarrantReturn.dayHiddenTextLabel, day],
+      [recordWarrantReturn.monthHiddenTextLabel, month],
+      [recordWarrantReturn.yearHiddenTextLabel, year],
+      [recordWarrantReturn.hourHiddenTextLabel, hour],
+      [recordWarrantReturn.minuteHiddenTextLabel, minute],
+    ];
+    for (const [label, value] of fields) {
+      await group.getByLabel(label, { exact: true }).fill(value);
+    }
+    // These fields bypass the controller, so record the answer for the automatic Check your answers validation here.
+    // Error validation types deliberately invalid dates, which must not be recorded.
+    if (captureForCYA) {
+      CYAStore.getInstance().updateCapturedAnswer(question, CaseManagementCommonUtils.formatOutcomeDateTimeForDisplay(dateTime));
+    }
+  }
+
+  private async validateEvictionDetails(page: Page, evictionDetails: actionRecord): Promise<void> {
+    const payLoad = evictionDetails.submitPayload as Record<string, any>;
+    const summaryValue = (key: string) =>
+      page.locator('.govuk-summary-list__row')
+        .filter({ has: page.locator('.govuk-summary-list__key', { hasText: key }) })
+        .locator('.govuk-summary-list__value');
+
+    await expect(summaryValue('Claimant type')).toHaveText(payLoad.claimantType.value.label);
+    await expect(summaryValue('Claimant name')).toHaveText(payLoad.claimantName);
+
+    const defendantNames: string[] = [];
+    if (payLoad.defendant1.nameKnown === 'YES') {
+      defendantNames.push(`${payLoad.defendant1.firstName} ${payLoad.defendant1.lastName}`);
+    }
+    if (payLoad.addAnotherDefendant === 'YES') {
+      for (const defendant of payLoad.additionalDefendants) {
+        if (defendant.value.nameKnown === 'YES') {
+          defendantNames.push(`${defendant.value.firstName} ${defendant.value.lastName}`);
+        }
+      }
+    }
+    for (const name of defendantNames) {
+      await expect(summaryValue('Defendant(s) name(s)')).toContainText(name);
+    }
+  }
+
+
   private async confirmAddJudicialNotes(confirmNotes: actionRecord): Promise<void> {
     await this.validateCaseDetails(confirmNotes.submitPayload)
     await performValidation('mainHeader', confirmJudicialNotes.mainHeader);
@@ -1045,12 +1150,139 @@ export class CaseManagementAction implements IAction {
       `✅ ${judicialNotes.table} validation passed`
     );
   }
-  private async confirmRemoveParty(page: Page, confirmAdd: actionRecord): Promise<void> {
+  private async confirmRemoveParty(confirmAdd: actionRecord): Promise<void> {
     let submitPayLoad = confirmAdd.submitPayload as Record<string, any>;
     const newUser = `${confirmAdd.userType} ${confirmAdd.name}`
     await this.confirmationPageValidation(submitPayLoad, `${newUser} removed`)
     await performValidation('mainHeader', confirmManageParties.mainHeader);
     await performAction('clickButton', confirmManageParties.closeAndReturnToCaseOverviewButton);
+  }  
+
+  private async sendOrReplyMessage(sendOrReplyMessageData: actionRecord): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+  await performAction('clickRadioButton', {
+  question: sendOrReplyMessageData.question,
+  option: sendOrReplyMessageData.option,
+  });
+
+    if (sendOrReplyMessageData.option === sendAndReplyMessage.sendANewMessageRadioOptions) {
+      await performAction('reTryOnCallBackError', sendAndReplyMessage.continueButton, sendOrReplyMessageData.nextPage as string);
+    }
+}
+
+  private async sendNewMessage(sendMessageData: actionRecord): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+  await performAction('check', {
+      question: sendMessageData.question1,
+      option: sendMessageData.option1,
+    });
+    await performAction('select', sendMessageData.dropQn, sendMessageData.dropDownOptions);
+    await performAction('inputText', sendMessageData.label1,sendMessageData.input1) ;
+    await performAction('clickRadioButton', {
+      question: sendMessageData.question2,
+      option: sendMessageData.option2,
+    });
+    await performAction('inputText', sendMessageData.label2, sendMessageData.input2);
+    await performAction('reTryOnCallBackError', sendNewMessage.continueButton, sendMessageData.nextPage as string);
+  }
+
+  private async confirmSentMessage(): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performValidation('mainHeader', confirmSentMessage.mainHeader);
+    await performValidation('text', { elementType: 'confirmationText', text: confirmSentMessage.yourMessageSentParagraph});
+    await performAction('clickButton', confirmSentMessage.closeAndReturnToCaseOverviewButton);
+  }
+
+  private async verifyOpenMessageDetails(page: Page, messageData: actionRecord): Promise<void> {
+    const {messageTitle,
+      from,
+      to,
+      sentDateTime,lastUpdatedDateTime
+    } = messageData;
+    await expect(
+      page.locator('.govuk-details__summary-text')
+    ).toHaveText(messageTitle as string);
+    const messageDetails = page.locator('span.govuk-body-s').filter({
+      hasText: `From ${from} to ${to}`
+    });
+    await expect(messageDetails).toBeVisible();
+    await expect(messageDetails).toContainText(`From ${from}`);
+    await expect(messageDetails).toContainText(`to ${to}`);
+    // Timestamps are shown to the minute, so accept any minute in the window in which the event was submitted
+    const anyOf = (times: unknown) =>
+      ([] as string[]).concat(times as string | string[])
+        .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('|');
+    await expect(messageDetails).toContainText(new RegExp(`sent (${anyOf(sentDateTime)})`));
+    await expect(messageDetails).toContainText(new RegExp(`last updated (${anyOf(lastUpdatedDateTime)})`));
+    await performAction('signOutAction');
+  }
+
+  private async selectReplyToMessage(page: Page, optionData: actionRecord): Promise<void> {
+    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    if (optionData.messageSubject) {
+      // Option label e.g. "TestSubject, from pcs hearing centre administrator first, 10 Dec 2026, 5:05pm".
+      // sentDateTime holds every minute in the window the message was sent ("10 Dec 2026, 5:05 PM"), so
+      // build a candidate label for each and select whichever one the dropdown actually contains.
+      const candidates = ([] as string[]).concat(optionData.sentDateTime as string | string[])
+        .map(t => `${optionData.messageSubject}, from ${optionData.from}, ${t.replace(/\s*(AM|PM)$/i, m => m.trim().toLowerCase())}`);
+      const options = page.locator('option');
+      await expect(options.filter({hasText: String(optionData.messageSubject)}).first()).toBeAttached();
+      const optionTexts = (await options.allTextContents()).map(t => t.trim());
+      const match = candidates.find(c => optionTexts.includes(c));
+      if (!match) {
+        throw new Error(`No reply-to option matched any of [${candidates.join(' | ')}]. Options found: [${optionTexts.join(' | ')}]`);
+      }
+      await performAction('select', optionData.dropQn, match);
+    } else {
+      await performAction('select', optionData.dropQn, optionData.dropDownOptions);
+    }
+    await performAction('reTryOnCallBackError', replyToMessage.continueButton, optionData.nextPage as string);
+  }
+
+  private async replyToMessageWithDetails(replyMessageData: actionRecord): Promise<void> {
+    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performAction('clickRadioButton', {
+      question: replyMessageData.question1,
+      option: replyMessageData.option1,
+    });
+    await performAction('clickRadioButton', {
+      question: replyMessageData.question2,
+      option: replyMessageData.option2,
+    });
+    await performAction('inputText', replyMessageData.label, CaseManagementCommonUtils.generateRandomString(replyMessageData.input as number));
+    await performAction('reTryOnCallBackError', replyToMessageDetails.continueButton, replyMessageData.nextPage as string);
+  }
+
+  private async confirmReplyMessage(): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performValidation('mainHeader', confirmReplyMessage.mainHeader);
+    await performValidation('text', { elementType: 'confirmationText', text: confirmReplyMessage.replySentParagraph});
+    await performAction('clickButton', confirmReplyMessage.closeAndReturnToCaseOverviewButton);
   }
 
 
@@ -1221,6 +1453,46 @@ export class CaseManagementAction implements IAction {
             }).toPass({
               timeout: VERY_LONG_TIMEOUT,
             });
+            break;
+
+          case 'bailiffDateField':
+            if (validationArr.option) {
+              await performAction('select', validationArr.drpDownQuestion, validationArr.option);
+            }
+
+            for (const item of validationArr.inputArray) {
+              const dateTimeGroup = page.getByRole('group', {name: String(validationArr.question)});
+
+              if (item.type === 'empty') {
+                // Clear all date and time fields
+                const labels = [
+                  recordWarrantReturn.dayHiddenTextLabel,
+                  recordWarrantReturn.monthHiddenTextLabel,
+                  recordWarrantReturn.yearHiddenTextLabel,
+                  recordWarrantReturn.hourHiddenTextLabel,
+                  recordWarrantReturn.minuteHiddenTextLabel
+                ];
+
+                for (const label of labels) {
+                  await dateTimeGroup
+                    .getByLabel(label, { exact: true })
+                    .clear();
+                }
+                await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
+                await expect(dateTimeGroup.locator('.govuk-error-message')).toContainText(item.errInlineMessage);
+                await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage);
+
+              } else if (item.type === 'invalid') {
+                await this.enterOutcomeDateTime(page, String(validationArr.question), String(item.dateTime), false);
+                await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
+                await expect(async () => {
+                  await performValidation('errorMessage', {header: validationArr.header1 || validationArr.header, message: String(item.errMessage).trim()});
+                }).toPass({
+                  intervals: [1_000, 2_000, 3_000],
+                  timeout: VERY_LONG_TIMEOUT
+                });
+              }
+            }
             break;
 
           default:
@@ -1507,27 +1779,216 @@ export class CaseManagementAction implements IAction {
       .innerText();
   }
 
-  private async validateCaseDetails(payLoadInput: any) {
-    
-      const payLoad = payLoadInput as Record<string, any>;
-      const featureFlag = await resolveLdFlagged(
-        whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
-          on: true,
-          off: false,
-        })
-      );
-    await test.step(`Validate party details only when feature flag  ${BAILIFF_MANAGEMENT_ENABLED} is ON - It is ${featureFlag} for current run`, async () => {
+  private async decideEnforcementDecision(enfDecision: actionRecord) {
+    await this.validateCaseDetails(enfDecision.submitPayload);
+    await performAction('clickRadioButton', { question: enfDecision.acceptOrRejectQn, option: enfDecision.option });
 
+    if (enfDecision.option === 'Reject') {
+      const { rejectOption, rejectLabel } = this.checkValueExistence(enfDecision.rejectOption as string);
+      await performAction('clickRadioButton', { question: enfDecision.reasonForRejectQn, option: enfDecision.rejectOption });
+      if (rejectOption) {
+        await performAction('inputText', rejectLabel, enfDecision.rejectTextInput as string);
+      } else if (enfDecision.rejectOption === 'Other') {
+        await performAction('inputText', decideEnforcement.explainOtherHiddenTextLabel, enfDecision.rejectTextInput as string);
+      }
+    }
+    await performAction('reTryOnCallBackError', decideEnforcement.continueButton, enfDecision.nextPage as string);
+  }
+
+  private async confirmEnforcementDecision(page: Page, confirmEnf: actionRecord): Promise<void> {
+    const confirm = confirmEnf.confirmData as ReturnType<typeof confirmEnforcementDecision>;
+    const submitPayLoad = confirmEnf.submitPayload as Record<string, any>;
+    await this.validateCaseDetails(submitPayLoad);
+    const text = `Case number #${caseInfo.fid} ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode} ${submitPayLoad.claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}`
+    const loc = page.locator(`span:has-Text("${text}")`).filter({ visible: true }).first();
+
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+
+    await performValidation('mainHeader', confirm.mainHeader);
+    await performValidation('text', { elementType: 'inlineText', text: confirmEnf.decisionText });
+    const actual = await loc.innerText();
+
+    const normalized = (s: string) => (s ?? '').replace(/\s+/g, ' ').trim();
+    expect(normalized(actual ?? ''), `Expected text "${text}"`).toBe(normalized(text));
+    await performAction('clickButton', confirm.closeAndReturnToCaseDetailsButton);
+  }
+
+  private checkValueExistence(option: string): { rejectOption: boolean; rejectLabel?: string } {
+    const reasonMap: Record<string, string> = {
+      'Change in party circumstances': 'Provide details about the change in party circumstances',
+      'Order not enforceable': 'Provide details about why the order is not enforceable',
+      'Possession order set aside or suspended': 'Provide more details about the possession order being set aside or suspended',
+    };
+
+    return {
+      rejectOption: option in reasonMap,
+      rejectLabel: reasonMap[option],
+    };
+  }
+
+  private async validateCaseDetails(payLoadInput: any) {
+    const payLoad = payLoadInput as Record<string, any>;
+    const featureFlag = await resolveLdFlagged(
+      whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
+        on: true,
+        off: false,
+      })
+    );
+    await test.step(`Validate party details only when feature flag  ${LD_FLAGS.BAILIFF_MANAGEMENT} is ON - It is ${featureFlag} for current run`, async () => {
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {
         elementType: 'paragraph',
         text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
-      
+
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
       }
     })
+  }
+
+  private async makeAnOrderDetailsProvided (orderData: actionRecord ): Promise<void> {
+    let submitPayLoad = orderData.submitPayload as Record<string, any>;
+    await performValidation('text', { elementType: 'paragraph', text: 'Case reference: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}, ${addressInfo.country}`
+    });
+    // await performValidation('text', {
+    //   elementType: 'paragraph',
+    //   text: `${claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}`,
+    // });
+    // await performAction('clickRadioButton', {
+    //   question: makeAnOrder.claimantLabel(claimantName),
+    //   option: orderData.claimantRadioOption,
+    // });
+    // await performAction('clickRadioButton', {
+    //   question: makeAnOrder.defendantLabel(firstName, lastName),
+    //   option: orderData.defendantRadioOption,
+    // });
+    await performAction('check', makeAnOrder.recitalCheckBox);
+    await performAction('inputText', orderData.label, orderData.recitalInput);
+    await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
+    await performAction('clickRadioButton', { question: orderData.question1, option: orderData.option1 });
+    await performAction('check', {question: orderData.question2, option: orderData.option2 });
+    await performAction('check', makeAnOrder.costCheckBox);
+    await performAction('clickRadioButton', { question: orderData.question3, option: orderData.option3 });
+    if (orderData.button) {
+      await performAction('clickButton', orderData.button);
+    }
+  }
+
+  private async verifySavedDraftOrderDetails(page: Page, prePopulatedData: actionRecord): Promise<void> {
+    const items = Array.isArray(prePopulatedData.inputData)
+      ? prePopulatedData.inputData
+      : [prePopulatedData.inputData];
+
+    for (const item of items) {
+      switch (item.type) {
+        case 'radio': {
+          const attendanceRow = page.locator('[data-attendance-row]').filter({has: page.getByText(item.inputRadioQuestion, {exact: true})});
+
+          if (await attendanceRow.count() > 0) {
+            const selectedRadio = attendanceRow.locator('input[type="radio"]:checked');
+            await expect(selectedRadio).toHaveCount(1);
+            const selectedValue = await selectedRadio.getAttribute('value');
+            const selectedLabel = await selectedRadio.locator('xpath=following-sibling::label').textContent();
+
+            expect(
+              selectedLabel?.trim().includes(item.expectedAnswer),
+              `Expected ${item.expectedAnswer}, but selected value was ${selectedValue}`
+            ).toBe(true);
+
+          } else {
+            await performValidation(
+              'validateRadioButtonValues',
+              {question: item.inputRadioQuestion},
+              {expected: item.expectedAnswer}
+            );
+          }
+          break;
+        }
+        case 'inputText': {
+          await performValidation(
+            'validateInputTextValues',
+            {textLabel: item.inputTextLabel, locatorType: item.locatorType},
+            {expected: item.expectedAnswer}
+          );
+          break;
+        }
+
+        case 'checkBox': {
+          await performValidation(
+            'validateCheckBoxSelection',
+            {question: item.inputCheckBoxQuestion, locatorType: item.locatorType},
+            {expected: item.expectedAnswer},
+          );
+          break;
+        }
+        default:
+          throw new Error(`Unsupported pre-populated data type: ${item.type}`);
+      }
+    }
+  }
+
+
+
+  private async verifyPreviewSectionNumberedList(page: Page): Promise<void> {
+    const orderedList = page
+      .getByRole('textbox', { name: 'Order' })
+      .locator('ol');
+
+    const listItems = orderedList.locator('li');
+    const expectedContent = makeAnOrder.expectedNumberedListContent;
+
+    await expect(orderedList).toBeVisible();
+
+    await expect(orderedList).toHaveAttribute('start', '1');
+    await expect(listItems).toHaveCount(expectedContent.length);
+    for (const [index, expectedText] of expectedContent.entries()) {
+      await expect(listItems.nth(index)).toContainText(expectedText);
+    }
+    await expect(orderedList.locator('li[value]')).toHaveCount(0);
+  }
+
+  private async validateRecordWarrantOutcomeRetained(answers: actionRecord): Promise<void> {
+    await performValidation('mainHeader', recordWarrantReturn.mainHeader);
+    for (const [label, expected] of Object.entries(answers as Record<string, string>)) {
+      await performValidation('validateLabelledFieldValue', { label }, { expected });
+    }
+  }
+
+  private async changeRecordWarrantOutcome(change: actionRecord): Promise<void> {
+    await performAction('clickLink', `${recordWarrantReturn.changeLinkDynamic} ${String(change.cyaLabel).toLowerCase()}`);
+    await this.validateRecordWarrantOutcomeRetained(change.retainedAnswers as actionRecord);
+    await performAction('select', change.question, change.option);
+    CYAStore.getInstance().replaceCapturedAnswer(String(change.question), String(change.option));
+    await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, checkYourAnswersRecordWarrantOutcome.mainHeader);
+  }
+
+  private async previousRecordWarrantOutcome(previous: actionRecord): Promise<void> {
+    await performAction('clickButton', checkYourAnswersRecordWarrantOutcome.previousButton);
+    await this.validateRecordWarrantOutcomeRetained(previous.retainedAnswers as actionRecord);
+    await performAction('inputText', recordWarrantReturn.additionalDetailsTextLabel, previous.additionalDetails);
+    CYAStore.getInstance().replaceCapturedAnswer(recordWarrantReturn.additionalDetailsTextLabel, String(previous.additionalDetails));
+    await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, checkYourAnswersRecordWarrantOutcome.mainHeader);
+  }
+
+  private async cancelRecordWarrantOutcome(): Promise<void> {
+    await performAction('clickLink', checkYourAnswersRecordWarrantOutcome.cancelLink);
+    CYAStore.getInstance().clearStore();
+  }
+
+  private async confirmRecordWarrantOutcome(confirm: actionRecord): Promise<void> {
+    await performValidation('mainHeader', `${confirmRecordWarrantOutcome.outcomeRecordedAsHeaderDynamic} ${confirm.returnName}`);
+    await performValidation('text', { elementType: 'inlineText', text: confirmRecordWarrantOutcome.recordWarrantReturnCaption });
+    await this.validateCaseDetails(confirm.submitPayload);
+    await performValidation('text', { elementType: 'paragraph', text: `${confirmRecordWarrantOutcome.caseNumberParagraphDynamic} ${caseInfo.fid}` });
+    await performAction('clickButton', confirmRecordWarrantOutcome.closeAndReturnToCaseSummaryButton);
   }
 
   private async confirmationPageValidation(submitPayLoad: any, validationText: string): Promise<void> {
@@ -1540,3 +2001,4 @@ export class CaseManagementAction implements IAction {
     await performValidation('text', { elementType: 'paragraph', text: parties });
   }
 }
+

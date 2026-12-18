@@ -21,11 +21,12 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.postalClaimants;
 
 /**
  * Selects gen-app envelopes per recipient. Issued with-notice defendant self-serve GAs (made through
  * pcs-frontend by the defendant or their legal rep) with a submission PDF go to every claim party whose
- * contact preferences include post (or are unset), except the applicant and any LR-represented defendant,
+ * contact preferences include post (or are unset), except the applicant with a LR and any LR-represented defendant,
  * who are served digitally through their legal rep, and except claimants when the release 1.4 flag is
  * enabled. Without-notice GAs, non-defendant-applicant GAs and caseworker-entered GAs (those with an
  * application received date) produce no candidates.
@@ -50,11 +51,10 @@ public class GenAppPackSelector {
             return List.of();
         }
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);
         List<PartyEntity> candidateParties = new ArrayList<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
-            candidateParties.addAll(claimants);
+            candidateParties.addAll(postalClaimants(claim));
         }
         candidateParties.addAll(defendants);
         if (candidateParties.isEmpty()) {
@@ -63,6 +63,7 @@ public class GenAppPackSelector {
 
         Set<UUID> defendantIds = defendants.stream().map(PartyEntity::getId).collect(Collectors.toSet());
 
+        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         Map<UUID, PartyRole> roleByPartyId = Stream.concat(
                 claimants.stream().map(party -> Map.entry(party.getId(), PartyRole.CLAIMANT)),
                 defendants.stream().map(party -> Map.entry(party.getId(), PartyRole.DEFENDANT)))
@@ -77,9 +78,8 @@ public class GenAppPackSelector {
                 continue;
             }
             DocumentEntity document = genApp.getSubmissionDocument();
-            PartyEntity applicant = genApp.getParty();
             for (PartyEntity party : candidateParties) {
-                if (isExcludedRecipient(party, applicant, roleByPartyId)
+                if (isRepresentedDefendant(party, roleByPartyId)
                     || !PostalPreferences.wantsPost(party) || sent.contains(key(party, document))) {
                     continue;
                 }
@@ -114,17 +114,13 @@ public class GenAppPackSelector {
     }
 
     private boolean isIssuedWithNoticeAndDocument(GenAppEntity genApp) {
-        return genApp.getState() == GenAppState.GEN_APP_ISSUED
+        return GenAppState.isIssued(genApp.getState())
             && genApp.getSubmissionDocument() != null
             && genApp.getWithoutNotice() != VerticalYesNo.YES;
     }
 
     
-    private boolean isExcludedRecipient(PartyEntity party, PartyEntity applicant,
-                                        Map<UUID, PartyRole> roleByPartyId) {
-        if (applicant != null && party.getId().equals(applicant.getId())) {
-            return true;
-        }
+    private boolean isRepresentedDefendant(PartyEntity party, Map<UUID, PartyRole> roleByPartyId) {
         return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && PostalPreferences.isRepresented(party);
     }
 

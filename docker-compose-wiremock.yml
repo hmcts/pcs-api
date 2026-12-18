@@ -2,6 +2,9 @@ services:
   wiremock:
     image: wiremock/wiremock:latest
     container_name: wiremock-local
+    # Its webhooks (the payment callback) call pcs-api on the host, which Linux Docker only resolves with this.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8083:8083"
     volumes:
