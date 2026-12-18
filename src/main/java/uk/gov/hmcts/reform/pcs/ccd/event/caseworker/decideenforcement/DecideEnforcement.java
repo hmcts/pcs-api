@@ -109,7 +109,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
             enforcementApplicationService.loadEnforcementApplication(enforcementApplicationId);
 
         if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
-            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
+            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationEntity);
         }
 
         String eventSummary;

@@ -161,8 +161,7 @@ public class EnforcementApplicationService {
         enforcementOrderRepository.save(enfEntity);
     }
 
-    public void assignEnforcementOrderNumber(UUID enforcementApplicationId) {
-        EnforcementApplicationEntity enforcementApplication = loadEnforcementApplication(enforcementApplicationId);
+    public void assignEnforcementOrderNumber(EnforcementApplicationEntity enforcementApplication) {
 
         if (enforcementApplication.getWarrantDetails() != null) {
             String warrantNumber = assignWarrantNumber(enforcementApplication).orElse(null);
@@ -172,7 +171,7 @@ public class EnforcementApplicationService {
             enforcementApplication.getWritDetails().setWritNumber(writNumber);
         } else {
             throw new IllegalStateException("No warrant or writ found for enforcement application "
-                                                + enforcementApplicationId);
+                                                + enforcementApplication.getId());
         }
     }
 
