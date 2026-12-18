@@ -118,6 +118,7 @@ pcsCase:
             removed: false
           rank: 1
           role: DEFENDANT
+      claimTypeKey: AAA3-PLD
       claimantCircumstances: I rely on the rent to pay my mortgage.
       claimantCircumstancesProvided: YES
       claimantType: PRIVATE_LANDLORD

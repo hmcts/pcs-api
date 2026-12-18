@@ -77,3 +77,16 @@ INSERT INTO ground_type (key, value_en, value_cy, active) VALUES
     ('AAA3-grounds-042', 'Anti-social behaviour (ground 14)', NULL, 'Y'),
     ('AAA3-grounds-051', 'Breach of contract (section 157)', NULL, 'Y')
 ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO claim_type (key, value_en, value_cy, lov_order, active) VALUES
+    ('AAA3-PLD', 'Standard Possession Claim (Private Landlord - England)', NULL, 1, 'Y'),
+    ('AAA3-WPL', 'Standard Possession Claim (Private Landlord - Wales)', NULL, 2, 'Y'),
+    ('AAA3-SLD', 'Standard Possession Claim (Social Landlord - England)', NULL, 3, 'Y'),
+    ('AAA3-WSL', 'Standard Possession Claim (Social Landlord - Wales)', NULL, 4, 'Y'),
+    ('AAA3-MOR', 'Standard Possession Claim (Mortgage)', NULL, 5, 'Y')
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO ground_subtype (key, value_en, value_cy, parent_category, parent_key, active) VALUES
+    ('AAA3-sub-grounds-001', 'Rent arrears', NULL, 'GroundsType', 'AAA3-grounds-017', 'Y'),
+    ('AAA3-sub-grounds-002', 'Breach of tenancy', NULL, 'GroundsType', 'AAA3-grounds-017', 'Y')
+ON CONFLICT (key) DO NOTHING;
