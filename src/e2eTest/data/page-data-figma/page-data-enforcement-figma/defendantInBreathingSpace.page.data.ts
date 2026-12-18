@@ -1,7 +1,7 @@
 export const defendantInBreathingSpace = {
   title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
-  mainHeader: 'Is the defendant in a breathing space moratorium?',
-  isDefendantCurrentlyInBreathingSpaceQuestion: 'Is the defendant currently in a breathing space?',
+  mainHeader: 'Breathing Space',
+  isDefendantCurrentlyInBreathingSpaceQuestion: 'Is the defendant in a Breathing Space moratorium?',
   yesRadioOption: 'Yes',
   noRadioOption: 'No',
   imNotSureRadioOption: 'I’m not sure',
@@ -10,7 +10,7 @@ export const defendantInBreathingSpace = {
   errorValidationType: { one: 'moneyField', two: 'textField', three: 'radioOptions', four: 'checkBox', five: 'moneyFieldAndRadioOption' },
   errorValidationField: {
     errorRadioOption: [
-      { type: 'none', input: '', errMessage: 'Is the defendant currently in a breathing space? is required' }
+      { type: 'none', input: '', errMessage: 'Is the defendant in a Breathing Space moratorium? is required' }
     ]
   },
   continueButton: 'Continue',
