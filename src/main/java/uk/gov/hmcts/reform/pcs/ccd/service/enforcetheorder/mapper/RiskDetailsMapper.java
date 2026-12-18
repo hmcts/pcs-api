@@ -1,9 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper;
 
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
@@ -12,14 +13,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.W
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 
+import java.util.Set;
+
 @Component
 public class RiskDetailsMapper {
-
-    private final ModelMapper modelMapper;
-
-    public RiskDetailsMapper(ModelMapper modelMapper) {
-        this.modelMapper = modelMapper;
-    }
 
     public RiskProfileEntity toEntity(EnforcementApplicationEntity enforcementOrderEntity,
                                       EnforcementOrder enforcementOrder) {
@@ -45,12 +42,12 @@ public class RiskDetailsMapper {
     }
 
     private void applyWarrantDetails(WarrantDetails warrantDetails, RiskProfileEntity riskProfileEntity) {
-        riskProfileEntity.setAnyRiskToBailiff(warrantDetails.getAnyRiskToBailiff());
-
-        RiskDetails riskDetails = warrantDetails.getRiskDetails();
-        if (riskDetails != null) {
-            modelMapper.map(riskDetails, riskProfileEntity);
-        }
+        applyRisk(
+            warrantDetails.getAnyRiskToBailiff(),
+            warrantDetails.getRiskCategories(),
+            warrantDetails.getRiskDetails(),
+            riskProfileEntity
+        );
     }
 
     private void applyRawWarrantDetails(RawWarrantDetails rawWarrantDetails, RiskProfileEntity entity) {
@@ -67,12 +64,12 @@ public class RiskDetailsMapper {
 
     private void applyWarrantOfRestitutionDetails(WarrantOfRestitutionDetails details,
                                                   RiskProfileEntity riskProfileEntity) {
-        riskProfileEntity.setAnyRiskToBailiff(details.getAnyRiskToBailiff());
-
-        RiskDetails riskDetails = details.getRiskDetails();
-        if (riskDetails != null) {
-            modelMapper.map(riskDetails, riskProfileEntity);
-        }
+        applyRisk(
+            details.getAnyRiskToBailiff(),
+            details.getRiskCategories(),
+            details.getRiskDetails(),
+            riskProfileEntity
+        );
     }
 
     private void applyRawWarrantRestDetails(RawWarrantRestDetails details, RiskProfileEntity entity) {
@@ -83,6 +80,44 @@ public class RiskDetailsMapper {
                         details.getVulnerableAdultsChildrenWarrantRest().getVulnerableCategory());
                 entity.setVulnerableReasonText(
                         details.getVulnerableAdultsChildrenWarrantRest().getVulnerableReasonText());
+            }
+        }
+    }
+
+    /**
+     * Risk categories and their details are only persisted when the user has said there is a risk
+     * to the bailiff, and details are only persisted for the categories that are currently selected.
+     * This stops stale text being saved when the user changes their answers.
+     */
+    private void applyRisk(YesNoNotSure anyRisk,
+                           Set<RiskCategory> categories,
+                           RiskDetails riskDetails,
+                           RiskProfileEntity entity) {
+        entity.setAnyRiskToBailiff(anyRisk);
+        entity.getRiskCategories().clear();
+
+        if (anyRisk != YesNoNotSure.YES || categories == null) {
+            return;
+        }
+
+        entity.getRiskCategories().addAll(categories);
+
+        if (riskDetails != null) {
+            categories.forEach(category -> applyDetails(category, riskDetails, entity));
+        }
+    }
+
+    private void applyDetails(RiskCategory category, RiskDetails details, RiskProfileEntity entity) {
+        switch (category) {
+            case VIOLENT_OR_AGGRESSIVE -> entity.setViolentDetails(details.getViolentDetails());
+            case FIREARMS_POSSESSION -> entity.setFirearmsDetails(details.getFirearmsDetails());
+            case CRIMINAL_OR_ANTISOCIAL -> entity.setCriminalDetails(details.getCriminalDetails());
+            case VERBAL_OR_WRITTEN_THREATS -> entity.setVerbalThreatsDetails(details.getVerbalThreatsDetails());
+            case PROTEST_GROUP_MEMBER -> entity.setProtestGroupDetails(details.getProtestGroupDetails());
+            case AGENCY_VISITS -> entity.setPoliceSocialServicesDetails(details.getPoliceSocialServicesDetails());
+            case AGGRESSIVE_ANIMALS -> entity.setAnimalsDetails(details.getAnimalsDetails());
+            default -> {
+                throw new IllegalArgumentException("Unexpected risk category: " + category);
             }
         }
     }
