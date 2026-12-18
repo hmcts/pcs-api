@@ -32,13 +32,20 @@ test.use({ storageState: undefined });
 async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
   await context.clearCookies();
   await page.evaluate(() => {
-    try {
-      localStorage.clear();
-      sessionStorage.clear();
-    } catch {
-      // Ignore if storage is not accessible
-    }
+    localStorage.clear();
+    sessionStorage.clear();
   });
+
+  const storageInfo = await page.evaluate(() => ({
+    localStorageLength: localStorage.length,
+    sessionStorageLength: sessionStorage.length,
+  }));
+
+  const cookies = await context.cookies();
+  expect(cookies, 'Checking if all the cookies have cleared').toHaveLength(0);
+  expect(storageInfo.localStorageLength, 'Checking if local storage have cleared').toBe(0);
+  expect(storageInfo.sessionStorageLength, 'Checking if session storage have cleared').toBe(0);
+
 }
 
 test.beforeEach(async ({ page, context }) => {
@@ -75,13 +82,18 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
       payByOption: serviceRequest.payByAccountRadioOption,
       pbaLabel: serviceRequest.selectPBALabel,
       pbaValue: serviceRequest.pbaIndex1,
-      referenceLabel: serviceRequest.pbaReferenceLable,
+      referenceLabel: serviceRequest.pbaReferenceLabel,
       referenceText: serviceRequest.pbaReferenceInputText,
       confirmButton: serviceRequest.confirmPaymentButton,
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
     await performAction('clickButton', serviceRequest.viewServiceRequestsLink);
     await clearBrowserSession(page, context);
+    await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+    const pages = page.context().pages();
+    const firstTab = pages[0];
+    await firstTab.bringToFront();
+    await dismissCookieBanner(page, 'additional');
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
     await performAction('verifyStatusInHistoryAndSummaryTab', {
       serviceReqTab: caseSummary.serviceRequestTab,
@@ -136,6 +148,11 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await page.waitForLoadState();
     await waitForSpinner(page);
     await clearBrowserSession(page, context);
+    await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+    const pages = page.context().pages();
+    const firstTab = pages[0];
+    await firstTab.bringToFront();
+    await dismissCookieBanner(page, 'additional');
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
     await performAction('verifyStatusInHistoryAndSummaryTab', {
       serviceReqLink: serviceRequest.returnToServiceRequestLink,
@@ -235,7 +252,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
       payByOption: serviceRequest.payByAccountRadioOption,
       pbaLabel: serviceRequest.selectPBALabel,
       pbaValue: serviceRequest.pbaIndex1,
-      referenceLabel: serviceRequest.pbaReferenceLable,
+      referenceLabel: serviceRequest.pbaReferenceLabel,
       referenceText: serviceRequest.pbaReferenceInputText,
       confirmButton: serviceRequest.confirmPaymentButton,
     });
@@ -265,7 +282,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
       payByOption: serviceRequest.payByAccountRadioOption,
       pbaLabel: serviceRequest.selectPBALabel,
       pbaValue: serviceRequest.pbaIndex1,
-      referenceLabel: serviceRequest.pbaReferenceLable,
+      referenceLabel: serviceRequest.pbaReferenceLabel,
       referenceText: serviceRequest.pbaReferenceInputText,
       confirmButton: serviceRequest.confirmPaymentButton,
     });
@@ -295,7 +312,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
       payByOption: serviceRequest.payByAccountRadioOption,
       pbaLabel: serviceRequest.selectPBALabel,
       pbaValue: serviceRequest.pbaIndex1,
-      referenceLabel: serviceRequest.pbaReferenceLable,
+      referenceLabel: serviceRequest.pbaReferenceLabel,
       referenceText: serviceRequest.pbaReferenceInputText,
       confirmButton: serviceRequest.confirmPaymentButton,
     });
