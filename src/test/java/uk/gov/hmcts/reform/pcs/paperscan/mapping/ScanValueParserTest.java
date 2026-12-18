@@ -146,6 +146,41 @@ class ScanValueParserTest {
     }
 
     @Test
+    void shouldKeepTheBoxesPositionalWhenTheFirstLineBoxIsBlank() {
+        // When
+        AddressUK address = ScanValueParser.address(ScanValueParser.addressBoxes("", "Flat 2", "Leeds", "", "LS1 4AB"))
+            .orElseThrow();
+
+        // Then
+        assertThat(address.getAddressLine1()).isEqualTo("Flat 2");
+        assertThat(address.getAddressLine2()).isNull();
+        assertThat(address.getPostTown()).isEqualTo("Leeds");
+        assertThat(address.getCounty()).isNull();
+        assertThat(address.getPostCode()).isEqualTo("LS1 4AB");
+        assertThat(ScanValueParser.hasBlankFirstLineBox(
+            ScanValueParser.addressBoxes("", "Flat 2", "Leeds", "", "LS1 4AB"))).isTrue();
+    }
+
+    @Test
+    void shouldKeepATownAndPostcodeInTheirBoxesWhenBothAddressLinesAreBlank() {
+        // When
+        AddressUK address = ScanValueParser.address(ScanValueParser.addressBoxes("", "", "Leeds", "", "LS14AB"))
+            .orElseThrow();
+
+        // Then
+        assertThat(address.getAddressLine1()).isNull();
+        assertThat(address.getPostTown()).isEqualTo("Leeds");
+        assertThat(address.getPostCode()).isEqualTo("LS1 4AB");
+    }
+
+    @Test
+    void shouldNotFlagAFirstLineThatIsFilledIn() {
+        assertThat(ScanValueParser.hasBlankFirstLineBox(
+            ScanValueParser.addressBoxes("14 Acacia Avenue", "Chorlton", "Manchester", "", "M219TB"))).isFalse();
+        assertThat(ScanValueParser.hasBlankFirstLineBox("14 Acacia Avenue\nChorlton")).isFalse();
+    }
+
+    @Test
     void shouldReadTheBoxesOfAnAddressFormAsFirstLineSecondLineTownCountyAndPostcode() {
         // When
         AddressUK address = ScanValueParser.address(

@@ -171,7 +171,8 @@ public class ScanFieldMapper {
             value(boxes, Box.COUNTY), value(boxes, Box.POSTCODE));
         return Optional.of(new Found("Address", text, minConfidence(boxes.values()),
                                      boxes.values().iterator().next().page(),
-                                     ScanValueParser.hasInvalidPostcodeBox(text),
+                                     ScanValueParser.hasInvalidPostcodeBox(text)
+                                         || ScanValueParser.hasBlankFirstLineBox(text),
                                      List.copyOf(boxes.values())));
     }
 

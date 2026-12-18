@@ -290,6 +290,52 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldReadAnAddressWithABlankFirstLineBoxByPositionAndAskForItToBeChecked() {
+        // Given
+        List<Paragraph> paragraphs = List.of(
+            footer(1, "N119 Particulars of claim (05.26)"),
+            paragraph(null, "1. The claimant has a right to possession of:", 1, 1.0));
+        AnalyzeResult result = result(
+            paragraphs,
+            pair("Second line of address", "Flat 2", 0.99, 1, 2.0),
+            pair("Town or city", "Leeds", 0.99, 1, 3.0),
+            pair("Postcode", "LS1 4AB", 0.99, 1, 4.0));
+
+        // When
+        ExtractedField address = field(underTest.map(result), ScanField.PROPERTY_ADDRESS);
+        PCSCase caseData = PCSCase.builder().build();
+        address.field().applyTo(caseData, address.text());
+
+        // Then
+        assertThat(address.outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE);
+        assertThat(caseData.getPropertyAddress().getAddressLine1()).isEqualTo("Flat 2");
+        assertThat(caseData.getPropertyAddress().getAddressLine2()).isNull();
+        assertThat(caseData.getPropertyAddress().getPostTown()).isEqualTo("Leeds");
+    }
+
+    @Test
+    void shouldReadAnAddressWithAllItsBoxesFilledAsExtracted() {
+        // Given
+        List<Paragraph> paragraphs = List.of(
+            footer(1, "N119 Particulars of claim (05.26)"),
+            paragraph(null, "1. The claimant has a right to possession of:", 1, 1.0));
+        AnalyzeResult result = result(
+            paragraphs,
+            pair("First line of address", "14 Acacia Avenue", 0.99, 1, 2.0),
+            pair("Second line of address", "Chorlton", 0.99, 1, 2.5),
+            pair("Town or city", "Manchester", 0.99, 1, 3.0),
+            pair("County", "Greater Manchester", 0.99, 1, 3.5),
+            pair("Postcode", "M21 9TB", 0.99, 1, 4.0));
+
+        // When
+        ExtractedField address = field(underTest.map(result), ScanField.PROPERTY_ADDRESS);
+
+        // Then
+        assertThat(address.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(address.text()).isEqualTo("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM21 9TB");
+    }
+
+    @Test
     void shouldKeepTheClaimantNameAsOneNameEvenWithCommasAndAmpersands() {
         // Given
         List<Paragraph> paragraphs = List.of(footer(1, "N119 Particulars of claim (05.26)"));

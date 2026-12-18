@@ -79,9 +79,8 @@ public final class ScanValueParser {
         if (isBlank(text)) {
             return Optional.empty();
         }
-        Optional<AddressUK> structured = structuredAddress(text);
-        if (structured.isPresent()) {
-            return structured;
+        if (isBoxedAddress(text)) {
+            return Optional.of(boxedAddress(text));
         }
         return freeTextAddress(text.replace('\t', ' '));
     }
@@ -128,26 +127,40 @@ public final class ScanValueParser {
                            nullToEmpty(county), nullToEmpty(postcode));
     }
 
-    private static Optional<AddressUK> structuredAddress(String text) {
+    private static boolean isBoxedAddress(String text) {
+        return text.split("\t", -1).length == ADDRESS_BOXES;
+    }
+
+    /**
+     * Reads the boxes by position, whichever are blank. A blank first line leaves the second line to stand in for it,
+     * which {@link #hasBlankFirstLineBox} lets the caller report.
+     */
+    private static AddressUK boxedAddress(String text) {
         String[] boxes = text.split("\t", -1);
-        if (boxes.length != ADDRESS_BOXES || boxes[0].isBlank()) {
-            return Optional.empty();
-        }
+        boolean firstLineBlank = boxes[0].isBlank();
         String postcode = boxes[ADDRESS_BOXES - 1].trim();
         Matcher postcodeMatcher = POSTCODE.matcher(postcode);
-        return Optional.of(AddressUK.builder()
-            .addressLine1(boxes[0].trim())
-            .addressLine2(blankToNull(boxes[1]))
+        return AddressUK.builder()
+            .addressLine1(firstLineBlank ? blankToNull(boxes[1]) : boxes[0].trim())
+            .addressLine2(firstLineBlank ? null : blankToNull(boxes[1]))
             .postTown(blankToNull(boxes[2]))
             .county(blankToNull(boxes[3]))
             .postCode(postcode.isEmpty() ? null : postcodeMatcher.matches()
                 ? (postcodeMatcher.group(1) + " " + postcodeMatcher.group(2)).toUpperCase(Locale.UK) : postcode)
-            .build());
+            .build();
     }
 
     /**
      * Whether the postcode box of text from {@link #addressBoxes} is filled in with something that is not a postcode.
      */
+    /**
+     * Whether the first line box of text from {@link #addressBoxes} is blank.
+     */
+    public static boolean hasBlankFirstLineBox(String boxedAddress) {
+        String[] boxes = boxedAddress.split("\t", -1);
+        return boxes.length == ADDRESS_BOXES && boxes[0].isBlank();
+    }
+
     public static boolean hasInvalidPostcodeBox(String boxedAddress) {
         String[] boxes = boxedAddress.split("\t", -1);
         if (boxes.length != ADDRESS_BOXES) {
