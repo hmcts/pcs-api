@@ -147,7 +147,9 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         }
         breathingSpaceSummaryView.setCaseFields(pcsCase, caseReference);
 
-        caseFileDocumentDeduplicationService.removeDocumentsAlreadyPresentInOtherCaseFields(pcsCase);
+        if (!securityContextService.isCitizen()) {
+            caseFileDocumentDeduplicationService.removeDocumentsAlreadyPresentInOtherCaseFields(pcsCase);
+        }
 
         setMarkdownFields(pcsCase, caseReference, hasUnsubmittedCaseData);
         enforcementOrderMediator.handleEnforcementRequirements(submittedCase.pcsCaseEntity(), pcsCase);

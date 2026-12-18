@@ -465,6 +465,18 @@ class PCSCaseViewTest {
     }
 
     @Test
+    void shouldNotDeduplicateCaseFileDocumentsForCitizen() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+
+        // When
+        underTest.getCase(request(CASE_REFERENCE, DEFAULT_STATE));
+
+        // Then
+        verify(caseFileDocumentDeduplicationService, never()).removeDocumentsAlreadyPresentInOtherCaseFields(any());
+    }
+
+    @Test
     void shouldSetDraftCaseTabFieldsWhenUnsubmittedCaseDataExists() {
         // Given
         PCSCase draftCaseData = PCSCase.builder().build();
