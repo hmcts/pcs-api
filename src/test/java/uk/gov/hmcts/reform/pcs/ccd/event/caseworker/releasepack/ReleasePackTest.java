@@ -98,7 +98,7 @@ class ReleasePackTest extends BaseEventTest {
 
     @Test
     void shouldBeNamedReleasePack() {
-        assertThat(configuredEvent.getName()).isEqualTo("Manually notify packs");
+        assertThat(configuredEvent.getName()).isEqualTo("Release Pack");
     }
 
     @Test
@@ -132,6 +132,21 @@ class ReleasePackTest extends BaseEventTest {
             assertThat(field.getPage()).isEqualTo("releasePackRecipients");
             assertThat(field.getContext()).isEqualTo(DisplayContext.Mandatory);
             String slot = field.getId().replaceAll("\\D", "");
+            assertThat(field.getShowCondition()).isEqualTo("releasePack_Pack" + slot + "Name=\"*\"");
+        });
+    }
+
+    @Test
+    void shouldHeadEachChosenPacksRecipientsWithItsName() {
+        List<Field<?, ?, ?, ?>> headings = eventFields()
+            .filter(field -> field.getId().matches("releasePackRecipients-pack\\d+Heading"))
+            .toList();
+
+        assertThat(headings).hasSize(MAX_PACKS);
+        assertThat(headings).allSatisfy(field -> {
+            String slot = field.getId().replaceAll("\\D", "");
+            assertThat(field.getPage()).isEqualTo("releasePackRecipients");
+            assertThat(field.getLabel()).contains("${releasePack_Pack" + slot + "Name}");
             assertThat(field.getShowCondition()).isEqualTo("releasePack_Pack" + slot + "Name=\"*\"");
         });
     }
