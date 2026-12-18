@@ -29,7 +29,7 @@ java:
           alias: DOCMOSIS_ACCESS_KEY
   environment:
     RD_JUDICIAL_ENABLED: "true"
-    RD_JUDICIAL_API_URL: "http://rd-judicial-api-aat.service.core-compute-aat.internal"
+    RD_JUDICIAL_API_URL: ${AAT_RD_JUDICIAL_URL}
     PCS_DB_HOST: "{{ .Release.Name }}-postgresql"
     # HDPI-8115: preview shares one small flexible server across ~70 releases;
     # shrink per-pod pools so idle stacks hold no connections.
@@ -60,10 +60,10 @@ java:
     ENFORCEMENT_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
     RD_COMMON_DATA_SYNC_ENABLED: "true"
     RD_COMMON_DATA_SYNC_SCHEDULE: "FIXED_DELAY|600s"
-    DOC_ASSEMBLY_URL: http://dg-docassembly-aat.service.core-compute-aat.internal
-    SEND_LETTER_URL: http://rpe-send-letter-service-aat.service.core-compute-aat.internal
+    DOC_ASSEMBLY_URL: ${AAT_DOC_ASSEMBLY_URL}
+    SEND_LETTER_URL: ${AAT_SEND_LETTER_URL}
     IDAM_API_URL: https://idam-api.aat.platform.hmcts.net
-    IDAM_S2S_AUTH_URL: http://rpe-service-auth-provider-aat.service.core-compute-aat.internal
+    IDAM_S2S_AUTH_URL: ${AAT_S2S_URL}
     NOTIFY_URL: https://api.notifications.service.gov.uk
     CCD_SDK_DECENTRALISED: "true"
     PAYMENTS_API_URL: http://payment-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal

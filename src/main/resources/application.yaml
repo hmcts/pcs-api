@@ -81,16 +81,6 @@ spring:
     locations: classpath:db/migration
     postgresql:
       transactional-lock: false # Concurrent index builds need session-level migration locks.
-  jms:
-    servicebus:
-      enabled: ${HEARINGS_SERVICEBUS_ENABLED:false}
-      connection-string: ${HEARINGS_SERVICEBUS_CONNECTION_STRING:}
-      topic-client-id: ${HEARINGS_SERVICEBUS_TOPIC_CLIENT_ID:${spring.application.name}}
-      pricing-tier: ${HEARINGS_SERVICEBUS_PRICING_TIER:standard}
-      receive-timeout: ${HEARINGS_SERVICEBUS_RECEIVE_TIMEOUT:60000}
-      idle-timeout: ${HEARINGS_SERVICEBUS_IDLE_TIMEOUT:600000}
-      hearings-topic: ${HEARINGS_SERVICEBUS_TOPIC:hmc-to-cft-aat}
-      hearings-subscription: ${HEARINGS_SERVICEBUS_SUBSCRIPTION:hmc-to-pcs-subscription-aat}
   security:
     oauth2:
       client:
@@ -144,7 +134,16 @@ azure:
 
 hmc:
   deployment-id: ${HMC_DEPLOYMENT_ID:}
+  # Preview only: points AAT HMC at the PR's own CCD data store. Unset everywhere else.
+  data-store-url: ${HMC_DATA_STORE_URL:}
   api-url: ${HMC_API_URL:http://localhost:8083}
+  service-bus:
+    connection-string: ${HEARINGS_SERVICEBUS_CONNECTION_STRING:}
+    topic: ${HEARINGS_SERVICEBUS_TOPIC:hmc-to-cft-aat}
+    subscription: ${HEARINGS_SERVICEBUS_SUBSCRIPTION:hmc-to-pcs-subscription-aat}
+    max-concurrent-calls: ${HEARINGS_SERVICEBUS_MAX_CONCURRENT_CALLS:1}
+    max-delivery-count: ${HEARINGS_SERVICEBUS_MAX_DELIVERY_COUNT:10}
+    activation-check-interval: ${HEARINGS_SERVICEBUS_ACTIVATION_CHECK_INTERVAL:PT30S}
   serviceId: ${HMC_SERVICE_ID:AAA3}
 
 rd-judicial:
@@ -200,9 +199,11 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    notice-of-hearing-cy: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING_CY:33fab377-012e-4199-9492-3a2b82c10f55}
     writ-of-possession: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION:e9fa05ec-928f-40e5-a353-2912b1999219}
     warrant-of-possession: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION:c97a7dba-2c44-427a-b1d0-a2ca12e195c9}
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
+    hearing-change-notice-cy: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE_CY:e060669f-4c39-4af0-983e-7bef07528407}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
   legacy-templates:
     generic-pre-rendered-content: e27d1d5d-0e5c-4db3-934f-220789d1c309
