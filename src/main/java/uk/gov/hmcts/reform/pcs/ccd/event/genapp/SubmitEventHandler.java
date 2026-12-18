@@ -10,11 +10,17 @@ import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.MakeAnApplicationResponse;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.StatementMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -26,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
@@ -36,7 +43,9 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -72,6 +81,12 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         PCSCase caseData = eventPayload.caseData();
 
         GenAppRequest createGenAppRequest = getGenAppRequest(caseData);
+
+        if (createGenAppRequest instanceof XuiGenAppRequest xuiGenAppRequest
+            && xuiGenAppRequest.getApplicationType() == GenAppType.TRANSFER_TO_HIGH_COURT) {
+            addHighCourtTransferAnswers(xuiGenAppRequest);
+            addHighCourtTransferDocuments(caseData, xuiGenAppRequest);
+        }
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)) {
@@ -238,6 +253,46 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         return Optional.ofNullable((GenAppRequest) caseData.getXuiGenAppRequest())
             .filter(xuiGenAppRequest -> xuiGenAppRequest.getApplicationType() != null)
             .orElseGet(caseData::getCitizenGenAppRequest);
+    }
+
+    private static void addHighCourtTransferAnswers(XuiGenAppRequest xuiGenAppRequest) {
+        xuiGenAppRequest.setDraftOrderWording(xuiGenAppRequest.getTransferDraftOrder());
+
+        if (xuiGenAppRequest.getStatementMethod() == StatementMethod.WRITE_STATEMENT) {
+            xuiGenAppRequest.setWhatOrderWanted(xuiGenAppRequest.getTransferStatement());
+        }
+    }
+
+    private static void addHighCourtTransferDocuments(PCSCase caseData, XuiGenAppRequest xuiGenAppRequest) {
+        List<AdditionalDocument> documents = new ArrayList<>();
+        if (xuiGenAppRequest.getStatementMethod() == StatementMethod.UPLOAD_STATEMENT) {
+            documents.addAll(ListValueUtils.unwrapListItems(caseData.getGenAppStatementDocuments()));
+        }
+        documents.addAll(ListValueUtils.unwrapListItems(caseData.getGenAppSupportingDocuments()));
+
+        List<UploadedDocument> uploadedDocuments = documents.stream()
+            .filter(Objects::nonNull)
+            .filter(document -> document.getDocument() != null)
+            .map(document -> UploadedDocument.builder()
+                .document(document.getDocument())
+                .documentType(toAdditionalDocumentType(document))
+                .build())
+            .toList();
+
+        if (!uploadedDocuments.isEmpty()) {
+            xuiGenAppRequest.setUploadedDocuments(ListValueUtils.wrapListItems(uploadedDocuments));
+            xuiGenAppRequest.setHasSupportingDocuments(VerticalYesNo.YES);
+        }
+    }
+
+    private static AdditionalDocumentType toAdditionalDocumentType(AdditionalDocument document) {
+        if (document.getDocumentTypeEngland() != null) {
+            return AdditionalDocumentType.valueOf(document.getDocumentTypeEngland().name());
+        }
+        if (document.getDocumentTypeWales() != null) {
+            return AdditionalDocumentType.valueOf(document.getDocumentTypeWales().name());
+        }
+        return null;
     }
 
     private boolean isDuplicateRequest(GenAppRequest genAppRequest, PcsCaseEntity pcsCaseEntity) {

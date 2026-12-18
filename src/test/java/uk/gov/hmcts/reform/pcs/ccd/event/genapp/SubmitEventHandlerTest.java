@@ -19,14 +19,23 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.Document;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentTypeEngland;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.CitizenGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.MakeAnApplicationResponse;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.StatementMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -55,6 +64,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -169,6 +179,128 @@ class SubmitEventHandlerTest {
             assertThat(genAppRequest.getDraftOrderWording()).isEqualTo(wording);
             verify(genAppService)
                 .createGenAppEntity(genAppRequest, pcsCaseEntity, claimantParty, PENDING_GEN_APP_ISSUED);
+        }
+
+        @Test
+        @DisplayName("Saves the uploaded statement and supporting documents for a transfer")
+        void whenATransferHasUploadedDocumentsThenTheyAreSavedWithTheApplication() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.UPLOAD_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder()
+                .genAppStatementDocuments(List.of(englandDocument("statement.pdf",
+                                                                  AdditionalDocumentTypeEngland.WITNESS_STATEMENT)))
+                .genAppSupportingDocuments(List.of(walesDocument("eicr.pdf",
+                                                                 AdditionalDocumentTypeWales.EICR_REPORT))));
+
+            assertThat(genAppRequest.getHasSupportingDocuments()).isEqualTo(VerticalYesNo.YES);
+            assertThat(genAppRequest.getUploadedDocuments())
+                .extracting(ListValue::getValue)
+                .extracting(document -> document.getDocument().getFilename(), UploadedDocument::getDocumentType)
+                .containsExactly(
+                    tuple("statement.pdf", AdditionalDocumentType.WITNESS_STATEMENT),
+                    tuple("eicr.pdf", AdditionalDocumentType.EICR_REPORT));
+        }
+
+        @Test
+        @DisplayName("Leaves out statement documents when the claimant wrote a statement")
+        void whenTheClaimantWroteAStatementThenStatementDocumentsAreNotSaved() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.WRITE_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder()
+                .genAppStatementDocuments(List.of(englandDocument("statement.pdf",
+                                                                  AdditionalDocumentTypeEngland.WITNESS_STATEMENT)))
+                .genAppSupportingDocuments(List.of(englandDocument("letter.pdf",
+                                                                   AdditionalDocumentTypeEngland.OTHER))));
+
+            assertThat(genAppRequest.getUploadedDocuments())
+                .extracting(document -> document.getValue().getDocument().getFilename())
+                .containsExactly("letter.pdf");
+        }
+
+        @Test
+        @DisplayName("Saves no documents when the claimant uploaded none")
+        void whenATransferHasNoUploadedDocumentsThenNoDocumentsAreSaved() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.WRITE_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getHasSupportingDocuments()).isNull();
+            assertThat(genAppRequest.getUploadedDocuments()).isNull();
+        }
+
+        @Test
+        @DisplayName("Transfer draft order is saved")
+        void whenATransferIsSubmittedThenTheDraftOrderIsSaved() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.UPLOAD_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getDraftOrderWording())
+                .isEqualTo("<p>Enforcement is transferred to the High Court.</p>");
+        }
+
+        @Test
+        @DisplayName("Written transfer statement is saved")
+        void whenTheClaimantWroteAStatementThenItIsSavedAsWhatOrderWanted() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.WRITE_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getWhatOrderWanted()).isEqualTo("The defendant has not left");
+        }
+
+        @Test
+        @DisplayName("Uploaded transfer statement saves no text")
+        void whenTheClaimantUploadedAStatementThenNoStatementTextIsSaved() {
+            XuiGenAppRequest genAppRequest = transferRequest(StatementMethod.UPLOAD_STATEMENT);
+
+            submitTransfer(genAppRequest, PCSCase.builder());
+
+            assertThat(genAppRequest.getWhatOrderWanted()).isNull();
+        }
+
+        private XuiGenAppRequest transferRequest(StatementMethod statementMethod) {
+            return XuiGenAppRequest.builder()
+                .applicationType(GenAppType.TRANSFER_TO_HIGH_COURT)
+                .applicantPartyId(UUID.randomUUID().toString())
+                .statementMethod(statementMethod)
+                .transferStatement("The defendant has not left")
+                .transferDraftOrder("<p>Enforcement is transferred to the High Court.</p>")
+                .build();
+        }
+
+        private void submitTransfer(XuiGenAppRequest genAppRequest, PCSCase.PCSCaseBuilder caseData) {
+            UUID claimantPartyId = UUID.fromString(genAppRequest.getApplicantPartyId());
+            PartyEntity claimantParty = mock(PartyEntity.class);
+
+            when(partyService.getPartyEntityById(claimantPartyId, TEST_CASE_REFERENCE)).thenReturn(claimantParty);
+            stubCreateGenAppEntity(genAppRequest, pcsCaseEntity, claimantParty);
+            stubApplicationFeeCalculation(genAppRequest);
+
+            underTest.submit(eventPayload(caseData
+                .currentRepresentedPartyId(claimantPartyId.toString())
+                .xuiGenAppRequest(genAppRequest)
+                .build()));
+        }
+
+        private static ListValue<AdditionalDocument> englandDocument(String filename,
+                                                                    AdditionalDocumentTypeEngland type) {
+            return ListValue.<AdditionalDocument>builder()
+                .value(AdditionalDocument.builder()
+                           .documentTypeEngland(type)
+                           .document(Document.builder().filename(filename).build())
+                           .build())
+                .build();
+        }
+
+        private static ListValue<AdditionalDocument> walesDocument(String filename,
+                                                                  AdditionalDocumentTypeWales type) {
+            return ListValue.<AdditionalDocument>builder()
+                .value(AdditionalDocument.builder()
+                           .documentTypeWales(type)
+                           .document(Document.builder().filename(filename).build())
+                           .build())
+                .build();
         }
 
         @Test

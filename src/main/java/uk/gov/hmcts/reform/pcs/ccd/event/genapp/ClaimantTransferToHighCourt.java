@@ -16,7 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartTransferToHighCourt;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadDocumentsOptional;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
+import uk.gov.hmcts.reform.pcs.ccd.page.makeanapplication.WhichLanguage;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -32,13 +35,23 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
     private final StartEventHandler startEventHandler;
     private final SubmitEventHandler submitEventHandler;
     private final FeatureToggleService featureToggleService;
+    private final WhyMakingApplication whyMakingApplication;
+    private final UploadDocumentsOptional uploadDocumentsOptional;
+    private final StatementOfTruth statementOfTruth;
 
     public ClaimantTransferToHighCourt(@Qualifier("genAppStartEventHandler") StartEventHandler startEventHandler,
                                        @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler,
-                                       FeatureToggleService featureToggleService) {
+                                       FeatureToggleService featureToggleService,
+                                       WhyMakingApplication whyMakingApplication,
+                                       UploadDocumentsOptional uploadDocumentsOptional,
+                                       StatementOfTruth statementOfTruth) {
+
         this.startEventHandler = startEventHandler;
         this.submitEventHandler = submitEventHandler;
         this.featureToggleService = featureToggleService;
+        this.whyMakingApplication = whyMakingApplication;
+        this.uploadDocumentsOptional = uploadDocumentsOptional;
+        this.statementOfTruth = statementOfTruth;
     }
 
     @Override
@@ -65,9 +78,11 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
             .readonly(XuiGenAppRequest::getApplicationType, NEVER_SHOW, true)
             .done();
 
-        // TODO: Add other pages for the flow in part 2
         new PageBuilder(eventBuilder)
-            .add(new WhyMakingApplication());
+            .add(whyMakingApplication)
+            .add(uploadDocumentsOptional)
+            .add(new WhichLanguage())
+            .add(statementOfTruth);
     }
 
     PCSCase start(EventPayload<PCSCase, State> eventPayload) {

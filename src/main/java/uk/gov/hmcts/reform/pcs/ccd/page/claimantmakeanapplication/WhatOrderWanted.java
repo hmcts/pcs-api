@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldNotEquals;
 
 @Slf4j
 @AllArgsConstructor
@@ -51,6 +52,7 @@ public class WhatOrderWanted implements CcdPageConfiguration {
         pageBuilder
             .page("whatOrderWanted")
             .pageLabel("What order do you want the court to make, and why?")
+            .showCondition(fieldNotEquals("xui_genapp_ApplicationType", GenAppType.TRANSFER_TO_HIGH_COURT))
             .label("cma-whatOrderWanted-lineSeparator", "---")
             .label("cma-whatOrderWanted-adjourn", ADJOURN_EXAMPLES,
                    fieldEquals("xui_genapp_ApplicationType", GenAppType.ADJOURN))

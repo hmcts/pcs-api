@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartSomething
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartTransferToHighCourt;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadDocumentsOptional;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadSupportingDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhatOrderWanted;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhichLanguage;
@@ -37,13 +38,19 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
     private final StartEventHandler startEventHandler;
     private final SubmitEventHandler submitEventHandler;
     private final StatementOfTruth statementOfTruth;
+    private final WhyMakingApplication whyMakingApplication;
+    private final UploadDocumentsOptional uploadDocumentsOptional;
 
     public ClaimantMakeAnApplication(@Qualifier("genAppStartEventHandler") StartEventHandler startEventHandler,
                                      @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler,
-                                     StatementOfTruth statementOfTruth) {
+                                     StatementOfTruth statementOfTruth,
+                                     WhyMakingApplication whyMakingApplication,
+                                     UploadDocumentsOptional uploadDocumentsOptional) {
         this.startEventHandler = startEventHandler;
         this.submitEventHandler = submitEventHandler;
         this.statementOfTruth = statementOfTruth;
+        this.whyMakingApplication = whyMakingApplication;
+        this.uploadDocumentsOptional = uploadDocumentsOptional;
     }
 
     @Override
@@ -65,7 +72,8 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
             .add(new StartSetAside())
             .add(new StartSomethingElse())
             .add(new StartTransferToHighCourt())
-            .add(new WhyMakingApplication())
+            .add(whyMakingApplication)
+            .add(uploadDocumentsOptional)
             .add(new HearingInNext14Days())
             .add(new OtherPartiesAgreed())
             .add(new ReasonsNotToShare())

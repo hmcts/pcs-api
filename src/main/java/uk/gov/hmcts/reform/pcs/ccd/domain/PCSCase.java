@@ -25,6 +25,7 @@ import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
 import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SolicitorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
@@ -837,6 +838,20 @@ public class PCSCase {
     )
     @JsonUnwrapped(prefix = "xui_genapp_")
     private XuiGenAppRequest xuiGenAppRequest;
+
+    @CCD(
+        label = "Add document",
+        hint = "Upload a document to the system",
+        access = SolicitorAccess.class
+    )
+    private List<ListValue<AdditionalDocument>> genAppStatementDocuments;
+
+    @CCD(
+        label = "Add document",
+        hint = "Upload a document to the system",
+        access = SolicitorAccess.class
+    )
+    private List<ListValue<AdditionalDocument>> genAppSupportingDocuments;
 
     @CCD(
         access = {DefendantAccess.class, CitizenRoleAccess.class},
