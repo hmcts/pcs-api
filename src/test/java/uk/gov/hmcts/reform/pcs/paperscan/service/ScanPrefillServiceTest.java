@@ -144,6 +144,38 @@ class ScanPrefillServiceTest {
     }
 
     @Test
+    void shouldGiveTheCountryOfAnEnglishPostcodeWithoutAnyCourtOrRegion() {
+        // Given
+        when(eligibilityService.checkEligibility(eq("M21 9TB"), eq(null)))
+            .thenReturn(EligibilityResult.builder().legislativeCountry(LegislativeCountry.ENGLAND).build());
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.prefill(caseData, snapshot(field(ScanField.PROPERTY_ADDRESS,
+            "14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB", FieldOutcome.LOW_CONFIDENCE)));
+
+        // Then
+        assertThat(caseData.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
+        assertThat(caseData.getCaseManagementLocationNumber()).isNull();
+        assertThat(caseData.getRegionId()).isNull();
+    }
+
+    @Test
+    void shouldLeaveTheCountryEmptyForAPostcodeOutsideEnglandAndWales() {
+        // Given
+        when(eligibilityService.checkEligibility(eq("EH1 1AA"), eq(null)))
+            .thenReturn(EligibilityResult.builder().legislativeCountry(LegislativeCountry.SCOTLAND).build());
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.prefill(caseData, snapshot(
+            field(ScanField.PROPERTY_ADDRESS, "1 Royal Mile, Edinburgh, EH1 1AA", FieldOutcome.EXTRACTED)));
+
+        // Then
+        assertThat(caseData.getLegislativeCountry()).isNull();
+    }
+
+    @Test
     void shouldCarryTheTenancyStartDateToTheOccupationContractForAWelshProperty() {
         // Given
         when(eligibilityService.checkEligibility(eq("CF10 1AA"), eq(null)))

@@ -20,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
@@ -41,7 +40,6 @@ import java.util.List;
 public class ScanReviewService {
 
     private final PcsCaseService pcsCaseService;
-    private final PcsCaseRepository pcsCaseRepository;
     private final ClaimRepository claimRepository;
     private final PartyRepository partyRepository;
     private final DocumentRepository documentRepository;
@@ -89,10 +87,9 @@ public class ScanReviewService {
         DocumentEntity document = scanDocument(scan);
         document.setClaim(claim);
         pcsCaseEntity.addDocument(document);
+        documentRepository.save(document);
         claim.addClaimDocuments(List.of(document));
 
-        pcsCaseRepository.save(pcsCaseEntity);
-        documentRepository.save(document);
         paperScanService.markCaseCreated(scan.id(), pcsCaseEntity);
     }
 

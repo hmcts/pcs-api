@@ -30,7 +30,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
@@ -62,8 +61,6 @@ class ScanReviewServiceTest {
 
     @Mock
     private PcsCaseService pcsCaseService;
-    @Mock
-    private PcsCaseRepository pcsCaseRepository;
     @Mock
     private ClaimRepository claimRepository;
     @Mock
@@ -99,7 +96,7 @@ class ScanReviewServiceTest {
         lenient().when(partyService.findClaimantStub(pcsCaseEntity)).thenReturn(Optional.of(claimantStub));
         lenient().when(partyRepository.save(any(PartyEntity.class))).thenAnswer(call -> call.getArgument(0));
 
-        underTest = new ScanReviewService(pcsCaseService, pcsCaseRepository, claimRepository, partyRepository,
+        underTest = new ScanReviewService(pcsCaseService, claimRepository, partyRepository,
                                           documentRepository, partyService, tenancyLicenceService,
                                           rentArrearsService, addressMapper, moneyFormatter, paperScanService);
     }
@@ -311,13 +308,13 @@ class ScanReviewServiceTest {
     }
 
     @Test
-    void shouldMarkTheScanAsMadeIntoTheCaseAfterSavingIt() {
+    void shouldMarkTheScanAsMadeIntoTheCaseAfterSavingTheDocument() {
         // When
         underTest.createClaim(CASE_REFERENCE, scan(), reviewedClaim());
 
         // Then
-        InOrder inOrder = inOrder(pcsCaseRepository, paperScanService);
-        inOrder.verify(pcsCaseRepository).save(pcsCaseEntity);
+        InOrder inOrder = inOrder(documentRepository, paperScanService);
+        inOrder.verify(documentRepository).save(any(DocumentEntity.class));
         inOrder.verify(paperScanService).markCaseCreated(PaperScanFixtures.SCAN_ID, pcsCaseEntity);
         verify(claimRepository).save(pcsCaseEntity.getMainClaim());
     }

@@ -57,7 +57,10 @@ public class ScanPrefillService {
         try {
             EligibilityResult result = eligibilityService.checkEligibility(
                 caseData.getPropertyAddress().getPostCode(), null);
-            caseData.setLegislativeCountry(result.getLegislativeCountry());
+            LegislativeCountry country = result.getLegislativeCountry();
+            if (country == LegislativeCountry.ENGLAND || country == LegislativeCountry.WALES) {
+                caseData.setLegislativeCountry(country);
+            }
         } catch (RuntimeException e) {
             log.debug("Could not work out the legislative country from the scanned postcode", e);
         }
