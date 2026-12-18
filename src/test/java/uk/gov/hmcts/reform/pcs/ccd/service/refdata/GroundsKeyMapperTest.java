@@ -12,7 +12,7 @@ class GroundsKeyMapperTest {
     void shouldMapKnownGroundCodeToTypeKey() {
         assertThat(GroundsKeyMapper.groundsTypeKey(
             ClaimGroundCategory.ASSURED_DISCRETIONARY, "RENT_ARREARS_GROUND10", CombinedLicenceType.ASSURED_TENANCY))
-            .contains("AAA3-grounds-002");
+            .contains("AAA3-grounds-038");
     }
 
     @Test

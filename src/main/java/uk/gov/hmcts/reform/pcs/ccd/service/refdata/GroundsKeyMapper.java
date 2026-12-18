@@ -22,9 +22,7 @@ import static java.util.Map.entry;
  * The broad PCS {@code category} has no MRD equivalent and is not mapped.
  *
  * <p>The keys and their parents come from the MRD grounds and sub-grounds list, matched to PCS grounds by
- * their labels. Where the list has two keys for the same ground number (8, 10 and 11), the one whose
- * wording matches the PCS label is used, so the legal rep and private landlord journeys can differ.
- * Grounds with no matching key in that list get no key (null) until the DA confirms one.
+ * their labels. Grounds with no matching key in that list get no key (null) until the DA confirms one.
  */
 public final class GroundsKeyMapper {
 
@@ -48,8 +46,8 @@ public final class GroundsKeyMapper {
         entry("ASSURED_MANDATORY|NO_RIGHT_TO_RENT_GROUND7B", "AAA3-grounds-016"),
         entry("ASSURED_MANDATORY|SERIOUS_RENT_ARREARS_GROUND8", "AAA3-grounds-001"),
         entry("ASSURED_DISCRETIONARY|ALTERNATIVE_ACCOMMODATION_GROUND9", "AAA3-grounds-037"),
-        entry("ASSURED_DISCRETIONARY|RENT_ARREARS_GROUND10", "AAA3-grounds-002"),
-        entry("ASSURED_DISCRETIONARY|PERSISTENT_DELAY_GROUND11", "AAA3-grounds-003"),
+        entry("ASSURED_DISCRETIONARY|RENT_ARREARS_GROUND10", "AAA3-grounds-038"),
+        entry("ASSURED_DISCRETIONARY|PERSISTENT_DELAY_GROUND11", "AAA3-grounds-039"),
         entry("ASSURED_DISCRETIONARY|BREACH_TENANCY_GROUND12", "AAA3-grounds-040"),
         entry("ASSURED_DISCRETIONARY|DETERIORATION_PROPERTY_GROUND13", "AAA3-grounds-041"),
         entry("ASSURED_DISCRETIONARY|NUISANCE_ANNOYANCE_GROUND14", "AAA3-grounds-042"),
