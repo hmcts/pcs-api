@@ -6,6 +6,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5Ground;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.GroundOption;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Option;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Options;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -29,7 +32,7 @@ public final class PaperClaimOptions {
     private PaperClaimOptions() {
     }
 
-    public static Options all() {
+    public static Options all(Set<N5Ground> ticked) {
         Map<String, List<Option>> claimantTypes = new LinkedHashMap<>();
         SUPPORTED_COUNTRIES.forEach(country -> claimantTypes.put(country.name(), Arrays.stream(ClaimantType.values())
             .filter(type -> type.isApplicableFor(country))
@@ -43,9 +46,19 @@ public final class PaperClaimOptions {
             }
         }
 
-        return new Options(claimantTypes, options(TenancyLicenceType.values()),
-                           options(OccupationLicenceTypeWales.values()), options(RentPaymentFrequency.values()),
-                           divisors);
+        Map<String, List<GroundOption>> groundSets = new LinkedHashMap<>();
+        for (PaperGrounds.Family family : PaperGrounds.Family.values()) {
+            groundSets.put(family.name(), PaperGrounds.grounds(family).stream()
+                .map(ground -> new GroundOption(ground.value(), ground.label(), ground.group(), ground.rentArrears(),
+                                                ground.needsDescription(),
+                                                ground.n5Grounds().stream().anyMatch(ticked::contains)))
+                .toList());
+        }
+
+        return new Options(claimantTypes, List.of(new Option(Claimant.PERSON, "A person"),
+                                                  new Option(Claimant.ORGANISATION, "An organisation")),
+                           options(TenancyLicenceType.values()), options(OccupationLicenceTypeWales.values()),
+                           options(RentPaymentFrequency.values()), divisors, groundSets, PaperGrounds.familyKeys());
     }
 
     private static <E extends Enum<E> & HasLabel> List<Option> options(E[] values) {

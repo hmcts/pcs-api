@@ -31,7 +31,6 @@ class PaperClaimAnswersMapperTest {
         // Then
         assertThat(caseData.getPropertyAddress().getPostCode()).isEqualTo("M21 9TB");
         assertThat(caseData.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
-        assertThat(caseData.getClaimantInformation().getFallbackClaimantName()).isEqualTo("Priya Raman");
         assertThat(ClaimantType.fromSelection(caseData.getClaimantType())).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
         assertThat(caseData.getDefendant1().getFirstName()).isEqualTo("Tomasz");
         assertThat(caseData.getAddAnotherDefendant()).isEqualTo(VerticalYesNo.NO);
@@ -49,10 +48,12 @@ class PaperClaimAnswersMapperTest {
     void shouldPutTheWelshTenancyOnTheOccupationContractForAPropertyInWales() {
         // Given
         PaperClaimReviewRequest request = new PaperClaimReviewRequest(
-            new Address("1 High Street", "", "", "Cardiff", "", "CF10 1AA"), "WALES", "Priya Raman",
+            new Address("1 High Street", "", "", "Cardiff", "", "CF10 1AA"), "WALES",
+            new PaperClaimReviewRequest.Claimant("PERSON", "Priya", "Raman", null), null,
             "COMMUNITY_LANDLORD", List.of(new Defendant(true, "Tomasz", "Kowalski", true, true, null)),
             new Tenancy(null, null, "OTHER", "Licence in writing", "2019-03-01"),
-            new Rent("650.00", "MONTHLY", null, null), new DailyRate("21.37", false, "20.00"), "");
+            new Rent("650.00", "MONTHLY", null, null), new DailyRate("21.37", false, "20.00"), "",
+            List.of("RENT_ARREARS_S157"), null);
 
         // When
         PCSCase caseData = underTest.caseData(request);
@@ -73,10 +74,11 @@ class PaperClaimAnswersMapperTest {
         // Given
         PaperClaimReviewRequest base = PaperClaimReviewServiceTest.validRequest();
         PaperClaimReviewRequest request = new PaperClaimReviewRequest(base.propertyAddress(),
-            base.legislativeCountry(), base.claimantName(), base.claimantType(),
+            base.legislativeCountry(), base.claimant(), base.additionalClaimants(), base.claimantType(),
             List.of(new Defendant(true, "Tomasz", "Kowalski", true, true, null),
                     new Defendant(true, "Elena", "Kowalska", true, false, base.propertyAddress())),
-            base.tenancy(), base.rent(), base.dailyRate(), base.arrearsTotal());
+            base.tenancy(), base.rent(), base.dailyRate(), base.arrearsTotal(),
+            base.grounds(), base.otherGroundDescription());
 
         // When
         PCSCase caseData = underTest.caseData(request);

@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.EntityRoleCodeRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
@@ -549,12 +550,13 @@ class ServiceHearingValuesMapperTest {
     }
 
     @Test
-    void shouldSendAClaimantKnownByASingleNameAsAnOrganisationWithThatName() {
+    void shouldSendAPartyRecordedAsAnOrganisationAsAnOrganisationWithItsName() {
         PartyEntity claimant = PartyEntity.builder()
             .id(UUID.randomUUID())
             .claimCreator(true)
+            .type(PartyType.ORGANISATION)
             .nameKnown(VerticalYesNo.YES)
-            .orgName("Priya Raman and Dev Raman")
+            .orgName("Treetops Housing")
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
 
@@ -563,26 +565,30 @@ class ServiceHearingValuesMapperTest {
         assertThat(values.getParties()).singleElement().satisfies(party -> {
             assertThat(party.getPartyType()).isEqualTo("ORG");
             assertThat(party.getIndividualDetails()).isNull();
-            assertThat(party.getOrganisationDetails().getName()).isEqualTo("Priya Raman and Dev Raman");
+            assertThat(party.getOrganisationDetails().getName()).isEqualTo("Treetops Housing");
         });
     }
 
     @Test
-    void shouldKeepAClaimantWithFirstAndLastNamesAnIndividualEvenWithAnOrgName() {
+    void shouldSendAPartyRecordedAsAnIndividualAsAnIndividualWithItsNames() {
         PartyEntity claimant = PartyEntity.builder()
             .id(UUID.randomUUID())
             .claimCreator(true)
+            .type(PartyType.INDIVIDUAL)
             .nameKnown(VerticalYesNo.YES)
             .firstName("Priya")
             .lastName("Raman")
-            .orgName("Raman Lettings")
+            .organisationId("ORG1234")
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
 
-        assertThat(values.getParties()).singleElement()
-            .satisfies(party -> assertThat(party.getPartyType()).isEqualTo("IND"));
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("Priya");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("Raman");
+        });
     }
 
     @Test

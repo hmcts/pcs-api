@@ -20,6 +20,18 @@ public final class PaperScanFixtures {
     private PaperScanFixtures() {
     }
 
+    public static PaperClaimReviewRequest validAnswers() {
+        return new PaperClaimReviewRequest(
+            new PaperClaimReviewRequest.Address("14 Acacia Avenue", "", "", "Manchester", "", "M21 9TB"),
+            "ENGLAND", new PaperClaimReviewRequest.Claimant("PERSON", "Priya", "Raman", null), null,
+            "PRIVATE_LANDLORD",
+            List.of(new PaperClaimReviewRequest.Defendant(true, "Tomasz", "Kowalski", true, true, null)),
+            new PaperClaimReviewRequest.Tenancy("ASSURED_TENANCY", null, null, null, "2019-03-01"),
+            new PaperClaimReviewRequest.Rent("650.00", "MONTHLY", null, null),
+            new PaperClaimReviewRequest.DailyRate("21.37", true, null),
+            "1250.50", List.of("GROUND_8"), null);
+    }
+
     public static Builder snapshot(PaperScanStatus status) {
         return new Builder(status);
     }

@@ -252,6 +252,61 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldReadWhichGroundsOfTheN5AreTicked() {
+        // Given
+        AnalyzeResult result = result(
+            List.of(footer(5, "N5 ENGLAND Claim form")),
+            pair("rent arrears (online issue available)", ":selected:", 0.95, 5, 1.0),
+            pair("other breach of tenancy", ":selected:", 0.9, 5, 1.3),
+            pair("forfeiture of the lease", ":unselected:", 0.95, 5, 1.6),
+            pair("other breach of the mortgage", ":unselected:", 0.95, 5, 1.9),
+            pair("the former tenant died and the tenancy was passed on through will or intestacy", ":unselected:",
+                 0.95, 5, 2.2),
+            pair("other (please specify)", ":unselected:", 0.95, 5, 2.5),
+            pair("actual or threatened anti-social behaviour", ":selected:", 0.85, 5, 2.8),
+            pair("actual or threatened use of the property for unlawful purposes", ":unselected:", 0.95, 5, 3.1));
+
+        // When
+        ExtractedField grounds = field(underTest.map(result), ScanField.POSSESSION_GROUNDS);
+
+        // Then
+        assertThat(grounds.text()).isEqualTo(
+            "Rent arrears; Other breach of tenancy; Actual or threatened anti-social behaviour");
+        assertThat(grounds.confidence()).isEqualTo(0.85);
+        assertThat(grounds.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(grounds.pageNumber()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldNotTakeAnotherFormsSelectionBoxesForTheGrounds() {
+        // Given
+        AnalyzeResult result = result(
+            List.of(footer(1, "N119 Particulars of claim (05.26)")),
+            pair("other please specify", ":selected:", 0.9, 1, 2.0));
+
+        // When
+        ExtractedField grounds = field(underTest.map(result), ScanField.POSSESSION_GROUNDS);
+
+        // Then
+        assertThat(grounds.outcome()).isEqualTo(FieldOutcome.MISSING);
+    }
+
+    @Test
+    void shouldReportTheGroundsMissingWhenNoneIsTicked() {
+        // Given
+        AnalyzeResult result = result(
+            List.of(footer(5, "N5 ENGLAND Claim form")),
+            pair("rent arrears (online issue available)", ":unselected:", 0.95, 5, 1.0),
+            pair("trespass", ":unselected:", 0.95, 5, 1.3));
+
+        // When
+        ExtractedField grounds = field(underTest.map(result), ScanField.POSSESSION_GROUNDS);
+
+        // Then
+        assertThat(grounds.outcome()).isEqualTo(FieldOutcome.MISSING);
+    }
+
+    @Test
     void shouldReadOtherWhenOtherIsTicked() {
         // Given
         List<Paragraph> paragraphs = List.of(
@@ -343,12 +398,11 @@ class ScanFieldMapperTest {
             paragraphs, pair("Name of claimant (including any reference)", "Smith & Sons Lettings, Ltd", 0.9, 1, 1.0));
 
         // When
-        PCSCase caseData = PCSCase.builder().build();
         ExtractedField claimant = field(underTest.map(result), ScanField.CLAIMANT_NAME);
-        claimant.field().applyTo(caseData, claimant.text());
 
         // Then
-        assertThat(caseData.getClaimantInformation().getFallbackClaimantName()).isEqualTo("Smith & Sons Lettings, Ltd");
+        assertThat(ScanValueParser.partyNames(claimant.text()))
+            .containsExactly(new ScanValueParser.PersonName(null, "Smith & Sons Lettings, Ltd"));
     }
 
     @Test

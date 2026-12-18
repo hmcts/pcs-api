@@ -10,7 +10,6 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
@@ -27,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -40,6 +40,8 @@ import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
@@ -79,6 +81,8 @@ class ScanReviewServiceTest {
     private MoneyFormatter moneyFormatter = new MoneyFormatter();
     @Mock
     private PaperScanService paperScanService;
+
+    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
 
     private PcsCaseEntity pcsCaseEntity;
     private PartyEntity claimantStub;
@@ -159,8 +163,6 @@ class ScanReviewServiceTest {
         ClaimEntity claim = pcsCaseEntity.getMainClaim();
         assertThat(claim.getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
         assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.YES);
-        assertThat(claimantStub.getOrgName()).isEqualTo("Greenfield Housing Association");
-        assertThat(claimantStub.getNameKnown()).isEqualTo(VerticalYesNo.YES);
         assertThat(claim.getClaimParties())
             .extracting(party -> party.getRole() + ":" + party.getRank())
             .containsExactly("CLAIMANT:1", "DEFENDANT:1", "DEFENDANT:2");
@@ -201,30 +203,117 @@ class ScanReviewServiceTest {
     }
 
     @Test
-    void shouldFlagTheClaimAsRentArrearsForTheCaseTypeKeyOnlyWhenArrearsWereGiven() {
-        // Given
-        PCSCase reviewed = reviewedClaim();
-        reviewed.setRentArrears(null);
-
+    void shouldSaveTheGroundsTheWayAnOnlineClaimDoesAndTakeRentArrearsFromThem() {
         // When
-        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(answers(PERSON, null, "ASSURED_TENANCY", "GROUND_8", "GROUND_12")),
+                              reviewedClaim());
 
         // Then
-        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, false);
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getClaimGrounds())
+            .extracting(ground -> ground.getCategory() + ":" + ground.getCode() + ":" + ground.getIsRentArrears())
+            .containsExactlyInAnyOrder("PRIVATE_LANDLORD_ASSURED_MANDATORY:GROUND_8:true",
+                                       "PRIVATE_LANDLORD_ASSURED_DISCRETIONARY:GROUND_12:false");
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.YES);
+        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, claim);
     }
 
     @Test
-    void shouldNotTreatAZeroTotalAsRentArrears() {
-        // Given
-        PCSCase reviewed = reviewedClaim();
-        reviewed.getRentArrears().setTotal(BigDecimal.ZERO);
-
+    void shouldNotTakeRentArrearsFromTheArrearsTotalWhenNoGroundIsForRentArrears() {
         // When
-        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(answers(PERSON, null, "ASSURED_TENANCY", "GROUND_1")),
+                              reviewedClaim());
 
         // Then
-        assertThat(pcsCaseEntity.getMainClaim().getDueToRentArrears()).isNull();
-        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, false);
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.NO);
+        assertThat(claim.getClaimGrounds()).singleElement()
+            .satisfies(ground -> assertThat(ground.getIsRentArrears()).isFalse());
+    }
+
+    @Test
+    void shouldLeaveRentArrearsUnansweredForATenancyTheOnlineClaimDoesNotAskItFor() {
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(answers(PERSON, null, "SECURE_TENANCY", "SECURE_RENT_ARREARS")),
+                              reviewedClaim());
+
+        // Then
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getDueToRentArrears()).isNull();
+        assertThat(claim.getClaimGrounds()).singleElement().satisfies(ground -> {
+            assertThat(ground.getCode()).isEqualTo("RENT_ARREARS_OR_BREACH_OF_TENANCY");
+            assertThat(ground.getIsRentArrears()).isTrue();
+        });
+    }
+
+    @Test
+    void shouldSaveTheOtherGroundWithItsDescription() {
+        // Given
+        PaperClaimReviewRequest base = answers(PERSON, null, "ASSURED_TENANCY", "OTHER");
+        PaperClaimReviewRequest request = new PaperClaimReviewRequest(base.propertyAddress(),
+            base.legislativeCountry(), base.claimant(), base.additionalClaimants(), base.claimantType(),
+            base.defendants(), base.tenancy(), base.rent(), base.dailyRate(), base.arrearsTotal(), base.grounds(),
+            "Nuisance to neighbours");
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        assertThat(pcsCaseEntity.getMainClaim().getClaimGrounds()).singleElement().satisfies(ground -> {
+            assertThat(ground.getCategory().name()).isEqualTo("PRIVATE_LANDLORD_ASSURED_OTHER");
+            assertThat(ground.getDescription()).isEqualTo("Nuisance to neighbours");
+        });
+    }
+
+    @Test
+    void shouldSaveAPersonClaimantByTheirNamesAsAnIndividual() {
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(answers(PERSON, null, "ASSURED_TENANCY", "GROUND_8")),
+                              reviewedClaim());
+
+        // Then
+        assertThat(claimantStub.getType()).isEqualTo(PartyType.INDIVIDUAL);
+        assertThat(claimantStub.getFirstName()).isEqualTo("Priya");
+        assertThat(claimantStub.getLastName()).isEqualTo("Raman");
+        assertThat(claimantStub.getOrgName()).isNull();
+        assertThat(claimantStub.getNameKnown()).isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
+    void shouldSaveAnOrganisationClaimantByItsNameAsAnOrganisation() {
+        // Given
+        Claimant organisation = new Claimant("ORGANISATION", null, null, "Greenfield Housing Association");
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(answers(organisation, null, "ASSURED_TENANCY", "GROUND_8")),
+                              reviewedClaim());
+
+        // Then
+        assertThat(claimantStub.getType()).isEqualTo(PartyType.ORGANISATION);
+        assertThat(claimantStub.getOrgName()).isEqualTo("Greenfield Housing Association");
+        assertThat(claimantStub.getFirstName()).isNull();
+        assertThat(claimantStub.getLastName()).isNull();
+    }
+
+    @Test
+    void shouldSaveFurtherClaimantsAsClaimantsOfTheClaimAfterTheFirst() {
+        // Given
+        List<Claimant> others = List.of(new Claimant("PERSON", "Dev", "Raman", null),
+                                        new Claimant("ORGANISATION", null, null, "Raman Lettings"));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(answers(PERSON, others, "ASSURED_TENANCY", "GROUND_8")),
+                              reviewedClaim());
+
+        // Then
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getClaimParties())
+            .extracting(party -> party.getRole() + ":" + party.getRank())
+            .containsExactly("CLAIMANT:1", "CLAIMANT:2", "CLAIMANT:3");
+        assertThat(pcsCaseEntity.getParties())
+            .filteredOn(party -> !party.isClaimCreator() && party.getType() != null)
+            .extracting(party -> party.getType() + ":" + party.getFirstName() + ":" + party.getOrgName())
+            .containsExactlyInAnyOrder("INDIVIDUAL:Dev:null", "ORGANISATION:null:Raman Lettings");
     }
 
     @Test
@@ -278,15 +367,6 @@ class ScanReviewServiceTest {
     }
 
     @Test
-    void shouldSetTheCaseTypeKeysTheWayAnOnlineClaimDoes() {
-        // When
-        underTest.createClaim(CASE_REFERENCE, scan(), reviewedClaim());
-
-        // Then
-        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, true);
-    }
-
-    @Test
     void shouldAttachTheScanToTheClaimAsAStatementOfCaseDocumentWithItsHashToken() {
         // When
         underTest.createClaim(CASE_REFERENCE, scan(), reviewedClaim());
@@ -320,7 +400,20 @@ class ScanReviewServiceTest {
     }
 
     private static PaperScanSnapshot scan() {
-        return PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).build();
+        return scan(PaperScanFixtures.validAnswers());
+    }
+
+    private static PaperScanSnapshot scan(PaperClaimReviewRequest answers) {
+        return PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build();
+    }
+
+    private static PaperClaimReviewRequest answers(Claimant claimant, List<Claimant> others, String tenancyType,
+                                                   String... grounds) {
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+        return new PaperClaimReviewRequest(base.propertyAddress(), base.legislativeCountry(), claimant, others,
+            base.claimantType(), base.defendants(),
+            new PaperClaimReviewRequest.Tenancy(tenancyType, null, null, null, "2019-03-01"), base.rent(),
+            base.dailyRate(), base.arrearsTotal(), List.of(grounds), null);
     }
 
     private static PCSCase reviewedClaim() {
@@ -333,8 +426,6 @@ class ScanReviewServiceTest {
                                          .code(ClaimantType.PRIVATE_LANDLORD.name())
                                          .label(ClaimantType.PRIVATE_LANDLORD.getLabel()).build())
                               .build())
-            .claimantInformation(ClaimantInformation.builder()
-                                     .fallbackClaimantName("Greenfield Housing Association").build())
             .defendant1(DefendantDetails.builder().nameKnown(VerticalYesNo.YES)
                             .firstName("John").lastName("Smith").build())
             .addAnotherDefendant(VerticalYesNo.NO)

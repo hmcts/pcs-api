@@ -37,6 +37,7 @@ import java.util.stream.Collectors;
 public class ScanFieldMapper {
 
     public static final double LOW_CONFIDENCE_THRESHOLD = 0.8;
+    public static final String GROUND_SEPARATOR = "; ";
 
     static final double MATCH_THRESHOLD = 0.7;
     private static final double REGION_PRECISION = 10000.0;
@@ -138,6 +139,7 @@ public class ScanFieldMapper {
             case ADDRESS_BOXES -> readAddress(source, layout);
             case PARTIES -> readParties(source, layout);
             case SELECTION -> readSelection(source, layout);
+            case TICKS -> readTicks(source, layout);
         };
     }
 
@@ -216,6 +218,26 @@ public class ScanFieldMapper {
             .collect(Collectors.joining(", "));
         return Optional.of(new Found(clean(ticked.getFirst().label()), text, minConfidence(ticked),
                                      ticked.getFirst().page(), ticked));
+    }
+
+    private Optional<Found> readTicks(Source source, FormLayout layout) {
+        Map<N5Ground, Item> ticked = new EnumMap<>(N5Ground.class);
+        layout.items().stream()
+            .filter(item -> item.form() == source.form() && ScanValueParser.SELECTED.equals(item.value()))
+            .forEach(item -> Arrays.stream(N5Ground.values())
+                .map(ground -> new ScoredGround(ground, labelScore(item.label(), ground.getLabels())))
+                .filter(scored -> scored.score() >= MATCH_THRESHOLD)
+                .max(Comparator.comparingDouble(ScoredGround::score))
+                .ifPresent(scored -> ticked.merge(scored.ground(), item,
+                    (kept, other) -> confidenceOf(kept) >= confidenceOf(other) ? kept : other)));
+        if (ticked.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Item> items = List.copyOf(ticked.values());
+        String names = ticked.keySet().stream().map(N5Ground::getDisplayName)
+            .collect(Collectors.joining(GROUND_SEPARATOR));
+        return Optional.of(new Found("Grounds for possession", names, minConfidence(items), items.getFirst().page(),
+                                     items));
     }
 
     private static String optionName(String label) {
@@ -323,6 +345,9 @@ public class ScanFieldMapper {
     }
 
     private record Scored(Item item, double score) {
+    }
+
+    private record ScoredGround(N5Ground ground, double score) {
     }
 
     private record Found(String label, String text, Double confidence, Integer page, boolean needsChecking,

@@ -35,8 +35,13 @@ public record PaperClaimReviewStart(
     public record Option(String value, String label) {
     }
 
-    public record Options(Map<String, List<Option>> claimantTypes, List<Option> tenancyTypes,
-                          List<Option> walesOccupationTypes, List<Option> rentFrequencies,
-                          Map<String, BigDecimal> dailyRentDivisors) {
+    public record GroundOption(String value, String label, String group, boolean rentArrears,
+                               boolean needsDescription, boolean preselected) {
+    }
+
+    public record Options(Map<String, List<Option>> claimantTypes, List<Option> claimantKinds,
+                          List<Option> tenancyTypes, List<Option> walesOccupationTypes,
+                          List<Option> rentFrequencies, Map<String, BigDecimal> dailyRentDivisors,
+                          Map<String, List<GroundOption>> groundSets, Map<String, String> groundSetFor) {
     }
 }

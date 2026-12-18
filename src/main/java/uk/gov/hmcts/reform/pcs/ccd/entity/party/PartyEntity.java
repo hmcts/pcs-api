@@ -80,6 +80,9 @@ public class PartyEntity {
 
     private String idamId;
 
+    @Enumerated(EnumType.STRING)
+    private PartyType type;
+
     private String firstName;
 
     private String lastName;

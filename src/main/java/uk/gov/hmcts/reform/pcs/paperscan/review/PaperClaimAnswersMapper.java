@@ -4,7 +4,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -47,8 +46,8 @@ public class PaperClaimAnswersMapper {
         return new PaperClaimReviewRequest(
             address(caseData.getPropertyAddress()),
             supportedCountry(caseData.getLegislativeCountry()),
-            caseData.getClaimantInformation() == null ? null
-                : caseData.getClaimantInformation().getFallbackClaimantName(),
+            null,
+            null,
             null,
             defendants(caseData),
             tenancy(caseData),
@@ -58,7 +57,9 @@ public class PaperClaimAnswersMapper {
                      other ? money(rent.getDailyCharge()) : null),
             new DailyRate(rent == null ? null : money(rent.getDailyCharge()), null,
                           rent == null ? null : money(rent.getAmendedDailyCharge())),
-            caseData.getRentArrears() == null ? null : money(caseData.getRentArrears().getTotal()));
+            caseData.getRentArrears() == null ? null : money(caseData.getRentArrears().getTotal()),
+            null,
+            null);
     }
 
     /** The case data the reviewed claim is saved from. */
@@ -68,7 +69,6 @@ public class PaperClaimAnswersMapper {
         var caseData = PCSCase.builder()
             .propertyAddress(address(request.propertyAddress()))
             .legislativeCountry(country)
-            .claimantInformation(ClaimantInformation.builder().fallbackClaimantName(request.claimantName()).build())
             .claimantType(claimantType(request.claimantType()))
             .rentDetails(rentDetails(request))
             .rentArrears(StringUtils.isBlank(request.arrearsTotal()) ? null

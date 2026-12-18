@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
@@ -92,7 +93,21 @@ class PaperClaimReviewServiceTest {
         assertThat(address.path("regions")).isNotEmpty();
         assertThat(address.path("answers").get(0).asText()).isEqualTo("propertyAddress");
         assertThat(json.path("answers").path("legislativeCountry").asText()).isEqualTo("ENGLAND");
-        assertThat(json.path("answers").path("claimantName").asText()).isEqualTo("Priya Raman and Dev Raman");
+        JsonNode claimant = json.path("answers").path("claimant");
+        assertThat(claimant.path("type").asText()).isEqualTo("PERSON");
+        assertThat(claimant.path("firstName").asText()).isEqualTo("Priya");
+        assertThat(claimant.path("lastName").asText()).isEqualTo("Raman");
+        assertThat(json.path("answers").path("additionalClaimants")).singleElement().satisfies(other -> {
+            assertThat(other.path("type").asText()).isEqualTo("PERSON");
+            assertThat(other.path("firstName").asText()).isEqualTo("Dev");
+        });
+        assertThat(json.path("answers").path("grounds").isEmpty()).isTrue();
+        assertThat(field(json, "CLAIMANT_NAME").path("answers")).extracting(JsonNode::asText)
+            .containsExactly("claimant", "additionalClaimants");
+        assertThat(json.path("options").path("claimantKinds")).extracting(kind -> kind.path("value").asText())
+            .containsExactly("PERSON", "ORGANISATION");
+        assertThat(json.path("options").path("groundSetFor").path("ENGLAND.ASSURED_TENANCY.PRIVATE_LANDLORD").asText())
+            .isEqualTo("ASSURED_PRIVATE_LANDLORD");
         assertThat(json.path("answers").path("rent").path("amount").asText()).isEqualTo("650.00");
         assertThat(json.path("answers").path("rent").path("frequency").asText()).isEqualTo("MONTHLY");
         assertThat(json.path("answers").path("dailyRate").path("onForm").asText()).isEqualTo("21.37");
@@ -100,6 +115,61 @@ class PaperClaimReviewServiceTest {
         assertThat(json.path("options").path("claimantTypes").path("ENGLAND")).isNotEmpty();
         assertThat(json.path("options").path("dailyRentDivisors").path("MONTHLY").decimalValue())
             .isEqualByComparingTo("30.44");
+    }
+
+    @Test
+    void shouldPreselectTheGroundsThatTheTickedN5BoxesMeanInEachSetOfGrounds() {
+        // Given
+        ExtractedField ticks = new ExtractedField(ScanField.POSSESSION_GROUNDS, "Grounds for possession",
+            "Rent arrears; Other breach of tenancy; Actual or threatened anti-social behaviour", 0.9, 5,
+            FieldOutcome.EXTRACTED);
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(ticks)).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(preselected(start, "INTRODUCTORY_DEMOTED_OTHER"))
+            .containsExactlyInAnyOrder("RENT_ARREARS", "BREACH_OF_THE_TENANCY", "ANTI_SOCIAL");
+        assertThat(preselected(start, "SECURE_OR_FLEXIBLE"))
+            .containsExactlyInAnyOrder("SECURE_RENT_ARREARS", "SECURE_BREACH_OF_TENANCY");
+        assertThat(preselected(start, "ASSURED")).containsExactly("BREACH_TENANCY_GROUND12");
+        assertThat(preselected(start, "WALES_STANDARD"))
+            .containsExactlyInAnyOrder("ANTISOCIAL_BEHAVIOUR_S157", "OTHER_BREACH_OF_CONTRACT_S157");
+        assertThat(start.answers().grounds()).isNull();
+    }
+
+    @Test
+    void shouldPreselectNothingWhenNoGroundIsTicked() {
+        // When
+        PaperClaimReviewStart start = underTest.review(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build());
+
+        // Then
+        assertThat(start.options().groundSets().values()).allSatisfy(
+            grounds -> assertThat(grounds).noneMatch(PaperClaimReviewStart.GroundOption::preselected));
+    }
+
+    @Test
+    void shouldReadAnOrganisationClaimantFromANameThatIsNotAPersonsName() {
+        // Given
+        ExtractedField name = new ExtractedField(ScanField.CLAIMANT_NAME, "Name of claimant",
+            "Greenfield Housing Association", 0.9, 1, FieldOutcome.EXTRACTED);
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(name)).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(start.answers().claimant()).isEqualTo(
+            new PaperClaimReviewRequest.Claimant("ORGANISATION", null, null, "Greenfield Housing Association"));
+        assertThat(start.answers().additionalClaimants()).isNull();
+    }
+
+    private static List<String> preselected(PaperClaimReviewStart start, String set) {
+        return start.options().groundSets().get(set).stream()
+            .filter(PaperClaimReviewStart.GroundOption::preselected)
+            .map(PaperClaimReviewStart.GroundOption::value)
+            .toList();
     }
 
     @Test
@@ -149,7 +219,7 @@ class PaperClaimReviewServiceTest {
     void shouldGiveTheReasonsAndSaveNothingWhenTheAnswersAreInvalid() {
         // Given
         PaperClaimReviewRequest request = new PaperClaimReviewRequest(null, null, null, null, null, null, null, null,
-                                                                      null);
+                                                                      null, null, null, null);
         when(validator.validate(request)).thenReturn(List.of("Enter the property address."));
 
         // When
@@ -277,14 +347,7 @@ class PaperClaimReviewServiceTest {
     }
 
     static PaperClaimReviewRequest validRequest() {
-        return new PaperClaimReviewRequest(
-            new PaperClaimReviewRequest.Address("14 Acacia Avenue", "", "", "Manchester", "", "M21 9TB"),
-            "ENGLAND", "Priya Raman", "PRIVATE_LANDLORD",
-            List.of(new PaperClaimReviewRequest.Defendant(true, "Tomasz", "Kowalski", true, true, null)),
-            new PaperClaimReviewRequest.Tenancy("ASSURED_TENANCY", null, null, null, "2019-03-01"),
-            new PaperClaimReviewRequest.Rent("650.00", "MONTHLY", null, null),
-            new PaperClaimReviewRequest.DailyRate("21.37", true, null),
-            "1250.50");
+        return PaperScanFixtures.validAnswers();
     }
 
     private static JsonNode field(JsonNode json, String key) {

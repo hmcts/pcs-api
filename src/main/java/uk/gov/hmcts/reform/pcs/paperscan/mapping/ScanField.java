@@ -2,7 +2,6 @@ package uk.gov.hmcts.reform.pcs.paperscan.mapping;
 
 import lombok.Getter;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
@@ -12,10 +11,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser.PersonName;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.N119;
 import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.N5;
@@ -59,7 +56,10 @@ public enum ScanField {
         Source.money(N119, "3.3", "any unpaid rent or charge for use and occupation should be calculated at")),
 
     TOTAL_ARREARS("totalArrears", "Total arrears", ScanField::applyTotalArrears,
-        Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears"));
+        Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears")),
+
+    POSSESSION_GROUNDS("possessionGrounds", "Grounds for possession", ScanField::applyNothing,
+        Source.ticks(N5));
 
     public enum Role {
         CLAIMANT, DEFENDANT
@@ -87,7 +87,7 @@ public enum ScanField {
     }
 
     public enum Kind {
-        VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION
+        VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION, TICKS
     }
 
     /**
@@ -117,6 +117,10 @@ public enum ScanField {
 
         static Source selection(Form form, String section) {
             return new Source(Kind.SELECTION, form, section, null, List.of());
+        }
+
+        static Source ticks(Form form) {
+            return new Source(Kind.TICKS, form, null, null, List.of());
         }
     }
 
@@ -161,18 +165,11 @@ public enum ScanField {
     }
 
     private static boolean applyClaimantNames(PCSCase caseData, String text) {
-        String name = text == null ? "" : Arrays.stream(text.split("\\R"))
-            .map(line -> line.replace('\t', ' ').trim())
-            .filter(line -> !line.isEmpty())
-            .collect(Collectors.joining(" and "));
-        if (name.isEmpty()) {
-            return false;
-        }
-        ClaimantInformation info = caseData.getClaimantInformation() != null
-            ? caseData.getClaimantInformation() : new ClaimantInformation();
-        info.setFallbackClaimantName(name);
-        caseData.setClaimantInformation(info);
-        return true;
+        return !ScanValueParser.partyNames(text).isEmpty();
+    }
+
+    private static boolean applyNothing(PCSCase caseData, String text) {
+        return text != null && !text.isBlank();
     }
 
     private static boolean applyDefendantNames(PCSCase caseData, String text) {

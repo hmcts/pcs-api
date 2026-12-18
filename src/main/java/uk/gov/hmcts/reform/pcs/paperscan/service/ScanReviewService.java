@@ -12,11 +12,13 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -27,8 +29,11 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGrounds;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Makes the case for a paper claim from the answers a caseworker confirmed, in the same tables a claim made through
@@ -58,20 +63,32 @@ public class ScanReviewService {
         pcsCaseEntity.setLegislativeCountry(reviewed.getLegislativeCountry());
         allocateCaseManagementLocation(pcsCaseEntity, reviewed);
 
+        PaperClaimReviewRequest answers = scan.answers();
+        PaperGrounds.Family family = groundsFamily(answers);
+        List<ClaimGroundEntity> grounds = PaperGrounds.entities(family, answers.grounds(),
+                                                                answers.otherGroundDescription());
+
         ClaimEntity claim = ClaimEntity.builder()
             .claimantType(ClaimantType.fromSelection(reviewed.getClaimantType()))
-            .dueToRentArrears(hasArrears(reviewed) ? YesOrNo.YES : null)
+            .dueToRentArrears(dueToRentArrears(family, grounds))
             .additionalDefendants(reviewed.getAddAnotherDefendant())
             .build();
         pcsCaseEntity.addClaim(claim);
+        claim.addClaimGrounds(grounds);
         claim.setRentArrears(rentArrearsService.createRentArrearsEntity(reviewed));
         claimRepository.save(claim);
 
         PartyEntity claimant = claimantParty(pcsCaseEntity);
-        claimant.setOrgName(reviewed.getClaimantInformation().getFallbackClaimantName());
-        claimant.setNameKnown(VerticalYesNo.YES);
+        applyClaimant(claimant, answers.claimant());
         claimant.setNameOverridden(YesOrNo.NO);
         claim.addParty(partyRepository.save(claimant), PartyRole.CLAIMANT);
+        Optional.ofNullable(answers.additionalClaimants()).orElse(List.of()).forEach(additional -> {
+            PartyEntity party = new PartyEntity();
+            party.setRemoved(false);
+            applyClaimant(party, additional);
+            pcsCaseEntity.addParty(party);
+            claim.addParty(partyRepository.save(party), PartyRole.CLAIMANT);
+        });
 
         partyService.createDefendants(reviewed).forEach(defendant -> {
             pcsCaseEntity.addParty(defendant);
@@ -82,7 +99,7 @@ public class ScanReviewService {
         TenancyLicenceEntity tenancy = tenancyLicenceService.createTenancyLicenceEntity(reviewed);
         useRentOnTheForm(tenancy, reviewed.getRentDetails());
         pcsCaseEntity.setTenancyLicence(tenancy);
-        pcsCaseService.applyCaseTypeKeys(pcsCaseEntity, claim.getClaimantType(), hasArrears(reviewed));
+        pcsCaseService.applyCaseTypeKeys(pcsCaseEntity, claim);
 
         DocumentEntity document = scanDocument(scan);
         document.setClaim(claim);
@@ -131,8 +148,29 @@ public class ScanReviewService {
             });
     }
 
-    private static boolean hasArrears(PCSCase reviewed) {
-        return reviewed.getRentArrears() != null && reviewed.getRentArrears().getTotal() != null
-            && reviewed.getRentArrears().getTotal().signum() > 0;
+    private static PaperGrounds.Family groundsFamily(PaperClaimReviewRequest answers) {
+        PaperClaimReviewRequest.Tenancy tenancy = answers.tenancy();
+        return PaperGrounds.family(answers.legislativeCountry(), tenancy.type(), tenancy.walesType(),
+                                   answers.claimantType())
+            .orElseThrow(() -> new IllegalStateException("No grounds for the answers of a reviewed paper claim"));
+    }
+
+    private static YesOrNo dueToRentArrears(PaperGrounds.Family family, List<ClaimGroundEntity> grounds) {
+        if (!PaperGrounds.asksIfDueToRentArrears(family)) {
+            return null;
+        }
+        return grounds.stream().anyMatch(ClaimGroundEntity::getIsRentArrears) ? YesOrNo.YES : YesOrNo.NO;
+    }
+
+    private static void applyClaimant(PartyEntity party, PaperClaimReviewRequest.Claimant claimant) {
+        party.setNameKnown(VerticalYesNo.YES);
+        if (PaperClaimReviewRequest.Claimant.ORGANISATION.equals(claimant.type())) {
+            party.setType(PartyType.ORGANISATION);
+            party.setOrgName(claimant.organisationName());
+        } else {
+            party.setType(PartyType.INDIVIDUAL);
+            party.setFirstName(claimant.firstName());
+            party.setLastName(claimant.lastName());
+        }
     }
 }

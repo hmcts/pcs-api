@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.hearings.service.ServiceHearingValuesMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
@@ -25,6 +27,8 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 import java.util.Map;
@@ -35,6 +39,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 
 /**
  * Makes a case from the answers saved on a scan against a real database, so that the claim, its parties, tenancy and
@@ -47,12 +52,17 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     private static final String USER_ID = "caseworker-it";
     private static final long CASE_REFERENCE = 1781000000000501L;
     private static final UUID DOCUMENT_ID = UUID.fromString("6b5c7c0e-6a6a-4a52-9f0a-1f3f5a2b9d11");
+    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
     private static final String DOCUMENT_URL = "http://dm-store/documents/" + DOCUMENT_ID;
 
     @Autowired
     private PaperScanService paperScanService;
     @Autowired
     private PaperClaimReviewService reviewService;
+    @Autowired
+    private ServiceHearingValuesMapper serviceHearingValuesMapper;
+    @Autowired
+    private FeatureToggleService featureToggleService;
     @Autowired
     private JdbcTemplate jdbcTemplate;
     @Autowired
@@ -117,7 +127,74 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         assertThat(scan.fields()).singleElement().satisfies(
             field -> assertThat(field.regions()).hasSize(1));
         assertThat(scan.pages()).hasSize(1);
-        assertThat(scan.answers().claimantName()).isEqualTo("Priya Raman");
+        assertThat(scan.answers().claimant().lastName()).isEqualTo("Raman");
+        assertThat(scan.answers().grounds()).containsExactly("GROUND_8");
+    }
+
+    @Test
+    @DisplayName("saves the grounds as the online claim does, and the rent arrears flag and case type from them")
+    void shouldSaveTheGroundsAndDeriveRentArrearsAndTheCaseTypeFromThem() {
+        // Given
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.HMC_INTEGRATION);
+        UUID scanId = savedScan(answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON, null, "GROUND_8", "GROUND_12"));
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 10, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.category || ':' || g.code || ':' || g.is_rent_arrears FROM claim_ground g "
+                + "JOIN claim c ON c.id = g.claim_id JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ?", String.class, CASE_REFERENCE + 10))
+            .containsExactlyInAnyOrder("PRIVATE_LANDLORD_ASSURED_MANDATORY:GROUND_8:true",
+                                       "PRIVATE_LANDLORD_ASSURED_DISCRETIONARY:GROUND_12:false");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT c.due_to_rent_arrears::text FROM claim c JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ?", String.class, CASE_REFERENCE + 10)).isEqualTo("YES");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT case_type_key FROM pcs_case WHERE case_reference = ?", String.class, CASE_REFERENCE + 10))
+            .isEqualTo("AAA3-RA-PL");
+    }
+
+    @Test
+    @DisplayName("saves an organisation claimant and a joint person as parties of the right type, sent to hearings "
+        + "as ORG and IND")
+    void shouldSaveAnOrganisationClaimantAndAJointPersonAsPartiesOfTheirType() {
+        // Given
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.HMC_INTEGRATION);
+        UUID scanId = savedScan(answers("SECURE_TENANCY", "PROVIDER_OF_SOCIAL_HOUSING",
+                                        new Claimant("ORGANISATION", null, null, "Greenfield Housing Association"),
+                                        List.of(new Claimant("PERSON", "Dev", "Raman", null)),
+                                        "SECURE_BREACH_OF_TENANCY", "NUISANCE_OR_IMMORAL_USE"));
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 11, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT pa.type || ':' || coalesce(pa.first_name, '') || ':' || coalesce(pa.last_name, '') || ':'"
+                + " || coalesce(pa.org_name, '') FROM party pa JOIN claim_party cp ON cp.party_id = pa.id "
+                + "JOIN claim c ON c.id = cp.claim_id JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ? AND cp.role = 'CLAIMANT'", String.class, CASE_REFERENCE + 11))
+            .containsExactlyInAnyOrder("ORGANISATION:::Greenfield Housing Association", "INDIVIDUAL:Dev:Raman:");
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.code || ':' || g.is_rent_arrears FROM claim_ground g JOIN claim c ON c.id = g.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", String.class,
+            CASE_REFERENCE + 11))
+            .containsExactlyInAnyOrder("RENT_ARREARS_OR_BREACH_OF_TENANCY:false", "NUISANCE_OR_IMMORAL_USE:false");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT c.due_to_rent_arrears::text FROM claim c JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ?", String.class, CASE_REFERENCE + 11)).isNull();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT case_type_key FROM pcs_case WHERE case_reference = ?", String.class, CASE_REFERENCE + 11))
+            .isEqualTo("AAA3-RNA-SL");
+
+        assertThat(serviceHearingValuesMapper.getServiceHearingValues(CASE_REFERENCE + 11).getParties())
+            .filteredOn(party -> "CLAIMANT".equals(party.getPartyRole()) || party.getPartyRole() == null)
+            .extracting(party -> party.getPartyType())
+            .contains("ORG", "IND");
     }
 
     @Test
@@ -195,14 +272,28 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
             Integer.class, scanId.toString());
     }
 
+    private UUID savedScan(PaperClaimReviewRequest answers) {
+        UUID scanId = paperScanService.create(USER_ID, "http://dm-store/documents/" + UUID.randomUUID(),
+                                              "http://dm-store/documents/" + UUID.randomUUID() + "/binary",
+                                              "claim.pdf", "hash");
+        paperScanService.recordExtraction(scanId, List.of(), List.of());
+        assertThat(paperScanService.saveAnswers(scanId, answers)).isEqualTo(AnswersOutcome.SAVED);
+        return scanId;
+    }
+
     private static PaperClaimReviewRequest answers() {
+        return answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON, null, "GROUND_8");
+    }
+
+    private static PaperClaimReviewRequest answers(String tenancyType, String claimantType, Claimant claimant,
+                                                   List<Claimant> additionalClaimants, String... grounds) {
         return new PaperClaimReviewRequest(
             new Address("14 Acacia Avenue", "Chorlton", "", "London", "", "W3 7RX"),
-            "ENGLAND", "Priya Raman", "PRIVATE_LANDLORD",
+            "ENGLAND", claimant, additionalClaimants, claimantType,
             List.of(new Defendant(true, "Tomasz", "Kowalski", true, true, null)),
-            new Tenancy("ASSURED_TENANCY", null, null, null, "2019-03-01"),
+            new Tenancy(tenancyType, null, null, null, "2019-03-01"),
             new Rent("650.00", "MONTHLY", null, null),
             new DailyRate("21.37", true, null),
-            "1250.50");
+            "1250.50", List.of(grounds), null);
     }
 }

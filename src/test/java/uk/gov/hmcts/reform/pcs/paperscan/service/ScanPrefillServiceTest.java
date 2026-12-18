@@ -63,8 +63,6 @@ class ScanPrefillServiceTest {
         assertThat(caseData.getPropertyAddress().getPostTown()).isEqualTo("Manchester");
         assertThat(caseData.getPropertyAddress().getPostCode()).isEqualTo("M14 5TB");
         assertThat(caseData.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
-        assertThat(caseData.getClaimantInformation().getFallbackClaimantName())
-            .isEqualTo("Greenfield Housing Association");
         assertThat(caseData.getDefendant1().getFirstName()).isEqualTo("John");
         assertThat(caseData.getDefendant1().getLastName()).isEqualTo("Smith");
         assertThat(caseData.getDefendant1().getNameKnown()).isEqualTo(VerticalYesNo.YES);
@@ -102,7 +100,6 @@ class ScanPrefillServiceTest {
         assertThat(caseData.getPropertyAddress().getPostTown()).isEqualTo("Manchester");
         assertThat(caseData.getPropertyAddress().getCounty()).isEqualTo("Greater Manchester");
         assertThat(caseData.getPropertyAddress().getPostCode()).isEqualTo("M21 9TB");
-        assertThat(caseData.getClaimantInformation().getFallbackClaimantName()).isEqualTo("Priya Raman and Dev Raman");
         assertThat(caseData.getTenancyLicenceDetails().getTenancyLicenceDate()).isEqualTo(LocalDate.of(2019, 3, 1));
         assertThat(caseData.getRentDetails().getFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
         assertThat(caseData.getRentDetails().getDailyCharge()).isEqualByComparingTo("17.21");

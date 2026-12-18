@@ -13,13 +13,29 @@ import java.util.List;
 public record PaperClaimReviewRequest(
     Address propertyAddress,
     String legislativeCountry,
-    String claimantName,
+    Claimant claimant,
+    List<Claimant> additionalClaimants,
     String claimantType,
     List<Defendant> defendants,
     Tenancy tenancy,
     Rent rent,
     DailyRate dailyRate,
-    String arrearsTotal) {
+    String arrearsTotal,
+    List<String> grounds,
+    String otherGroundDescription) {
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Claimant(String type, String firstName, String lastName, String organisationName) {
+
+        public static final String PERSON = "PERSON";
+        public static final String ORGANISATION = "ORGANISATION";
+    }
+
+    PaperClaimReviewRequest withClaimants(Claimant first, List<Claimant> others) {
+        return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, first, others, claimantType,
+                                           defendants, tenancy, rent, dailyRate, arrearsTotal, grounds,
+                                           otherGroundDescription);
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Address(String addressLine1, String addressLine2, String addressLine3, String postTown,

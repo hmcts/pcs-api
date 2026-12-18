@@ -13,7 +13,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimFieldLimits;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
@@ -61,6 +63,7 @@ public class PaperClaimReviewValidator {
         defendants(request.defendants(), errors);
         rent(request.rent(), request.dailyRate(), errors);
         tenancy(request.tenancy(), country.orElse(null), errors);
+        grounds(request, country.orElse(null), errors);
         if (StringUtils.isNotBlank(request.arrearsTotal()) && !isAmount(request.arrearsTotal())) {
             errors.add("Enter the total arrears as an amount in pounds, for example 1250.50.");
         }
@@ -130,8 +133,10 @@ public class PaperClaimReviewValidator {
     }
 
     private static void claimant(PaperClaimReviewRequest request, LegislativeCountry country, List<String> errors) {
-        if (StringUtils.isBlank(request.claimantName())) {
-            errors.add("Enter the claimant's name.");
+        claimantParty(request.claimant(), "the claimant", errors);
+        List<Claimant> additional = request.additionalClaimants() == null ? List.of() : request.additionalClaimants();
+        for (int i = 0; i < additional.size(); i++) {
+            claimantParty(additional.get(i), "claimant %d".formatted(i + 2), errors);
         }
         if (StringUtils.isBlank(request.claimantType())) {
             errors.add("Select the type of claimant.");
@@ -143,6 +148,58 @@ public class PaperClaimReviewValidator {
         } else if (country != null && !type.isApplicableFor(country)) {
             errors.add("The claimant type %s is not available for a property in %s.".formatted(
                 type.getLabel(), country.getLabel()));
+        }
+    }
+
+    private static void claimantParty(Claimant claimant, String who, List<String> errors) {
+        String type = claimant == null ? null : claimant.type();
+        if (Claimant.PERSON.equals(type)) {
+            if (StringUtils.isBlank(claimant.firstName()) || StringUtils.isBlank(claimant.lastName())) {
+                errors.add("Enter the first and last name of %s.".formatted(who));
+            } else if (claimant.firstName().length() > ClaimFieldLimits.NAME
+                || claimant.lastName().length() > ClaimFieldLimits.NAME) {
+                errors.add("The first and last name of %s must be %d characters or fewer."
+                               .formatted(who, ClaimFieldLimits.NAME));
+            }
+        } else if (Claimant.ORGANISATION.equals(type)) {
+            if (StringUtils.isBlank(claimant.organisationName())) {
+                errors.add("Enter the name of the organisation that is %s.".formatted(who));
+            } else if (claimant.organisationName().length() > ClaimFieldLimits.NAME) {
+                errors.add("The name of the organisation that is %s must be %d characters or fewer."
+                               .formatted(who, ClaimFieldLimits.NAME));
+            }
+        } else {
+            errors.add("Say whether %s is a person or an organisation.".formatted(who));
+        }
+    }
+
+    private static void grounds(PaperClaimReviewRequest request, LegislativeCountry country, List<String> errors) {
+        List<String> chosen = request.grounds() == null ? List.of() : request.grounds();
+        if (chosen.isEmpty()) {
+            errors.add("Select at least one ground for possession.");
+            return;
+        }
+        Tenancy tenancy = request.tenancy();
+        ClaimantType claimantType = ClaimantType.fromName(request.claimantType());
+        Optional<PaperGrounds.Family> family = tenancy == null || country == null || claimantType == null
+            || !claimantType.isApplicableFor(country) ? Optional.empty()
+            : PaperGrounds.family(country.name(), tenancy.type(), tenancy.walesType(), request.claimantType());
+        if (family.isEmpty()) {
+            return;
+        }
+        List<String> offered = PaperGrounds.grounds(family.get()).stream().map(PaperGrounds.Ground::value).toList();
+        if (!offered.containsAll(chosen)) {
+            errors.add("Select the grounds for possession from the list for this type of tenancy or contract.");
+            return;
+        }
+        String description = request.otherGroundDescription();
+        if (PaperGrounds.needsDescription(family.get(), chosen)) {
+            if (StringUtils.isBlank(description)) {
+                errors.add("Give details of the other ground for possession.");
+            } else if (description.length() > ClaimFieldLimits.MEDIUM_TEXT) {
+                errors.add("The details of the other ground for possession must be %d characters or fewer."
+                               .formatted(ClaimFieldLimits.MEDIUM_TEXT));
+            }
         }
     }
 

@@ -172,7 +172,7 @@ class PaperScanServiceTest {
         PaperScanEntity scan = scan(PaperScanStatus.FAILED);
         when(paperScanRepository.findWithLockById(SCAN_ID)).thenReturn(Optional.of(scan));
         PaperClaimReviewRequest answers = new PaperClaimReviewRequest(null, null, null, null, null, null, null, null,
-                                                                      null);
+                                                                      null, null, null, null);
 
         // When
         AnswersOutcome outcome = underTest.saveAnswers(SCAN_ID, answers);

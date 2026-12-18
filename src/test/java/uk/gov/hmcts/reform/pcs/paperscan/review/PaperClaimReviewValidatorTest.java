@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantValidator;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
@@ -122,11 +123,12 @@ class PaperClaimReviewValidatorTest {
 
     @Test
     void shouldRequireTheClaimantNameAndAValidType() {
-        assertThat(underTest.validate(withClaimant(valid(), " ", null)))
-            .containsExactly("Enter the claimant's name.", "Select the type of claimant.");
-        assertThat(underTest.validate(withClaimant(valid(), "Priya Raman", "COMMUNITY_LANDLORD")))
+        assertThat(underTest.validate(withClaimant(valid(), null, null)))
+            .containsExactly("Say whether the claimant is a person or an organisation.",
+                             "Select the type of claimant.");
+        assertThat(underTest.validate(withClaimant(valid(), PERSON, "COMMUNITY_LANDLORD")))
             .containsExactly("The claimant type Community landlord is not available for a property in England.");
-        assertThat(underTest.validate(withClaimant(valid(), "Priya Raman", "NONSENSE")))
+        assertThat(underTest.validate(withClaimant(valid(), PERSON, "NONSENSE")))
             .containsExactly("Select a type of claimant from the list.");
     }
 
@@ -199,7 +201,8 @@ class PaperClaimReviewValidatorTest {
     void shouldRequireTheTenancyTypeForTheCountryAndDetailsForOther() {
         assertThat(underTest.validate(withTenancy(valid(), new Tenancy(null, null, null, null, null))))
             .containsExactly("Select the type of tenancy or licence.");
-        assertThat(underTest.validate(withTenancy(valid(), new Tenancy("OTHER", " ", null, null, null))))
+        assertThat(underTest.validate(withGrounds(valid(), new Tenancy("OTHER", " ", null, null, null),
+                                                  "PRIVATE_LANDLORD", List.of("RENT_ARREARS"), null)))
             .containsExactly("Give details of the type of tenancy or licence.");
         assertThat(underTest.validate(withTenancy(valid(), new Tenancy("ASSURED_TENANCY", null, null, null,
                                                                        "2019-02-31"))))
@@ -211,7 +214,8 @@ class PaperClaimReviewValidatorTest {
         // Given
         when(eligibilityService.checkEligibility("M21 9TB", null)).thenReturn(EligibilityResult.builder()
             .status(EligibilityStatus.ELIGIBLE).legislativeCountry(LegislativeCountry.WALES).build());
-        PaperClaimReviewRequest wales = with(valid(), "WALES", "PRIVATE_LANDLORD");
+        PaperClaimReviewRequest wales = withGrounds(with(valid(), "WALES", "COMMUNITY_LANDLORD"), valid().tenancy(),
+            "COMMUNITY_LANDLORD", List.of("RENT_ARREARS_S157"), null);
 
         // When / Then
         assertThat(underTest.validate(wales)).containsExactly("Select the type of occupation contract or licence.");
@@ -222,47 +226,135 @@ class PaperClaimReviewValidatorTest {
     }
 
     @Test
+    void shouldRequireTheClaimantToBeAPersonWithBothNamesOrAnOrganisationWithAName() {
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("PERSON", "Priya", " ", null),
+                                                   "PRIVATE_LANDLORD")))
+            .containsExactly("Enter the first and last name of the claimant.");
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("ORGANISATION", null, null, " "),
+                                                   "PRIVATE_LANDLORD")))
+            .containsExactly("Enter the name of the organisation that is the claimant.");
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("ORGANISATION", null, null, "G".repeat(61)),
+                                                   "PRIVATE_LANDLORD")))
+            .containsExactly("The name of the organisation that is the claimant must be 60 characters or fewer.");
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("COMPANY", null, null, "Greenfield"),
+                                                   "PRIVATE_LANDLORD")))
+            .containsExactly("Say whether the claimant is a person or an organisation.");
+    }
+
+    @Test
+    void shouldCheckEachFurtherClaimantAsClaimantNumberedFromTwo() {
+        assertThat(underTest.validate(withAdditionalClaimants(valid(), List.of(
+            new Claimant("PERSON", "Dev", "Raman", null), new Claimant("PERSON", null, "Raman", null)))))
+            .containsExactly("Enter the first and last name of claimant 3.");
+    }
+
+    @Test
+    void shouldRequireAtLeastOneGround() {
+        assertThat(underTest.validate(withGrounds(valid(), valid().tenancy(), "PRIVATE_LANDLORD", List.of(), null)))
+            .containsExactly("Select at least one ground for possession.");
+        assertThat(underTest.validate(withGrounds(valid(), valid().tenancy(), "PRIVATE_LANDLORD", null, null)))
+            .containsExactly("Select at least one ground for possession.");
+    }
+
+    @Test
+    void shouldRefuseGroundsThatAreNotOfferedForTheTenancyAndClaimant() {
+        assertThat(underTest.validate(withGrounds(valid(), new Tenancy("SECURE_TENANCY", null, null, null, null),
+                                                  "PROVIDER_OF_SOCIAL_HOUSING", List.of("GROUND_8"), null)))
+            .containsExactly("Select the grounds for possession from the list for this type of tenancy or contract.");
+        assertThat(underTest.validate(withGrounds(valid(), valid().tenancy(), "PROVIDER_OF_SOCIAL_HOUSING",
+                                                  List.of("GROUND_8"), null)))
+            .containsExactly("Select the grounds for possession from the list for this type of tenancy or contract.");
+        assertThat(underTest.validate(withGrounds(valid(), valid().tenancy(), "PROVIDER_OF_SOCIAL_HOUSING",
+                                                  List.of("SERIOUS_RENT_ARREARS_GROUND8"), null))).isEmpty();
+    }
+
+    @Test
+    void shouldRequireTheDetailsOfTheOtherGroundWhenItIsChosenAsTheOnlineClaimDoes() {
+        Tenancy secure = new Tenancy("SECURE_TENANCY", null, null, null, null);
+        assertThat(underTest.validate(withGrounds(valid(), secure, "PROVIDER_OF_SOCIAL_HOUSING", List.of("OTHER"),
+                                                  " ")))
+            .containsExactly("Give details of the other ground for possession.");
+        assertThat(underTest.validate(withGrounds(valid(), secure, "PROVIDER_OF_SOCIAL_HOUSING", List.of("OTHER"),
+                                                  "x".repeat(501))))
+            .containsExactly("The details of the other ground for possession must be 500 characters or fewer.");
+        assertThat(underTest.validate(withGrounds(valid(), secure, "PROVIDER_OF_SOCIAL_HOUSING", List.of("OTHER"),
+                                                  "Illegal use of the garage"))).isEmpty();
+        assertThat(underTest.validate(withGrounds(valid(), secure, "PROVIDER_OF_SOCIAL_HOUSING",
+                                                  List.of("SECURE_RENT_ARREARS"), null))).isEmpty();
+    }
+
+    @Test
+    void shouldOfferTheWelshGroundsOfAnOccupationContract() {
+        PaperClaimReviewRequest wales = withGrounds(with(valid(), "WALES", "COMMUNITY_LANDLORD"),
+            new Tenancy(null, null, "STANDARD_CONTRACT", null, null), "COMMUNITY_LANDLORD",
+            List.of("SERIOUS_ARREARS_PERIODIC_S181", "BUILDING_WORKS"), null);
+        assertThat(underTest.validate(wales)).noneMatch(error -> error.contains("ground"));
+    }
+
+    @Test
     void shouldRequireTheArrearsToBeAnAmountWhenGiven() {
         assertThat(underTest.validate(withArrears(valid(), "1250.555")))
             .containsExactly("Enter the total arrears as an amount in pounds, for example 1250.50.");
         assertThat(underTest.validate(withArrears(valid(), null))).isEmpty();
     }
 
+    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
+
     private static PaperClaimReviewRequest valid() {
         return PaperClaimReviewServiceTest.validRequest();
     }
 
     private static PaperClaimReviewRequest with(PaperClaimReviewRequest r, String country, String type) {
-        return new PaperClaimReviewRequest(r.propertyAddress(), country, r.claimantName(), type, r.defendants(),
-                                           r.tenancy(), r.rent(), r.dailyRate(), r.arrearsTotal());
+        return copy(r, country, r.claimant(), r.additionalClaimants(), type, r.defendants(), r.tenancy(), r.rent(),
+                    r.dailyRate(), r.arrearsTotal(), r.grounds(), r.otherGroundDescription());
     }
 
-    private static PaperClaimReviewRequest withClaimant(PaperClaimReviewRequest r, String name, String type) {
-        return new PaperClaimReviewRequest(r.propertyAddress(), r.legislativeCountry(), name, type, r.defendants(),
-                                           r.tenancy(), r.rent(), r.dailyRate(), r.arrearsTotal());
+    private static PaperClaimReviewRequest withClaimant(PaperClaimReviewRequest r, Claimant claimant, String type) {
+        return copy(r, r.legislativeCountry(), claimant, r.additionalClaimants(), type, r.defendants(), r.tenancy(),
+                    r.rent(), r.dailyRate(), r.arrearsTotal(), r.grounds(), r.otherGroundDescription());
+    }
+
+    private static PaperClaimReviewRequest withAdditionalClaimants(PaperClaimReviewRequest r, List<Claimant> others) {
+        return copy(r, r.legislativeCountry(), r.claimant(), others, r.claimantType(), r.defendants(), r.tenancy(),
+                    r.rent(), r.dailyRate(), r.arrearsTotal(), r.grounds(), r.otherGroundDescription());
     }
 
     private static PaperClaimReviewRequest withDefendants(PaperClaimReviewRequest r, List<Defendant> defendants) {
-        return new PaperClaimReviewRequest(r.propertyAddress(), r.legislativeCountry(), r.claimantName(),
-                                           r.claimantType(), defendants, r.tenancy(), r.rent(), r.dailyRate(),
-                                           r.arrearsTotal());
+        return copy(r, r.legislativeCountry(), r.claimant(), r.additionalClaimants(), r.claimantType(), defendants,
+                    r.tenancy(), r.rent(), r.dailyRate(), r.arrearsTotal(), r.grounds(), r.otherGroundDescription());
     }
 
     private static PaperClaimReviewRequest withRent(PaperClaimReviewRequest r, Rent rent, DailyRate dailyRate) {
-        return new PaperClaimReviewRequest(r.propertyAddress(), r.legislativeCountry(), r.claimantName(),
-                                           r.claimantType(), r.defendants(), r.tenancy(), rent, dailyRate,
-                                           r.arrearsTotal());
+        return copy(r, r.legislativeCountry(), r.claimant(), r.additionalClaimants(), r.claimantType(),
+                    r.defendants(), r.tenancy(), rent, dailyRate, r.arrearsTotal(), r.grounds(),
+                    r.otherGroundDescription());
     }
 
     private static PaperClaimReviewRequest withTenancy(PaperClaimReviewRequest r, Tenancy tenancy) {
-        return new PaperClaimReviewRequest(r.propertyAddress(), r.legislativeCountry(), r.claimantName(),
-                                           r.claimantType(), r.defendants(), tenancy, r.rent(), r.dailyRate(),
-                                           r.arrearsTotal());
+        return copy(r, r.legislativeCountry(), r.claimant(), r.additionalClaimants(), r.claimantType(),
+                    r.defendants(), tenancy, r.rent(), r.dailyRate(), r.arrearsTotal(), r.grounds(),
+                    r.otherGroundDescription());
     }
 
     private static PaperClaimReviewRequest withArrears(PaperClaimReviewRequest r, String arrears) {
-        return new PaperClaimReviewRequest(r.propertyAddress(), r.legislativeCountry(), r.claimantName(),
-                                           r.claimantType(), r.defendants(), r.tenancy(), r.rent(), r.dailyRate(),
-                                           arrears);
+        return copy(r, r.legislativeCountry(), r.claimant(), r.additionalClaimants(), r.claimantType(),
+                    r.defendants(), r.tenancy(), r.rent(), r.dailyRate(), arrears, r.grounds(),
+                    r.otherGroundDescription());
+    }
+
+    private static PaperClaimReviewRequest withGrounds(PaperClaimReviewRequest r, Tenancy tenancy, String claimantType,
+                                                       List<String> grounds, String otherGroundDescription) {
+        return copy(r, r.legislativeCountry(), r.claimant(), r.additionalClaimants(), claimantType, r.defendants(),
+                    tenancy, r.rent(), r.dailyRate(), r.arrearsTotal(), grounds, otherGroundDescription);
+    }
+
+    private static PaperClaimReviewRequest copy(PaperClaimReviewRequest r, String country, Claimant claimant,
+                                                List<Claimant> additionalClaimants, String claimantType,
+                                                List<Defendant> defendants, Tenancy tenancy, Rent rent,
+                                                DailyRate dailyRate, String arrears, List<String> grounds,
+                                                String otherGroundDescription) {
+        return new PaperClaimReviewRequest(r.propertyAddress(), country, claimant, additionalClaimants,
+                                           claimantType, defendants, tenancy, rent, dailyRate, arrears, grounds,
+                                           otherGroundDescription);
     }
 }

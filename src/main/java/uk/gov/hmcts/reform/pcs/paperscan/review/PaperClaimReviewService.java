@@ -7,8 +7,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5Ground;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Extraction;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Field;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Page;
@@ -20,10 +24,13 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The review of a paper claim in pcs-frontend: what the review is sent, the validation and saving of the answers the
@@ -41,13 +48,14 @@ public class PaperClaimReviewService {
     /** The answers each field pre-fills, so the page can link a form input to where its value was read. */
     private static final Map<ScanField, List<String>> ANSWERS = Map.of(
         ScanField.PROPERTY_ADDRESS, List.of("propertyAddress"),
-        ScanField.CLAIMANT_NAME, List.of("claimantName"),
+        ScanField.CLAIMANT_NAME, List.of("claimant", "additionalClaimants"),
         ScanField.DEFENDANT_NAMES, List.of("defendants"),
         ScanField.TENANCY_START_DATE, List.of("tenancy.startDate"),
         ScanField.RENT_AMOUNT, List.of("rent.amount"),
         ScanField.RENT_FREQUENCY, List.of("rent.frequency"),
         ScanField.DAILY_RENT, List.of("rent.dailyCharge", "dailyRate.onForm", "dailyRate.amended"),
-        ScanField.TOTAL_ARREARS, List.of("arrearsTotal"));
+        ScanField.TOTAL_ARREARS, List.of("arrearsTotal"),
+        ScanField.POSSESSION_GROUNDS, List.of("grounds"));
 
     private final PaperScanService paperScanService;
     private final ScanPrefillService scanPrefillService;
@@ -72,7 +80,7 @@ public class PaperClaimReviewService {
         if (answers == null) {
             PCSCase prefilled = PCSCase.builder().build();
             scanPrefillService.prefill(prefilled, scan);
-            answers = answersMapper.answers(prefilled);
+            answers = claimantsRead(answersMapper.answers(prefilled), scan);
         }
 
         return new PaperClaimReviewStart(
@@ -87,7 +95,7 @@ public class PaperClaimReviewService {
                 .map(PaperClaimReviewService::field)
                 .toList(),
             answers,
-            PaperClaimOptions.all());
+            PaperClaimOptions.all(ticksRead(scan)));
     }
 
     /**
@@ -135,6 +143,30 @@ public class PaperClaimReviewService {
         }
         scanReviewService.createClaim(caseReference, scan, answersMapper.caseData(scan.answers()));
         return List.of();
+    }
+
+    private static PaperClaimReviewRequest claimantsRead(PaperClaimReviewRequest answers, PaperScanSnapshot scan) {
+        List<Claimant> claimants = scan.fields().stream()
+            .filter(read -> read.field() == ScanField.CLAIMANT_NAME && read.outcome().hasUsableValue())
+            .flatMap(read -> ScanValueParser.partyNames(read.text()).stream())
+            .map(name -> name.firstName() == null
+                ? new Claimant(Claimant.ORGANISATION, null, null, name.lastName())
+                : new Claimant(Claimant.PERSON, name.firstName(), name.lastName(), null))
+            .toList();
+        if (claimants.isEmpty()) {
+            return answers;
+        }
+        return answers.withClaimants(claimants.getFirst(),
+                                     claimants.size() > 1 ? claimants.subList(1, claimants.size()) : null);
+    }
+
+    private static Set<N5Ground> ticksRead(PaperScanSnapshot scan) {
+        return scan.fields().stream()
+            .filter(read -> read.field() == ScanField.POSSESSION_GROUNDS && read.outcome().hasUsableValue())
+            .flatMap(read -> Arrays.stream(read.text().split(ScanFieldMapper.GROUND_SEPARATOR)))
+            .map(N5Ground::fromDisplayName)
+            .flatMap(Optional::stream)
+            .collect(Collectors.toCollection(() -> EnumSet.noneOf(N5Ground.class)));
     }
 
     private static Page page(ScanPage page) {
