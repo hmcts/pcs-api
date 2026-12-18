@@ -15,6 +15,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.addcasenote.AddCaseNoteConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNoteService;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -37,13 +40,14 @@ public class AddCaseNoteTest extends BaseEventTest {
     }
 
     @Test
-    void shouldBeConfiguredForEventStates() {
-        assertConfiguredForStates(EventStates.addCaseNote());
-    }
+    void shouldBeAvailableInEveryStateExceptDraftsAndPendingDisposal() {
+        Set<State> excluded = EnumSet.of(
+            State.AWAITING_SUBMISSION_TO_HMCTS,
+            State.AWAITING_RESUBMISSION_TO_HMCTS,
+            State.PendingDisposal
+        );
 
-    @Test
-    void shouldBeConfiguredForClosedState() {
-        assertThat(configuredEvent.getPreState()).contains(State.CLOSED);
+        assertThat(configuredEvent.getPreState()).isEqualTo(EnumSet.complementOf(EnumSet.copyOf(excluded)));
     }
 
     @Test
