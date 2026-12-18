@@ -12,19 +12,16 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
@@ -479,41 +476,11 @@ public class ReasonsForPossessionWales implements CcdPageConfiguration {
             validationErrors.addAll(validateWalesGrounds(walesGrounds));
         }
 
-        boolean hasASB = hasASBSelected(caseData);
-        caseData.setShowASBQuestionsPageWales(YesOrNo.from(hasASB));
+        caseData.setShowASBQuestionsPageWales(
+            YesOrNo.from(ClaimRoutingFlags.hasAntisocialBehaviourGroundWales(caseData)));
 
         return textAreaValidationService.createValidationResponse(caseData, validationErrors);
 
-    }
-
-    private boolean hasASBSelected(PCSCase caseData) {
-
-        GroundsForPossessionWales groundsForPossessionWales =
-            Optional.ofNullable(caseData.getGroundsForPossessionWales())
-                .orElse(GroundsForPossessionWales.builder()
-                            .discretionaryGrounds(Set.of())
-                            .mandatoryGrounds(Set.of())
-                            .estateManagementGrounds(Set.of())
-                            .build());
-        var discretionaryGrounds = groundsForPossessionWales.getDiscretionaryGrounds();
-
-
-        SecureContractGroundsForPossessionWales grounds =
-            Optional.ofNullable(caseData.getSecureContractGroundsForPossessionWales())
-                .orElse(SecureContractGroundsForPossessionWales.builder()
-                            .discretionaryGrounds(Set.of())
-                            .mandatoryGrounds(Set.of())
-                            .estateManagementGrounds(Set.of())
-                            .build());
-
-        var secureDiscretionaryGrounds = grounds.getDiscretionaryGrounds();
-
-        boolean hasASBStandard = discretionaryGrounds != null
-            && discretionaryGrounds.contains(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157);
-        boolean hasASBSecure = secureDiscretionaryGrounds != null
-            && secureDiscretionaryGrounds.contains(SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157);
-
-        return hasASBStandard || hasASBSecure;
     }
 
     private List<String> validateWalesGrounds(GroundsReasonsWales grounds) {

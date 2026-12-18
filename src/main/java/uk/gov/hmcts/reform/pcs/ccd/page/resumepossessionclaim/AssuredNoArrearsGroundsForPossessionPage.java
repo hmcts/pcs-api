@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -17,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredNoArrearsPossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util.PossessionGroundsValidationUtil;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.Set;
 
@@ -78,20 +78,8 @@ public class AssuredNoArrearsGroundsForPossessionPage implements CcdPageConfigur
                 .build();
         }
 
-        boolean hasOtherMandatoryGrounds = !CollectionUtils.isEmpty(mandatoryGrounds)
-                && mandatoryGrounds.stream()
-            .anyMatch(ground -> ground
-                != AssuredMandatoryGround.SERIOUS_RENT_ARREARS_GROUND8);
-
-        boolean hasOtherDiscretionaryGrounds =  !CollectionUtils.isEmpty(discretionaryGrounds)
-                && discretionaryGrounds.stream()
-            .anyMatch(ground -> ground != AssuredDiscretionaryGround.RENT_ARREARS_GROUND10
-                && ground != AssuredDiscretionaryGround.PERSISTENT_DELAY_GROUND11);
-
-        boolean hasOtherGrounds = !CollectionUtils.isEmpty(additionalOtherGrounds);
-
-        boolean shouldShowReasonsPage = hasOtherDiscretionaryGrounds || hasOtherMandatoryGrounds || hasOtherGrounds;
-        groundsForPossession.setShowGroundReasonPage(YesOrNo.from(shouldShowReasonsPage));
+        groundsForPossession.setShowGroundReasonPage(
+            YesOrNo.from(ClaimRoutingFlags.showsAssuredNoArrearsReasonsPage(groundsForPossession)));
 
         return possessionGroundsValidationUtil.validateOtherGroundDescription(caseData,
                 groundsForPossession.getOtherGroundDescription());

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,12 +14,12 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
@@ -33,12 +34,15 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -927,8 +931,8 @@ class DraftCaseDataServiceTest {
 
     @Test
     void shouldNotAskRdProfessionalForACitizen() {
-        when(securityContextService.getCurrentUserDetails()).thenReturn(
-            UserInfo.builder().uid(USER_ID).roles(List.of(UserRole.CITIZEN.getRole())).build());
+        when(securityContextService.isCitizen()).thenReturn(true);
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
         when(draftCaseDataRepository.existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(true);
@@ -1183,4 +1187,209 @@ class DraftCaseDataServiceTest {
             .isInstanceOf(ObjectOptimisticLockingFailureException.class);
         verify(draftCaseDataRepository, times(3)).saveAndFlush(any(DraftCaseDataEntity.class));
     }
+
+    @Test
+    void shouldReturnSavedDraftJson() {
+        // Given
+        DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
+        when(draftCaseDataEntity.getCaseData()).thenReturn("draft json");
+        stubUserDraft(Optional.of(draftCaseDataEntity));
+
+        // When
+        Optional<String> json = underTest.getUnsubmittedCaseDataJson(CASE_REFERENCE, eventId);
+
+        // Then
+        assertThat(json).contains("draft json");
+    }
+
+    @Test
+    void shouldReturnNoJsonWhenThereIsNoDraft() {
+        // Given
+        stubUserDraft(Optional.empty());
+
+        // When / Then
+        assertThat(underTest.getUnsubmittedCaseDataJson(CASE_REFERENCE, eventId)).isEmpty();
+    }
+
+    private void stubUserDraft(Optional<DraftCaseDataEntity> draft) {
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+            CASE_REFERENCE, eventId, USER_ID))
+            .thenReturn(draft);
+        lenient().when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+    }
+
+
+    @Test
+    void shouldLockAndRewriteTheOrganisationsDraftWhenUpdating() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{\"a\":1}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.of(draft));
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.of(draft));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        assertThat(draft.getCaseData()).isEqualTo("{\"a\":1}!");
+        verify(draftCaseDataRepository).saveAndFlush(draft);
+    }
+
+
+
+    @Test
+    void shouldCreateTheDraftInATransactionOfItsOwnThenUpdateItWhenUpdatingAndThereIsNone() {
+        // Given
+        AtomicReference<DraftCaseDataEntity> stored = new AtomicReference<>();
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class))).thenAnswer(invocation -> {
+            stored.set(invocation.getArgument(0));
+            return stored.get();
+        });
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenAnswer(invocation -> Optional.ofNullable(stored.get()));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        assertThat(stored.get().getCaseData()).isEqualTo("{}!");
+        assertThat(stored.get().getOrganisationId()).isEqualTo(OWNER_ORGANISATION_ID);
+        assertThat(stored.get().getIdamUserId()).isEqualTo(USER_ID);
+    }
+
+    @Test
+    void shouldUpdateTheDraftAWinningFirstSaveCreatedWhenTheCreateHitsTheUniqueIndex() {
+        // Given
+        DraftCaseDataEntity winners = new DraftCaseDataEntity();
+        winners.setCaseData("{\"a\":1}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
+            .thenThrow(new DataIntegrityViolationException("draft_case_data_unique_idx"))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.of(winners));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        assertThat(winners.getCaseData()).isEqualTo("{\"a\":1}!");
+        verify(draftCaseDataRepository).saveAndFlush(winners);
+    }
+
+
+    @Test
+    void shouldTakeTheUsersAdvisoryLockBeforeCreatingAUserKeyedDraft() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        DraftCaseDataEntity created = new DraftCaseDataEntity();
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class))).thenAnswer(invocation -> {
+            DraftCaseDataEntity saved = invocation.getArgument(0);
+            created.setCaseData(saved.getCaseData());
+            return saved;
+        });
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.of(created));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json);
+
+        // Then
+        InOrder inOrder = inOrder(draftCaseDataRepository);
+        inOrder.verify(draftCaseDataRepository).lockUntilTransactionEnds(anyLong());
+        inOrder.verify(draftCaseDataRepository).saveAndFlush(any(DraftCaseDataEntity.class));
+    }
+
+    @Test
+    void shouldNotCreateAUserKeyedDraftAConcurrentFirstSaveCreatedWhileWaitingForTheLock() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        DraftCaseDataEntity winners = new DraftCaseDataEntity();
+        winners.setCaseData("{}");
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(winners));
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.of(winners));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        verify(draftCaseDataRepository, times(1)).saveAndFlush(winners);
+        assertThat(winners.getCaseData()).isEqualTo("{}!");
+    }
+
+    @Test
+    void shouldAdoptTheUsersOwnDraftIntoTheOrganisationWhenUpdating() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.of(draft));
+        when(draftCaseDataRepository.save(draft)).thenReturn(draft);
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.of(draft));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json);
+
+        // Then
+        assertThat(draft.getOrganisationId()).isEqualTo(OWNER_ORGANISATION_ID);
+    }
+
+    @Test
+    void shouldEmptyTheOrganisationsDraftInPlaceWhenResetting() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{\"noticeServed\":\"YES\"}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.of(draft));
+
+        // When
+        underTest.resetUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
+
+        // Then
+        verify(draftCaseDataRepository).saveAndFlush(draft);
+        assertThat(draft.getCaseData()).isEqualTo("{}");
+        verify(draftCaseDataRepository, never()).deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            anyLong(), any(), any());
+    }
+
+    @Test
+    void shouldNotCreateADraftWhenResettingAndThereIsNone() {
+        // Given
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.empty());
+
+        // When
+        underTest.resetUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
+
+        // Then
+        verify(draftCaseDataRepository, never()).saveAndFlush(any(DraftCaseDataEntity.class));
+    }
+
+    private void stubOrganisationOwner() {
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
+    }
+
 }

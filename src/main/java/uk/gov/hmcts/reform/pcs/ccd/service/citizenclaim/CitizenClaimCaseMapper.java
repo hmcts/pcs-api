@@ -39,7 +39,7 @@ public class CitizenClaimCaseMapper {
      * claimant who signs in.
      */
     public PCSCase toClaimCase(CitizenPossessionClaim claim, boolean wales) {
-        PCSCase.PCSCaseBuilder builder = PCSCase.builder()
+        PCSCase.PCSCaseBuilder<?, ?> builder = PCSCase.builder()
             .legislativeCountry(wales ? LegislativeCountry.WALES : LegislativeCountry.ENGLAND)
             // The legal-rep services take their private landlord paths from this answer
             .claimantTypePrivateLandlord(YesOrNo.YES)
@@ -110,7 +110,7 @@ public class CitizenClaimCaseMapper {
             .build();
     }
 
-    private static void mapDefendants(PCSCase.PCSCaseBuilder builder, List<ListValue<DefendantDetails>> items) {
+    private static void mapDefendants(PCSCase.PCSCaseBuilder<?, ?> builder, List<ListValue<DefendantDetails>> items) {
         List<DefendantDetails> defendants = items == null ? List.of() : items.stream()
             .filter(Objects::nonNull)
             .map(ListValue::getValue)
@@ -130,7 +130,8 @@ public class CitizenClaimCaseMapper {
                                       .toList());
     }
 
-    private static void mapDocuments(PCSCase.PCSCaseBuilder builder, CitizenPossessionClaim claim, boolean wales) {
+    private static void mapDocuments(
+        PCSCase.PCSCaseBuilder<?, ?> builder, CitizenPossessionClaim claim, boolean wales) {
         WelshCompliance compliance = claim.getWelshCompliance();
 
         // The written terms and the HMO licence have no document type of their own yet, so go in as other documents

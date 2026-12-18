@@ -18,8 +18,8 @@
     ]
   },
   {
-    "email": "pcs-solicitor1@test.com",
-    "id": "f6484bbb-c10e-319b-ab8d-14361a7d2a23",
+    "email": "pcs-solicitor1@example.com",
+    "id": "4a735278-ac87-3813-90da-8f707bcb312f",
     "roleAssignments": [
       {
         "roleType": "ORGANISATION",

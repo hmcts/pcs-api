@@ -11,16 +11,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util.PossessionGroundsValidationUtil;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
@@ -84,21 +80,11 @@ public class PrivateLandlordRegulatedGroundsPage implements CcdPageConfiguration
             grounds.setRegulatedOtherGroundDescription(null);
         }
 
-        boolean groundNeedingReason = Stream.concat(
-                valuesOf(grounds.getRegulatedMandatoryGrounds()).stream()
-                    .map(PrivateLandlordRegulatedMandatoryGround::getGround),
-                valuesOf(grounds.getRegulatedDiscretionaryGrounds()).stream()
-                    .map(PrivateLandlordRegulatedDiscretionaryGround::getGround))
-            .anyMatch(Objects::nonNull);
-        grounds.setShowRegulatedReasonsPage(YesOrNo.from(groundNeedingReason));
+        grounds.setShowRegulatedReasonsPage(YesOrNo.from(ClaimRoutingFlags.showsRegulatedReasonsPage(grounds)));
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
-    }
-
-    private static <T> Set<T> valuesOf(Set<T> values) {
-        return values == null ? Set.of() : values;
     }
 
 }

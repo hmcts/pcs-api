@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -248,7 +249,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Includes application evidence once the gen-app hold has passed")
     void shouldIncludeEvidenceWhenTheGenAppHoldHasPassed() {
-        enableRelease13();
         enableRelease14();
         enableBulkPrint2();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
@@ -334,7 +334,6 @@ class ClaimPackSelectorTest {
     @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
     @DisplayName("Does not send the claim pack when the claim requires translation")
     void shouldSkipClaimPackWhenTranslationRequired(LanguageUsed languageUsed) {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(languageUsed);
         pcsCase.getClaims().getFirst().setGenAppExpected(VerticalYesNo.NO);
@@ -345,7 +344,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send the claim pack when a gen app is expected")
     void shouldSkipClaimPackWhenGenAppExpected() {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
         pcsCase.getClaims().getFirst().setGenAppExpected(VerticalYesNo.YES);
@@ -356,7 +354,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send the claim pack when translation and a gen app are both required")
     void shouldSkipClaimPackWhenTranslationAndGenAppExpected() {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.WELSH);
         pcsCase.getClaims().getFirst().setGenAppExpected(VerticalYesNo.YES);
@@ -367,7 +364,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Still sends an English claim with no expected gen app when the rollout flag is on")
     void shouldStillSendEnglishClaimWhenRolloutFlagOn() {
-        enableRelease13();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
@@ -377,20 +373,8 @@ class ClaimPackSelectorTest {
     }
 
     @Test
-    @DisplayName("Sends a Welsh claim when the rollout flag is off")
-    void shouldSendWelshClaimWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        PcsCaseEntity pcsCase = readyClaimCase();
-        pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.WELSH);
-
-        assertThat(underTest.findClaimPackCandidates(pcsCase)).isNotEmpty();
-    }
-
-    @Test
     @DisplayName("Does not send the claim pack when an Active PF0026 case flag is present")
     void shouldSkipClaimPackWhenActiveCaseFlag() {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
         CaseFlagEntity flag = new CaseFlagEntity();
@@ -405,7 +389,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send the claim pack when an Active PF0026 party flag is present")
     void shouldSkipClaimPackWhenActivePartyFlag() {
-        enableRelease13();
         CasePartyFlagEntity flag = new CasePartyFlagEntity();
         flag.setDefaultStatus("Active");
         flag.setFlagRefData(FlagRefDataEntity.builder()
@@ -424,7 +407,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Still sends when PF0026 is inactive")
     void shouldSendClaimPackWhenTranslationFlagInactive() {
-        enableRelease13();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
@@ -440,7 +422,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Leaves an already sent claim pack untouched")
     void shouldLeaveAlreadySentClaimPackUntouchedWhenSkipWouldApply() {
-        enableRelease13();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID))
             .thenReturn(List.of(sent(claimant, claimForm)));
         PcsCaseEntity pcsCase = caseWith(claimForm, List.of(), List.of(claimParty(claimant, PartyRole.CLAIMANT, 1)));
@@ -450,11 +431,10 @@ class ClaimPackSelectorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+    @ValueSource(booleans = {false, true})
     @DisplayName("Release 1.4 excludes claimant from receiving claim pack without changing defendant receiving pack")
-    void shouldExcludeClaimantFromReceivingClaimPack(boolean release14Enabled, boolean release13Enabled) {
+    void shouldExcludeClaimantFromReceivingClaimPack(boolean release14Enabled) {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(release14Enabled);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(release13Enabled);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PcsCaseEntity pcsCase = readyClaimCase();
 
@@ -607,7 +587,6 @@ class ClaimPackSelectorTest {
     @DisplayName("Sends a Wales claim in English with no flag and no expected gen app "
         + "once both access-code letters exist")
     void shouldSendAWalesEnglishLanguageClaimWithBothAccessCodeLetters() {
-        enableRelease13();
         DocumentEntity englishPinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
         DocumentEntity welshPinA = welshPin(defendantA);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
@@ -623,7 +602,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send a Wales claim pack when an Active PF0026 case flag is present")
     void shouldSkipAWalesClaimPackWithAnActiveTranslationFlag() {
-        enableRelease13();
         PcsCaseEntity pcsCase = walesCaseWith(
             List.of(document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA), welshPin(defendantA)),
             claimantAnd(defendantA));
@@ -640,7 +618,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Holds a Wales claim pack while a gen app is expected")
     void shouldHoldAWalesClaimPackWhileAGenAppIsExpected() {
-        enableRelease13();
         PcsCaseEntity pcsCase = walesCaseWith(
             List.of(document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA), welshPin(defendantA)),
             claimantAnd(defendantA));
@@ -739,10 +716,6 @@ class ClaimPackSelectorTest {
         return caseWith(claimForm, List.of(pinA), List.of(
             claimParty(claimant, PartyRole.CLAIMANT, 1),
             claimParty(defendantA, PartyRole.DEFENDANT, 1)));
-    }
-
-    private void enableRelease13() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
     }
 
     private void enableRelease14() {

@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLega
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.StatementOfTruthRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.StatementOfTruthMapper;
 
@@ -162,7 +162,7 @@ class StatementOfTruthServiceTest {
         @Test
         void shouldPersistStatementOfTruthForEnforcement() {
             // Given
-            EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+            EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
             StatementOfTruthEntity statementOfTruthEntity = mock(StatementOfTruthEntity.class);
             StatementOfTruthEntity savedStatementOfTruthEntity = mock(StatementOfTruthEntity.class);
 

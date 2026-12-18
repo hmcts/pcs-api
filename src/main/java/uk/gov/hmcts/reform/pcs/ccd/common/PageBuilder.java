@@ -24,6 +24,14 @@ public class PageBuilder {
         return eventBuilder.fields().page(id, midEventCallback);
     }
 
+    /**
+     * Starts a task list section of the event: the pages added next belong to it.
+     */
+    public PageBuilder section(TaskListSectionDeclaration section) {
+        eventBuilder.fields().section(section.id(), section.title(), section.rules());
+        return this;
+    }
+
     public PageBuilder add(CcdPageConfiguration pageConfiguration) {
         pageConfiguration.addTo(this);
         return this;

@@ -5,11 +5,9 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.dto.OrganisationDetailsResponse;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -187,16 +185,11 @@ public class OrganisationService {
      * anyway.
      */
     private String resolveProfessionalUserId() {
-        if (securityContextService.isSystemUser() || currentUserIsCitizen() || !currentUserBelongsToOrganisation()) {
+        if (securityContextService.isSystemUser() || securityContextService.isCitizen()
+            || !currentUserBelongsToOrganisation()) {
             return null;
         }
         return securityContextService.getCurrentUserId();
-    }
-
-    private boolean currentUserIsCitizen() {
-        UserInfo details = securityContextService.getCurrentUserDetails();
-        return details != null && details.getRoles() != null
-            && details.getRoles().contains(UserRole.CITIZEN.getRole());
     }
 
     private boolean currentUserBelongsToOrganisation() {
