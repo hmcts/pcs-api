@@ -66,6 +66,7 @@ pcsCase:
         -
           category: WALES_SECURE_MANDATORY
           code: LANDLORD_NOTICE_S186
+          groundsTypeKey: AAA3-grounds-055
           isRentArrears: false
           reason: Fixed term ended
       claimParties:

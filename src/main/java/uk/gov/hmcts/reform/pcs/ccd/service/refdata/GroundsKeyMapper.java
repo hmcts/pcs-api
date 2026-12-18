@@ -27,6 +27,8 @@ import static java.util.Map.entry;
 public final class GroundsKeyMapper {
 
     private static final String GENERIC_OTHER_GROUND_TYPE = "AAA3-grounds-010";
+    private static final String DEMOTED_TENANCY_GROUND_TYPE = "AAA3-grounds-048";
+    private static final String INTRODUCTORY_TENANCY_GROUND_TYPE = "AAA3-grounds-049";
     private static final String ABSOLUTE_ANTISOCIAL_GROUND_TYPE = "AAA3-grounds-036";
     private static final String ESTATE_MANAGEMENT_GROUND_TYPE = "AAA3-grounds-050";
     private static final String BREACH_OF_CONTRACT_S157_GROUND_TYPE = "AAA3-grounds-051";
@@ -54,19 +56,23 @@ public final class GroundsKeyMapper {
         entry("ASSURED_DISCRETIONARY|DOMESTIC_VIOLENCE_GROUND14A", "AAA3-grounds-043"),
         entry("ASSURED_DISCRETIONARY|OFFENCE_RIOT_GROUND14ZA", "AAA3-grounds-044"),
         entry("ASSURED_DISCRETIONARY|DETERIORATION_FURNITURE_GROUND15", "AAA3-grounds-045"),
+        entry("ASSURED_DISCRETIONARY|EMPLOYEE_LANDLORD_GROUND16", "AAA3-grounds-047"),
         entry("ASSURED_DISCRETIONARY|FALSE_STATEMENT_GROUND17", "AAA3-grounds-046"),
         entry("ASSURED_OTHER|OTHER", GENERIC_OTHER_GROUND_TYPE),
 
         // England assured tenancy (private landlord journey)
+        entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_1", GENERIC_OTHER_GROUND_TYPE),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_1B", "AAA3-grounds-005"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_2", "AAA3-grounds-006"),
+        entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_2ZA", "AAA3-grounds-007"),
+        entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_2ZC", "AAA3-grounds-008"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_4", "AAA3-grounds-009"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_5", "AAA3-grounds-012"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_6", "AAA3-grounds-013"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_7", "AAA3-grounds-014"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_7A", "AAA3-grounds-015"),
         entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_7B", "AAA3-grounds-016"),
-        entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_8", "AAA3-grounds-004"),
+        entry("PRIVATE_LANDLORD_ASSURED_MANDATORY|GROUND_8", "AAA3-grounds-001"),
         entry("PRIVATE_LANDLORD_ASSURED_DISCRETIONARY|GROUND_9", "AAA3-grounds-037"),
         entry("PRIVATE_LANDLORD_ASSURED_DISCRETIONARY|GROUND_10", "AAA3-grounds-038"),
         entry("PRIVATE_LANDLORD_ASSURED_DISCRETIONARY|GROUND_11", "AAA3-grounds-039"),
@@ -102,6 +108,9 @@ public final class GroundsKeyMapper {
         entry("SECURE_OR_FLEXIBLE_OTHER|OTHER", GENERIC_OTHER_GROUND_TYPE),
 
         // Wales secure contract
+        // FAILURE_TO_GIVE_UP_POSSESSION_S170 has no key until the BA confirms whether it is section 165 (060)
+        entry("WALES_SECURE_MANDATORY|LANDLORD_NOTICE_S186", "AAA3-grounds-055"),
+        entry("WALES_SECURE_MANDATORY|FAILURE_TO_GIVE_UP_POSSESSION_S191", "AAA3-grounds-057"),
         entry("WALES_SECURE_MANDATORY|LANDLORD_NOTICE_S199", "AAA3-grounds-058"),
         entry("WALES_SECURE_DISCRETIONARY|RENT_ARREARS_S157", BREACH_OF_CONTRACT_S157_GROUND_TYPE),
         entry("WALES_SECURE_DISCRETIONARY|ANTISOCIAL_BEHAVIOUR_S157", BREACH_OF_CONTRACT_S157_GROUND_TYPE),
@@ -116,6 +125,7 @@ public final class GroundsKeyMapper {
         entry("WALES_STANDARD_OTHER_MANDATORY|SERIOUS_ARREARS_FIXED_TERM_S187", "AAA3-grounds-056"),
         entry("WALES_STANDARD_OTHER_MANDATORY|FAIL_TO_GIVE_UP_BREAK_NOTICE_S191", "AAA3-grounds-057"),
         entry("WALES_STANDARD_OTHER_MANDATORY|LANDLORD_BREAK_CLAUSE_S199", "AAA3-grounds-058"),
+        entry("WALES_STANDARD_OTHER_MANDATORY|CONVERTED_FIXED_TERM_SCH12_25B2", "AAA3-grounds-059"),
         entry("WALES_STANDARD_OTHER_DISCRETIONARY|RENT_ARREARS_S157", BREACH_OF_CONTRACT_S157_GROUND_TYPE),
         entry("WALES_STANDARD_OTHER_DISCRETIONARY|ANTISOCIAL_BEHAVIOUR_S157", BREACH_OF_CONTRACT_S157_GROUND_TYPE),
         entry("WALES_STANDARD_OTHER_DISCRETIONARY|OTHER_BREACH_OF_CONTRACT_S157", BREACH_OF_CONTRACT_S157_GROUND_TYPE),
@@ -148,7 +158,8 @@ public final class GroundsKeyMapper {
 
     /**
      * The grounds type key for a ground. The introductory/demoted/other journey is keyed by tenancy type,
-     * not code; only an OTHER tenancy is mapped (to the generic "other" ground). A section 84A condition or
+     * not code: introductory and demoted tenancies have a key of their own, and an OTHER tenancy takes the
+     * generic "other" ground. A section 84A condition or
      * an estate management ground takes its parent's type key.
      */
     public static Optional<String> groundsTypeKey(ClaimGroundCategory category, String code,
@@ -157,14 +168,25 @@ public final class GroundsKeyMapper {
             return Optional.empty();
         }
         return switch (category) {
-            case INTRODUCTORY_DEMOTED_OTHER, INTRODUCTORY_DEMOTED_OTHER_NO_GROUNDS ->
-                tenancyType == CombinedLicenceType.OTHER ? Optional.of(GENERIC_OTHER_GROUND_TYPE) : Optional.empty();
+            case INTRODUCTORY_DEMOTED_OTHER, INTRODUCTORY_DEMOTED_OTHER_NO_GROUNDS -> tenancyGroundTypeKey(tenancyType);
             case SECURE_OR_FLEXIBLE_ANTISOCIAL -> ANTISOCIAL_CONDITION_SUB_GROUNDS.containsKey(code)
                 ? Optional.of(ABSOLUTE_ANTISOCIAL_GROUND_TYPE) : Optional.empty();
             case WALES_SECURE_ESTATE_MANAGEMENT, WALES_STANDARD_OTHER_ESTATE_MANAGEMENT ->
                 ESTATE_MANAGEMENT_SUB_GROUNDS.containsKey(code)
                     ? Optional.of(ESTATE_MANAGEMENT_GROUND_TYPE) : Optional.empty();
             default -> Optional.ofNullable(TYPE_KEYS.get(category.name() + "|" + code));
+        };
+    }
+
+    private static Optional<String> tenancyGroundTypeKey(CombinedLicenceType tenancyType) {
+        if (tenancyType == null) {
+            return Optional.empty();
+        }
+        return switch (tenancyType) {
+            case INTRODUCTORY_TENANCY -> Optional.of(INTRODUCTORY_TENANCY_GROUND_TYPE);
+            case DEMOTED_TENANCY -> Optional.of(DEMOTED_TENANCY_GROUND_TYPE);
+            case OTHER -> Optional.of(GENERIC_OTHER_GROUND_TYPE);
+            default -> Optional.empty();
         };
     }
 

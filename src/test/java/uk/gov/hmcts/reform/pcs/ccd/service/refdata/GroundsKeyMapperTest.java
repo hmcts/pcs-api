@@ -20,9 +20,15 @@ class GroundsKeyMapperTest {
         assertThat(GroundsKeyMapper.groundsTypeKey(
             ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "ANTI_SOCIAL", CombinedLicenceType.OTHER))
             .contains("AAA3-grounds-010");
-        // Not an OTHER tenancy -> not in the crosswalk -> no key
         assertThat(GroundsKeyMapper.groundsTypeKey(
             ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "ANTI_SOCIAL", CombinedLicenceType.INTRODUCTORY_TENANCY))
+            .contains("AAA3-grounds-049");
+        assertThat(GroundsKeyMapper.groundsTypeKey(
+            ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER_NO_GROUNDS, "NO_GROUNDS",
+            CombinedLicenceType.DEMOTED_TENANCY))
+            .contains("AAA3-grounds-048");
+        assertThat(GroundsKeyMapper.groundsTypeKey(
+            ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "ANTI_SOCIAL", CombinedLicenceType.EXCLUDED_TENANCY))
             .isEmpty();
     }
 
@@ -58,7 +64,19 @@ class GroundsKeyMapperTest {
     void shouldMapPrivateLandlordGroundToTypeKey() {
         assertThat(GroundsKeyMapper.groundsTypeKey(
             ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_MANDATORY, "GROUND_8", CombinedLicenceType.ASSURED_TENANCY))
-            .contains("AAA3-grounds-004");
+            .contains("AAA3-grounds-001");
+    }
+
+    @Test
+    void shouldLeaveTheWalesSecureContractSection170GroundWithoutAKey() {
+        assertThat(GroundsKeyMapper.groundsTypeKey(
+            ClaimGroundCategory.WALES_SECURE_MANDATORY, "FAILURE_TO_GIVE_UP_POSSESSION_S170",
+            CombinedLicenceType.SECURE_CONTRACT))
+            .isEmpty();
+        assertThat(GroundsKeyMapper.groundsTypeKey(
+            ClaimGroundCategory.WALES_STANDARD_OTHER_MANDATORY, "CONVERTED_FIXED_TERM_SCH12_25B2",
+            CombinedLicenceType.STANDARD_CONTRACT))
+            .contains("AAA3-grounds-059");
     }
 
     @Test

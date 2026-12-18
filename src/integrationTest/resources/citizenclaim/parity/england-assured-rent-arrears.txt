@@ -59,7 +59,7 @@ pcsCase:
         -
           category: PRIVATE_LANDLORD_ASSURED_MANDATORY
           code: GROUND_8
-          groundsTypeKey: AAA3-grounds-004
+          groundsTypeKey: AAA3-grounds-001
           isRentArrears: true
       claimParties:
         -
