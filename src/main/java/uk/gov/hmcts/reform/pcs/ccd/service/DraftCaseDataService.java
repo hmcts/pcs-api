@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -43,6 +46,7 @@ public class DraftCaseDataService {
     private final DraftCaseJsonMerger draftCaseJsonMerger;
     private final SecurityContextService securityContextService;
     private final TransactionTemplate transactionTemplate;
+    private final TransactionTemplate adoptionTransaction;
 
     private static final int LAST_WRITE_WINS_ATTEMPTS = 3;
 
@@ -58,6 +62,9 @@ public class DraftCaseDataService {
         this.draftCaseJsonMerger = draftCaseJsonMerger;
         this.securityContextService = securityContextService;
         this.transactionTemplate = transactionTemplate;
+        this.adoptionTransaction = new TransactionTemplate(
+            transactionTemplate.getTransactionManager(), transactionTemplate);
+        this.adoptionTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     private String getCurrentUserId() {
@@ -91,22 +98,45 @@ public class DraftCaseDataService {
     private Optional<DraftCaseDataEntity> findDraft(long caseReference, EventId eventId, String userId,
                                                     Optional<String> organisationId) {
         return organisationId
-            .map(orgId -> draftCaseDataRepository
-                .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId)
+            .map(orgId -> findOrganisationDraft(caseReference, eventId, orgId)
                 .or(() -> adoptUserKeyedDraft(caseReference, eventId, userId, orgId)))
-            .orElseGet(() -> draftCaseDataRepository
-                .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId));
+            .orElseGet(() -> findUserKeyedDraft(caseReference, eventId, userId));
     }
 
-    /** Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. */
+    private Optional<DraftCaseDataEntity> findUserKeyedDraft(long caseReference, EventId eventId, String userId) {
+        return draftCaseDataRepository
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                caseReference, eventId, userId);
+    }
+
+    /**
+     * Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. Only the row's
+     * id is read in the caller's context, and the adoption is a single conditional update in its own
+     * transaction, so the caller never holds a stale copy and losing a race (to a colleague creating the
+     * organisation's draft, or to this user's other tab adopting) does not poison the caller's transaction.
+     * Whatever happened, the organisation's row is then read in the caller's context.
+     */
     private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
                                                               String organisationId) {
+        Optional<Integer> legacyDraftId = draftCaseDataRepository.findUserKeyedDraftId(
+            caseReference, eventId, userId);
+        if (legacyDraftId.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            adoptionTransaction.executeWithoutResult(status -> draftCaseDataRepository
+                .adoptUserKeyedDraft(legacyDraftId.get(), organisationId, Instant.now()));
+        } catch (DataIntegrityViolationException e) {
+            log.info("Adoption conflict ({}) for case {}; using the organisation's draft instead",
+                     e.getClass().getSimpleName(), caseReference);
+        }
+        return findOrganisationDraft(caseReference, eventId, organisationId);
+    }
+
+    private Optional<DraftCaseDataEntity> findOrganisationDraft(long caseReference, EventId eventId,
+                                                                String organisationId) {
         return draftCaseDataRepository
-            .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId)
-            .map(draft -> {
-                draft.setOrganisationId(organisationId);
-                return draftCaseDataRepository.save(draft);
-            });
+            .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, organisationId);
     }
 
     /** Counts a not-yet-adopted draft too, so the dashboard matches what opening will find. */
@@ -117,7 +147,8 @@ public class DraftCaseDataService {
                 .existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId))
             .orElse(false)
             || draftCaseDataRepository
-                .existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId);
+                .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                    caseReference, eventId, userId);
     }
 
     /**
@@ -471,7 +502,8 @@ public class DraftCaseDataService {
                 orgId -> draftCaseDataRepository
                     .deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId),
                 () -> draftCaseDataRepository
-                    .deleteByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId))
+                    .deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                        caseReference, eventId, userId))
         );
     }
 
@@ -538,7 +570,7 @@ public class DraftCaseDataService {
         return newDraft;
     }
 
-    /** Org identifies the draft when present; idamUserId always records who last touched it. */
+    /** Org identifies the draft when present; idamUserId always records its creator. */
     private DraftCaseDataEntity createNewDraft(long caseReference, EventId eventId, String userId, String caseData,
                                                Optional<String> organisationId) {
         DraftCaseDataEntity newDraft = createNewDraft(caseReference, eventId, userId, caseData);
