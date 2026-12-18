@@ -32,8 +32,8 @@ public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
                  message.getCaseRef());
 
         if (isListedAndFixed(message) && hasRequestVersion(message, hearing)) {
-            // A repeated LISTED message carries the same request version, so while the first one's task is waiting
-            // the scheduler does not schedule another.
+            // A repeated or relisted LISTED message can carry the same request version: while that version's task is
+            // waiting, the scheduler gives it this listing instead of scheduling another.
             hmcHearingNoticeScheduler.schedule(HmcHearingNoticeTaskData.from(message, hearing));
         }
     }

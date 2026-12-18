@@ -22,6 +22,7 @@ class HmcHearingNoticeTaskDataTest {
 
     private static final String CASE_REF = "1234567890123456";
     private static final String HEARING_ID = "2000000123";
+    private static final LocalDateTime RECEIVED = LocalDateTime.of(2026, 12, 18, 9, 56, 30);
     private static final LocalDateTime DAY_ONE_START = LocalDateTime.of(2027, 1, 11, 10, 0);
     private static final LocalDateTime DAY_TWO_START = LocalDateTime.of(2027, 1, 12, 14, 0);
 
@@ -83,6 +84,7 @@ class HmcHearingNoticeTaskDataTest {
 
         // then
         assertThat(data.getRequestVersion()).isEqualTo(2);
+        assertThat(data.getReceivedDateTime()).isEqualTo(RECEIVED);
         assertThat(data.getHearingTypeKey()).isEqualTo("AAA3-FPH");
         assertThat(data.getHearingChannelKeys()).containsExactly("INTER");
         assertThat(data.getHearingPriority()).isEqualTo("Standard");
@@ -104,6 +106,7 @@ class HmcHearingNoticeTaskDataTest {
 
         // then
         assertThat(data.getRequestVersion()).isNull();
+        assertThat(data.getReceivedDateTime()).isNull();
         assertThat(data.getHearingDays()).isEmpty();
         assertThat(data.getHearingTypeKey()).isNull();
         assertThat(data.getHearingChannelKeys()).isEmpty();
@@ -207,6 +210,7 @@ class HmcHearingNoticeTaskDataTest {
         details.setHearingPriorityType("Standard");
         HearingListingResponse hearingResponse = new HearingListingResponse();
         hearingResponse.setRequestVersion(2);
+        hearingResponse.setReceivedDateTime(RECEIVED);
         hearingResponse.setHearingDaySchedule(Arrays.asList(days));
         GetHearingResponse hearing = new GetHearingResponse();
         hearing.setRequestDetails(requestDetails);

@@ -23,8 +23,9 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
  * Payload for the HMC hearing notice db-scheduler task: the notification-relevant details of a hearing that List
  * Assist has listed. The case and hearing IDs come from HMC's subscription message; everything else comes from HMC's
  * GET /hearing/{id} reply. The hearing days are every listed day with a start time, earliest first, each with its
- * date, time, duration and venue. The request version goes up each time the hearing request is amended. Times are
- * UTC, as HMC sends them.
+ * date, time, duration and venue. The request version goes up each time the hearing request is amended. List
+ * Assist can relist a hearing without a new request version, so the time HMC received the listing tells one listing
+ * of a request version from another. Times are UTC, as HMC sends them.
  *
  * <p>Any field HMC left out is null or an empty list here; the task checks for missing mandatory data when it runs.
  */
@@ -36,6 +37,7 @@ public class HmcHearingNoticeTaskData {
     private final long caseReference;
     private final String hmcHearingId;
     private final Integer requestVersion;
+    private final LocalDateTime receivedDateTime;
     private final List<HearingDay> hearingDays;
     private final String hearingTypeKey;
     private final List<String> hearingChannelKeys;
@@ -61,6 +63,8 @@ public class HmcHearingNoticeTaskData {
 
         return HmcHearingNoticeTaskData.builder()
             .requestVersion(requestVersionNumber(hearing))
+            .receivedDateTime(hearing.getHearingResponse() == null
+                                  ? null : hearing.getHearingResponse().getReceivedDateTime())
             .hearingDays(hearingDays(hearing))
             .hearingTypeKey(details.getHearingType())
             .hearingChannelKeys(details.getHearingChannels() == null ? List.of() : details.getHearingChannels())
