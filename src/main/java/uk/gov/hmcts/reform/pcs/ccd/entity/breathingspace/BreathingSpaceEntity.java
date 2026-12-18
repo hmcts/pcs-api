@@ -56,4 +56,7 @@ public class BreathingSpaceEntity {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @Column(name = "lifted_at")
+    private Instant liftedAt;
 }
