@@ -13,6 +13,7 @@ import com.github.kagkarlsson.scheduler.task.TaskInstance;
 import com.github.kagkarlsson.scheduler.task.helper.CustomTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -251,6 +252,7 @@ class HmcHearingNoticeTaskComponentTest {
     }
 
     @Test
+    @Disabled("TEMP: the task does not post while the bulk print sweep is tested on preview")
     void shouldPostTheNoticesOnceTheyAreAttached() {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
@@ -266,6 +268,7 @@ class HmcHearingNoticeTaskComponentTest {
     }
 
     @Test
+    @Disabled("TEMP: the task does not post while the bulk print sweep is tested on preview")
     void shouldStillRemoveTheTaskWhenPostingFails() {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());

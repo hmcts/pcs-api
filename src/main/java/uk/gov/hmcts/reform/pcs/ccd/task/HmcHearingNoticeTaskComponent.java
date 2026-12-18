@@ -164,7 +164,8 @@ public class HmcHearingNoticeTaskComponent {
         log.info("Hearing notice task {} running for hearing {} request version {} on case {}", taskInstance.getId(),
                  data.getHmcHearingId(), data.getRequestVersion(), data.getCaseReference());
         hearingNoticeService.generateAndAttach(data);
-        postNotices(data);
+        // TEMP: not posted here so the bulk print sweep can be tested on preview. Revert before merge.
+        // postNotices(data);
         return new CompletionHandler.OnCompleteRemove<>();
     }
 
