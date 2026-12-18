@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.functional.config.TestConstants;
@@ -70,17 +71,6 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
         apiSteps.checkStatusCode(200);
         apiSteps.theResponseBodyMatchesTheExpectedResponse(
             "/responses/createPossessionClaim-submitEventCallbackResponse.json");
-
-        String caseData = "case_details.case_data.";
-        apiSteps.theResponseBodyStringMatches(caseData + "resumePossessionClaimTaskListShown", "^Yes$");
-        apiSteps.theResponseBodyStringMatches(caseData + "aboutYouStatus", "^AVAILABLE$");
-        apiSteps.theResponseBodyStringMatches(
-            caseData + "aboutYouEntryPage", "^(claimMadeForPage|claimantInformation)$");
-        // Every section other than About you waits for it, and Proof of rent arrears does not apply yet
-        for (String section : List.of("defendants", "tenancyAndGrounds", "notice", "circumstances",
-                                      "uploadDocuments", "checkAndSubmit")) {
-            apiSteps.theResponseBodyStringMatches(caseData + section + "Status", "^NOT_AVAILABLE_YET$");
-        }
     }
 
     @Title("resumePossessionClaim start event callback test - returns 200")
@@ -122,5 +112,36 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
         apiSteps.checkStatusCode(200);
         apiSteps.theResponseBodyMatchesTheExpectedResponse(
             "/responses/resumePossessionClaim-submitEventCallbackResponse.json");
+    }
+
+    @Title("createPossessionClaim submit event callback shows the legal rep task list - returns 200")
+    @Order(5)
+    @Test
+    @EnabledIfEnvironmentVariable(named = "LEGAL_REP_TASK_LIST_ENABLED", matches = "true")
+    void createPossessionClaimSubmitEventCallbackShowsTaskListTest() {
+        String requestBody = PayloadLoader.load(
+            "/payloads/createPossessionClaim-submitEventCallbackRequest.json",
+            Map.of("caseTypeId", caseType, "caseId", CcdCaseReferenceGenerator.generateRandomCaseReference())
+        );
+
+        apiSteps.requestIsPreparedWithAppropriateValues();
+        apiSteps.theRequestContainsValidServiceToken(TestConstants.PCS_API);
+        apiSteps.theRequestContainsValidIdamToken(PcsIdamTokenClient.UserType.solicitorUser);
+        apiSteps.theRequestContainsIdempotencyKeyHeader();
+        apiSteps.theRequestContainsTheQueryParameter("eventId", "createPossessionClaim");
+        apiSteps.theRequestContainsBody(requestBody);
+        apiSteps.callIsSubmittedToTheEndpoint("SubmitEventCallback", "POST");
+        apiSteps.checkStatusCode(200);
+
+        String caseData = "case_details.case_data.";
+        apiSteps.theResponseBodyStringMatches(caseData + "resumePossessionClaimTaskListShown", "^Yes$");
+        apiSteps.theResponseBodyStringMatches(caseData + "aboutYouStatus", "^AVAILABLE$");
+        apiSteps.theResponseBodyStringMatches(
+            caseData + "aboutYouEntryPage", "^(claimMadeForPage|claimantInformation)$");
+        // Every section other than About you waits for it, and Proof of rent arrears does not apply yet
+        for (String section : List.of("defendants", "tenancyAndGrounds", "notice", "circumstances",
+                                      "uploadDocuments", "checkAndSubmit")) {
+            apiSteps.theResponseBodyStringMatches(caseData + section + "Status", "^NOT_AVAILABLE_YET$");
+        }
     }
 }
