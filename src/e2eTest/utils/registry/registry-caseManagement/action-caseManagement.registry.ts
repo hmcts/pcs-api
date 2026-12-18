@@ -157,6 +157,14 @@ export class ActionCMRegistry {
     ['previousRecordWarrantOutcome', new CaseManagementAction()],
     ['cancelRecordWarrantOutcome', new CaseManagementAction()],
     ['confirmRecordWarrantOutcome', new CaseManagementAction()],
+    ['enterBreathingSpaceAPI', new CreateCaseAPIAction()],
+    ['validateAddBailiffNoteOnLoad', new CaseManagementAction()],
+    ['errorValidationAddBailiffNote', new ErrorValidationAction()],
+    ['addBailiffNote', new CaseManagementAction()],
+    ['confirmAddBailiffNote', new CaseManagementAction()],
+    ['cancelAddBailiffNote', new CaseManagementAction()],
+    ['validateBailiffNotes', new CaseManagementAction()],
+    ['validateNoBailiffNotes', new CaseManagementAction()],
       ]);
 
   static getAction(actionName: string): IAction {

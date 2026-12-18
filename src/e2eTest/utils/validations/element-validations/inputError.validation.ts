@@ -2,6 +2,7 @@ import { Page, expect, Locator } from '@playwright/test';
 import { IValidation, validationData } from '../../interfaces/validation.interface';
 import { anyOf, waitForInteractive } from '@utils/common/locator.utils';
 import { MEDIUM_TIMEOUT } from '../../../playwright.config';
+import { escapeForRegex } from '@utils/common/string.utils';
 
 export class InputErrorValidation implements IValidation {
   async validate(page: Page, validation: string, fieldName: string, data: validationData): Promise<void> {
@@ -12,7 +13,8 @@ export class InputErrorValidation implements IValidation {
       // Bounded for the same reason as errorMessage: this runs inside 60s `toPass` loops
       // alongside a click that can take the full 40s actionTimeout, so the 30s global
       // default made the wrapper's budget unachievable. See error-message.validation.ts.
-      await expect(valueLocator).toHaveText(String(data), { timeout: MEDIUM_TIMEOUT });
+      // GOV.UK error messages start with a visually hidden "Error:"; CCD ones don't.
+      await expect(valueLocator).toHaveText(new RegExp(`^\\s*(Error:\\s*)?${escapeForRegex(String(data))}\\s*$`), { timeout: MEDIUM_TIMEOUT });
     } else {
       const value = await valueLocator.textContent();
       if (!value?.trim()) {
@@ -34,6 +36,14 @@ export class InputErrorValidation implements IValidation {
 
       page.locator(
         `//label[normalize-space()="${fieldName}"]/ancestor::fieldset[1]//span[contains(@class,'error-message')]`
+      ),
+      // GOV.UK fieldset (pcs-frontend radios and date/time groups): <p class="govuk-error-message"> under the legend
+      page.locator(
+        `//fieldset[legend[normalize-space()="${fieldName}"]]//*[contains(@class,'govuk-error-message')]`
+      ),
+      // GOV.UK labelled field (pcs-frontend textareas and inputs): <p class="govuk-error-message"> in the same form group
+      page.locator(
+        `//label[normalize-space()="${fieldName}"]/ancestor::div[contains(@class,'govuk-form-group')][1]//*[contains(@class,'govuk-error-message')]`
       ),
     ];
 

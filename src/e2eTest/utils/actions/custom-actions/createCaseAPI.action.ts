@@ -26,6 +26,7 @@ import { user } from '@data/user-data';
 import { caseNumber } from './createCase.action';
 import { performAction } from '@utils/controller';
 import { fetchCurrentUserTokenApiData } from '@data/api-data/fetchCurrentUser.api.data';
+import { enterBreathingSpaceApiData } from '@data/api-data/enterBreathingSpace.api.data';
 import { formatDateTimeBST } from '@utils/common/string.utils';
 import { resolveLdFlagged } from './launchDarkly.action';
 import { IdamUtils } from '@hmcts/playwright-common';
@@ -65,6 +66,7 @@ export class CreateCaseAPIAction implements IAction {
       ['midEventRespondPossessionClaimCitizenAPI', () => this.midEventRespondPossessionClaimCitizenAPI(fieldName as actionRecord)],
       ['submitPossessionClaimResponseCitizenAPI', () => this.submitPossessionClaimResponseCitizenAPI()],
       ['updateCaseStateAPI', () => this.updateCaseStateAPI(fieldName as actionRecord)],
+      ['enterBreathingSpaceAPI', () => this.enterBreathingSpaceAPI()],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -1066,6 +1068,31 @@ export class CreateCaseAPIAction implements IAction {
       throw new Error(`Case State Change failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }
+
+  // Enters a Standard breathing space as the hearing centre admin (the user the breathing space UI spec uses; the plain
+  // caseworker account gets "No case type found" from CCD). pcs-api then moves a paid warrant from CASE_PROGRESSION to
+  // BREATHING_SPACE, a state in which bailiff events such as "Add a bailiff note" are available.
+  private async enterBreathingSpaceAPI(): Promise<void> {
+    await this.getAccessToken(user.hearingCenterAdmin.email as string, user.hearingCenterAdmin.password as string);
+    const breathingSpaceApi = Axios.create(enterBreathingSpaceApiData.enterBreathingSpaceApiInstance());
+    try {
+      const eventToken = (await this.apiRetry(() =>
+        breathingSpaceApi.get(enterBreathingSpaceApiData.enterBreathingSpaceEventTokenApiEndPoint()))).data.token;
+      // Not retried: a retried submit could enter breathing space twice.
+      const response = await breathingSpaceApi.post(enterBreathingSpaceApiData.enterBreathingSpaceApiEndPoint(), {
+        data: enterBreathingSpaceApiData.enterStandardBreathingSpacePayload(),
+        event: { id: enterBreathingSpaceApiData.enterBreathingSpaceEventName },
+        event_token: eventToken,
+      });
+      console.log(`\n✅ ENTER BREATHING SPACE SUCCESSFUL WITH STATUS: ${response.status}`);
+    } catch (error: any) {
+      const status = error?.response?.status;
+      const responseBody = error?.response?.data;
+      console.error('Full response body:', JSON.stringify(responseBody, null, 2));
+      throw new Error(`Enter breathing space failed with status ${status}. Response received is ${responseBody?.message}`);
+    }
+  }
+
   private async sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
   }

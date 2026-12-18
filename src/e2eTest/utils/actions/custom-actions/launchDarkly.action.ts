@@ -9,6 +9,7 @@ export const LD_FLAGS = {
   CASE_BUNDLE_VIEW: "case-bundle-view-enabled",
   MAKE_AN_ORDER: "make-order-enabled",
   RELEASE_1_4: "release-1.4-enabled",
+  ASSESS_RISK_LEVEL: "assess-risk-level-enabled",
 } as const;
 
 let ldClient: LaunchDarkly.LDClient | null = null;
