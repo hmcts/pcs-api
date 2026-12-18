@@ -32,6 +32,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_L
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.EVICTION_SCHEDULING;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
@@ -56,7 +57,8 @@ class FeatureFlagViewTest {
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
         Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled),
-        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled)
+        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled),
+        Map.entry(EVICTION_SCHEDULING, FeatureFlags::getEvictionSchedulingEnabled)
     );
 
     @Mock

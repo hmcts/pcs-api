@@ -1,16 +1,28 @@
-import { Page } from '@playwright/test';
-import { performAction } from '@utils/controller-caseManagement';
-import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';
+import {Page} from '@playwright/test';
+import {performAction} from '@utils/controller-caseManagement';
+import {actionData, actionRecord, IAction} from '@utils/interfaces/action.interface';
 import {
-  addHearing, cancelHearing,
-  addReviewDates, changeCaseState, enterGenappApplication, enterGenAppapplicationFee,
-  enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
-  enterGenAppUploadGeneralApplication, addJudicialNotes, sendAndReplyMessage, recordWarrantReturn,
-  decideEnforcement
+  addHearing,
+  addJudicialNotes,
+  addReviewDates,
+  cancelHearing,
+  changeCaseState,
+  decideEnforcement,
+  enterGenappApplication,
+  enterGenAppapplicationFee,
+  enterGenAppConsentAndNotice,
+  enterGenAppHearingDate,
+  enterGenAppUploadGeneralApplication,
+  manageHearing,
+  recordWarrantReturn,
+  selectDocument,
+  sendAndReplyMessage,
+  scheduleEviction,
+  uploadADocument
 } from '@data/page-data-figma/page-data-caseManagement-figma';
-import { allPartyDetails } from './caseManagement.action';
-import { CaseManagementCommonUtils } from './caseManagementUtils.action';
-import { defendantUserDetails } from '../createCaseAPI.action';
+import {allPartyDetails} from './caseManagement.action';
+import {CaseManagementCommonUtils} from './caseManagementUtils.action';
+import {defendantUserDetails} from '../createCaseAPI.action';
 
 export class ErrorValidationAction implements IAction {
   async execute(page: Page, action: string, errorFlag: string | actionRecord, roles?: actionData): Promise<void> {
@@ -32,6 +44,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationSendReplyMessages', () => this.errorValidationSendReplyMessages(errorFlag as string)],
       ['errorValidationRecordWarrantReturn', () => this.errorValidationRecordWarrantReturn(errorFlag as string)],
       ['errorValidationDecideEnforcementPage', () => this.errorValidationDecideEnforcementPage(errorFlag as string)],
+      ['errorValidationScheduleEviction', () => this.errorValidationScheduleEviction(errorFlag as string)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -310,7 +323,6 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
-
   private async errorValidationManageHearing(validationReq: string) {
     if (validationReq === 'YES') {
       await performAction('inputErrorValidation', {
@@ -436,6 +448,22 @@ export class ErrorValidationAction implements IAction {
         drpDownQuestion: recordWarrantReturn.returnSelectLabel,
         option: recordWarrantReturn.returnInterimHiddenOption,
         button: recordWarrantReturn.continueButton
+      });
+    }
+  }
+  private async errorValidationScheduleEviction(validationReq: string) {
+    if (validationReq === 'YES') {
+      await performAction('inputErrorValidation', {
+        validationType: scheduleEviction.errorValidationType.one,
+        inputArray: scheduleEviction.errorValidationField.errorDateTimeField,
+        header: scheduleEviction.thereIsAProblemErrorMessageHeader,
+        question: scheduleEviction.whenDoYouWantToScheduleQuestion,
+        label1: scheduleEviction.dayTextLabel,
+        label2: scheduleEviction.monthTextLabel,
+        label3: scheduleEviction.yearTextLabel,
+        label4: scheduleEviction.hourTextLabel,
+        label5: scheduleEviction.minuteTextLabel,
+        button: scheduleEviction.continueButton
       });
     }
   }

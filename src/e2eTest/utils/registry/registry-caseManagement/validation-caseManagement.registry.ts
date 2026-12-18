@@ -25,6 +25,7 @@ export class ValidationRegistry {
     ['elementToBeVisible', new VisibilityValidation()],
     ['elementNotToBeVisible', new VisibilityValidation()],
     ['waitUntilElementDisappears', new VisibilityValidation()],
+    ['buttonToBeDisabled', new VisibilityValidation()],
     ['autoValidatePageContent', new PageContentValidation()],
     ['inputError', new InputErrorValidation()],
     ['validateRadioButtonValues', new ValidatePrePopulatedValues()],

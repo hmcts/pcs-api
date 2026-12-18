@@ -144,6 +144,7 @@ final class AccessGrants {
         grants.putAll(DEFENDANT_SOLICITOR, Permission.CR);
         grants.putAll(GA_DEFENDANT_SOLICITOR, Permission.CR);
         addReadAccess(grants, INTERNAL_READ_ROLES);
+        addReadAccess(grants, BAILIFF_ADMIN);
         grants.putAll(new InternalDocumentMoveAccess().getGrants());
         return grants;
     }

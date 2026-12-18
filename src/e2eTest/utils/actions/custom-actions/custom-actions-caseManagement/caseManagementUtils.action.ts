@@ -229,4 +229,34 @@ export class CaseManagementCommonUtils {
         `${baseName} GA${index + 1} - ${party} ${index + 1}${extension}`
     );
   }
+
+  /**
+   * An eviction date and time minutesFromNow from now, in UK time (the zone pcs-frontend reads the answers in),
+   * with the values to type into the Day, Month, Year, Hour and Minute fields and the two ways the journey shows it:
+   * on Check your answers (e.g. "25 Jun 2027, 4:20:00 PM") and on the confirmation (e.g. "Friday 25 June 2027 at 16:20pm").
+   */
+  public static getScheduledEvictionDateTime(minutesFromNow: number): {
+    day: string; month: string; year: string; hour: string; minute: string; cyaDisplay: string; confirmationDisplay: string;
+  } {
+    const date = new Date(Date.now() + minutesFromNow * 60 * 1000);
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(date).map(part => [part.type, part.value])
+    );
+    const monthNumber = String(Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' }).format(date)));
+    const hour24 = Number(parts.hour);
+    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    const amPm = hour24 < 12 ? 'am' : 'pm';
+    return {
+      day: String(Number(parts.day)),
+      month: monthNumber,
+      year: parts.year,
+      hour: parts.hour,
+      minute: parts.minute,
+      cyaDisplay: `${Number(parts.day)} ${parts.month.slice(0, 3)} ${parts.year}, ${hour12}:${parts.minute} ${amPm.toUpperCase()}`,
+      confirmationDisplay: `${parts.weekday} ${Number(parts.day)} ${parts.month} ${parts.year} at ${parts.hour}:${parts.minute}${amPm}`,
+    };
+  }
 }

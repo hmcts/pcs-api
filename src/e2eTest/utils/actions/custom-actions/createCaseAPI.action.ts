@@ -20,7 +20,8 @@ import {
   submitPossessionClaimResponseApiDataForLR,
   respondPossessionClaimCitizenApiData,
   updateCaseStateApiData,
-  updateCaseStateEventTokenApiData
+  updateCaseStateEventTokenApiData,
+  scheduleEvictionApiData
 } from '@data/api-data';
 import { user } from '@data/user-data';
 import { caseNumber } from './createCase.action';
@@ -65,6 +66,7 @@ export class CreateCaseAPIAction implements IAction {
       ['midEventRespondPossessionClaimCitizenAPI', () => this.midEventRespondPossessionClaimCitizenAPI(fieldName as actionRecord)],
       ['submitPossessionClaimResponseCitizenAPI', () => this.submitPossessionClaimResponseCitizenAPI()],
       ['updateCaseStateAPI', () => this.updateCaseStateAPI(fieldName as actionRecord)],
+      ['moveWarrantToAwaitingSchedulingAPI', () => this.moveWarrantToAwaitingSchedulingAPI()],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -998,6 +1000,32 @@ export class CreateCaseAPIAction implements IAction {
       `Counterclaim payment accepted but the case did not change within ${timeoutMs}ms ` +
       `(last_modified stayed ${current}).`
     );
+  }
+
+  /**
+   * Moves the case's paid warrant to AWAITING_SCHEDULING, so the Schedule eviction event is available.
+   * The warrant reaches CASE_PROGRESSION once its fee is paid, which can lag the payment update, so a 404
+   * (no paid warrant yet) is retried until the deadline.
+   */
+  private async moveWarrantToAwaitingSchedulingAPI(): Promise<void> {
+    const scheduleEvictionApi = Axios.create(scheduleEvictionApiData.scheduleEvictionApiInstance());
+    const deadline = Date.now() + LONG_TIMEOUT;
+    for (;;) {
+      try {
+        const response = await this.apiRetry(() =>
+          scheduleEvictionApi.post(scheduleEvictionApiData.moveWarrantToAwaitingSchedulingApiEndPoint()));
+        console.log(`\n✅ WARRANT ${response.data} MOVED TO AWAITING_SCHEDULING WITH STATUS: ${response.status}`);
+        return;
+      } catch (error: any) {
+        const status = error?.response?.status;
+        if (status === 404 && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, SHORT_TIMEOUT));
+          continue;
+        }
+        throw new Error(`Moving the warrant to AWAITING_SCHEDULING failed with status ${status ?? '<none>'}`
+          + `${status === 404 ? ': the case has no paid warrant in CASE_PROGRESSION' : ''}. ${error}`);
+      }
+    }
   }
 
   private async apiRetry<T>(

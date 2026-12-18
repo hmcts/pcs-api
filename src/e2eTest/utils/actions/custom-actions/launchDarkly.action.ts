@@ -4,10 +4,11 @@ import { Page, test } from "@playwright/test";
 import { IAction, actionData } from "../../interfaces";
 
 export const LD_FLAGS = {
-  BAILIFF_MANAGEMENT: "bailiff-management-enabled",
-  RECORD_WARRANT_RETURN: "record-warrant-return-enabled",
-  CASE_BUNDLE_VIEW: "case-bundle-view-enabled",
-  MAKE_AN_ORDER: "make-order-enabled",
+  BAILIFF_MANAGEMENT: 'bailiff-management-enabled',
+  RECORD_WARRANT_RETURN: 'record-warrant-return-enabled',
+  EVICTION_SCHEDULING: 'eviction-scheduling-enabled',
+  CASE_BUNDLE_VIEW: 'case-bundle-view-enabled',
+  MAKE_AN_ORDER: 'make-order-enabled',
   RELEASE_1_4: "release-1.4-enabled",
 } as const;
 

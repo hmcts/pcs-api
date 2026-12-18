@@ -13,7 +13,8 @@ export class VisibilityValidation implements IValidation {
     const validationsMap = new Map<string, () => Promise<void>>([
       ['elementToBeVisible', () => this.elementToBeVisible(element)],
       ['elementNotToBeVisible', () => this.elementNotToBeVisible(elements)],
-      ['waitUntilElementDisappears', () => this.waitUntilElementDisappears(element)]
+      ['waitUntilElementDisappears', () => this.waitUntilElementDisappears(element)],
+      ['buttonToBeDisabled', () => this.buttonToBeDisabled(page, fieldName)]
     ]);
     const validationToPerform = validationsMap.get(validation);
     if (!validationToPerform) throw new Error(`No action found for '${validation}'`);
@@ -28,6 +29,15 @@ export class VisibilityValidation implements IValidation {
     for (const element of elements) {
       await expect(element).not.toBeVisible();
     }
+  }
+
+  /**
+   * The visible button named exactly fieldName is shown but disabled (e.g. Previous on the first page of an event).
+   */
+  private async buttonToBeDisabled(page: Page, fieldName: string): Promise<void> {
+    const button = page.getByRole('button', { name: fieldName, exact: true }).filter({ visible: true });
+    await expect(button).toBeVisible();
+    await expect(button).toBeDisabled();
   }
 
   /**
