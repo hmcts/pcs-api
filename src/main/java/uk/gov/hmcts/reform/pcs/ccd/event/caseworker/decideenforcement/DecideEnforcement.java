@@ -162,7 +162,8 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         return summary;
     }
 
-    private static String formatAcceptRejectSummary(EnforcementDecision enforcementDecision, String applicationTypeLabel) {
+    private static String formatAcceptRejectSummary(EnforcementDecision enforcementDecision,
+                                                    String applicationTypeLabel) {
         String decisionLabel = Optional.ofNullable(enforcementDecision.getAcceptReject())
             .map(AcceptReject::getLabel)
             .orElse("not recorded");
