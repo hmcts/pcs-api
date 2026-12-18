@@ -22,8 +22,8 @@ import java.util.Set;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep.SUBMIT_AND_PAY_NOW;
 
 /**
- * What PCS adds to the make a claim task list. Only legal representatives work through it; everyone else keeps the
- * journey they had.
+ * What PCS adds to the make a claim task list. Only legal representatives it is switched on for work through it;
+ * everyone else keeps the journey they had.
  */
 @Component
 @RequiredArgsConstructor
@@ -50,11 +50,13 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
 
     /**
      * Whether the current user works through the task list, which is the one rule for everything that differs
-     * between them and everyone else. A request with no PCS user, such as a read by a service, does not.
+     * between them and everyone else. A request with no PCS user, such as a read by a service, does not, and the
+     * flag is only evaluated for a legal representative.
      */
     public boolean usesTaskList() {
         try {
-            return securityContextService.isLegalRepresentative();
+            return securityContextService.isLegalRepresentative()
+                && featureToggleService.isEnabled(FeatureFlag.MAKE_A_CLAIM_LEGAL_REP_TASK_LIST);
         } catch (SecurityContextException e) {
             return false;
         }

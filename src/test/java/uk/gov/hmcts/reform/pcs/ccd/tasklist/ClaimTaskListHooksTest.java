@@ -54,15 +54,25 @@ class ClaimTaskListHooksTest {
     }
 
     @Test
-    void shouldUseTheTaskListForLegalRepresentatives() {
+    void shouldUseTheTaskListForLegalRepresentativesWhenTheFlagIsOn() {
         when(securityContextService.isLegalRepresentative()).thenReturn(true);
+        taskListFlag(true);
 
         assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isTrue();
     }
 
     @Test
-    void shouldLeaveEveryoneElseOutOfTheTaskList() {
+    void shouldLeaveLegalRepresentativesOutOfTheTaskListWhenTheFlagIsOff() {
+        when(securityContextService.isLegalRepresentative()).thenReturn(true);
+        taskListFlag(false);
+
+        assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isFalse();
+    }
+
+    @Test
+    void shouldLeaveEveryoneElseOutOfTheTaskListWhenTheFlagIsOn() {
         when(securityContextService.isLegalRepresentative()).thenReturn(false);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.MAKE_A_CLAIM_LEGAL_REP_TASK_LIST)).thenReturn(true);
 
         assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isFalse();
     }
@@ -160,6 +170,10 @@ class ClaimTaskListHooksTest {
         when(summaryFormats.format(field, value)).thenReturn(Optional.of("£123.45"));
 
         assertThat(underTest.formatSummaryValue(field, value)).contains("£123.45");
+    }
+
+    private void taskListFlag(boolean on) {
+        when(featureToggleService.isEnabled(FeatureFlag.MAKE_A_CLAIM_LEGAL_REP_TASK_LIST)).thenReturn(on);
     }
 
     private void privateLandlordJourney(boolean on) {
