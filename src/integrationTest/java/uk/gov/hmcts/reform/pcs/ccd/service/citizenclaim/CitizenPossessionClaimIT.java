@@ -436,12 +436,14 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(saved.getData().getCitizenPossessionClaim().getSaveForLater()).isNull();
         assertThat(draftJson(caseReference).at("/citizenPossessionClaim/saveForLater").isMissingNode()).isTrue();
         assertThat(emailsTo(email)).singleElement().satisfies(sent -> {
-            assertThat(sent.getTemplateId()).isEqualTo("477919e2-30c3-41fb-9b05-e6f11a43e407");
-            assertThat(sent.getPersonalisation()).containsOnly(
-                Map.entry("toLineClaimantName", "Jane Landlord"),
-                Map.entry("caseNumber", NotificationPersonalisationFactory.formatCaseReference(
-                    Long.toString(caseReference))),
-                Map.entry("caseName", "Jane Landlord vs Tom Tenant and Persons unknown"));
+            assertThat(sent.getTemplateId()).isEqualTo("e27d1d5d-0e5c-4db3-934f-220789d1c309");
+            assertThat(sent.getPersonalisation()).containsEntry("subject", "Claim saved as a draft");
+            assertThat((String) sent.getPersonalisation().get("emailContent"))
+                .startsWith("Dear Jane Landlord")
+                .contains("Case number: " + NotificationPersonalisationFactory.formatCaseReference(
+                    Long.toString(caseReference)))
+                .contains("Case name: Jane Landlord vs Tom Tenant and Persons unknown")
+                .contains("Your possession claim has been saved as a draft.");
         });
     }
 

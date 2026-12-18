@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
 public class FeePaymentNotificationService {
 
     private final NotificationService notificationService;
+    private final PrivateLandlordClaimEmailService privateLandlordClaimEmailService;
     private final FeePaymentRepository feePaymentRepository;
 
     @Transactional
@@ -25,7 +26,11 @@ public class FeePaymentNotificationService {
         log.info("Sending claimant paid case issued notification for fee payment: {}", feePaymentId);
 
         ClaimEntity claimEntity = feePayment.getClaim();
-        notificationService.sendClaimantClaimIssuedEmailNotification(claimEntity);
+        if (claimEntity.isCitizenClaim()) {
+            privateLandlordClaimEmailService.sendClaimIssued(claimEntity);
+        } else {
+            notificationService.sendClaimantClaimIssuedEmailNotification(claimEntity);
+        }
     }
 
 }
