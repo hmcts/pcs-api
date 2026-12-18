@@ -482,10 +482,6 @@ class EnforcementApplicationServiceTest {
 
             WarrantEntity warrantEntity = WarrantEntity.builder().id(warrantId).build();
 
-            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
-                .warrantDetails(warrantEntity)
-                .build();
-
             String initialDigit = "3";
             String typeLetter = "T";
             when(enforcementOrderNumberingConfiguration.getInitialDigit()).thenReturn(initialDigit);
@@ -494,6 +490,10 @@ class EnforcementApplicationServiceTest {
             String expectedWarrantNumber = "test warrant number";
             when(warrantRepository.assignWarrantNumber(anyInt(), anyString(), anyString())).thenReturn(1);
             when(warrantRepository.findWarrantNumberById(warrantId)).thenReturn(Optional.of(expectedWarrantNumber));
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .warrantDetails(warrantEntity)
+                .build();
 
             // When
             underTest.assignEnforcementOrderNumber(enforcementApplicationEntity);
@@ -534,10 +534,6 @@ class EnforcementApplicationServiceTest {
 
             WritEntity writEntity = WritEntity.builder().id(writId).build();
 
-            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
-                .writDetails(writEntity)
-                .build();
-
             String initialDigit = "4";
             String typeLetter = "Q";
             when(enforcementOrderNumberingConfiguration.getInitialDigit()).thenReturn(initialDigit);
@@ -546,6 +542,11 @@ class EnforcementApplicationServiceTest {
             String expectedWritNumber = "test writ number";
             when(writRepository.assignWritNumber(anyInt(), anyString(), anyString())).thenReturn(1);
             when(writRepository.findWritNumberById(writId)).thenReturn(Optional.of(expectedWritNumber));
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .writDetails(writEntity)
+                .build();
+
             // When
             underTest.assignEnforcementOrderNumber(enforcementApplicationEntity);
 
