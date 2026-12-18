@@ -3,7 +3,7 @@ appVersion: "1.0"
 description: A Helm chart for pcs-api App
 name: pcs-api
 home: https://github.com/hmcts/pcs-api
-version: 0.0.143
+version: 0.0.144
 maintainers:
   - name: HMCTS pcs team
 dependencies:
@@ -56,6 +56,6 @@ dependencies:
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: wa.enabled
   - name: ccd-case-disposer
-    version: 0.2.38
+    version: 0.3.6
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: ccd-case-disposer.enabled
