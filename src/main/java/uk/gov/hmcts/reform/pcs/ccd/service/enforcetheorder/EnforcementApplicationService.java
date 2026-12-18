@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
+import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -20,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementT
 import uk.gov.hmcts.reform.pcs.config.EnforcementOrderNumberingConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -160,39 +162,49 @@ public class EnforcementApplicationService {
         enforcementOrderRepository.save(enfEntity);
     }
 
-    public void assignEnforcementOrderNumber(UUID enforcementApplicationId) {
+    public EnforcementOrderNumberResult assignEnforcementOrderNumber(UUID enforcementApplicationId) {
         EnforcementApplicationEntity enforcementApplication = loadEnforcementApplication(enforcementApplicationId);
 
         if (enforcementApplication.getWarrantDetails() != null) {
-            assignWarrantNumber(enforcementApplication);
+            String warrantNumber = assignWarrantNumber(enforcementApplication).orElse(null);
+            return EnforcementOrderNumberResult.builder()
+                .warrantNumber(warrantNumber)
+                .build();
         } else if (enforcementApplication.getWritDetails() != null) {
-            assignWritNumber(enforcementApplication);
+            String writNumber = assignWritNumber(enforcementApplication).orElse(null);
+            return EnforcementOrderNumberResult.builder()
+                .writNumber(writNumber)
+                .build();
         } else {
             throw new IllegalStateException("No warrant or writ found for enforcement application "
                                                 + enforcementApplicationId);
         }
     }
 
-    private void assignWarrantNumber(EnforcementApplicationEntity enforcementApplication) {
+    private Optional<String> assignWarrantNumber(EnforcementApplicationEntity enforcementApplication) {
+        int warrantId = enforcementApplication.getWarrantDetails().getId();
         int rowsChanged = warrantRepository.assignWarrantNumber(
-            enforcementApplication.getWarrantDetails().getId(),
+            warrantId,
             enforcementOrderNumberingConfiguration.getInitialDigit(),
             enforcementOrderNumberingConfiguration.getWarrantTypeLetter()
         );
         if (rowsChanged == 0) {
             throw new IllegalStateException("Failed to assign warrant number. Perhaps one is already assigned?");
         }
+        return warrantRepository.findWarrantNumberById(warrantId);
     }
 
-    private void assignWritNumber(EnforcementApplicationEntity enforcementApplication) {
+    private Optional<String> assignWritNumber(EnforcementApplicationEntity enforcementApplication) {
+        int writId = enforcementApplication.getWritDetails().getId();
         int rowsChanged = writRepository.assignWritNumber(
-            enforcementApplication.getWritDetails().getId(),
+            writId,
             enforcementOrderNumberingConfiguration.getInitialDigit(),
             enforcementOrderNumberingConfiguration.getWritTypeLetter()
         );
         if (rowsChanged == 0) {
             throw new IllegalStateException("Failed to assign writ number. Perhaps one is already assigned?");
         }
+        return writRepository.findWritNumberById(writId);
     }
 
     private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {

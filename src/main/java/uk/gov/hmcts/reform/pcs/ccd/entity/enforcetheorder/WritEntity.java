@@ -119,6 +119,8 @@ public class WritEntity {
     @Enumerated(EnumType.STRING)
     private LanguageUsed languageUsed;
 
+    private String writNumber;
+
     @CreationTimestamp
     @Column(updatable = false, nullable = false)
     private Instant created;

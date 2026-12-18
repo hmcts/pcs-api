@@ -156,6 +156,8 @@ public class WarrantEntity {
     @Enumerated(EnumType.STRING)
     private LanguageUsed languageUsed;
 
+    private String warrantNumber;
+
     @OneToMany(mappedBy = "warrantEntity", fetch = LAZY, cascade = ALL)
     @Builder.Default
     @JsonManagedReference

@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -42,6 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -319,6 +321,64 @@ class DecideEnforcementTest extends BaseEventTest {
         }
 
         @Test
+        void shouldSetEventSummaryWithWarrantNumber() {
+            // Given
+            final String expectedWarrantNumber = "abc123";
+
+            EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(UUID.randomUUID().toString())
+                .warrantId(2001)
+                .acceptReject(AcceptReject.ACCEPT)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(enforcementDecision)
+                .build();
+
+            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            when(warrantRepository.findById(anyInt())).thenReturn(Optional.of(warrantEntity));
+
+            when(enforcementApplicationService.assignEnforcementOrderNumber(any(UUID.class)))
+                .thenReturn(resultWithWarrantNumber(expectedWarrantNumber));
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getSummary())
+                .contains("Warrant number: " + expectedWarrantNumber);
+        }
+
+        @Test
+        void shouldSetEventSummaryWithWritNumber() {
+            // Given
+            final String expectedWritNumber = "def456";
+
+            EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(UUID.randomUUID().toString())
+                .writId(2002)
+                .acceptReject(AcceptReject.ACCEPT)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(enforcementDecision)
+                .build();
+
+            WritEntity writEntity = WritEntity.builder().build();
+            when(writRepository.findById(anyInt())).thenReturn(Optional.of(writEntity));
+
+            when(enforcementApplicationService.assignEnforcementOrderNumber(any(UUID.class)))
+                .thenReturn(resultWithWritNumber(expectedWritNumber));
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getSummary())
+                .contains("Writ number: " + expectedWritNumber);
+        }
+
+        @Test
         void shouldAttachAcceptEnforcementDecisionToWarrantEntity() {
             // Given
             UUID enforcementApplicationId = UUID.randomUUID();
@@ -581,6 +641,16 @@ class DecideEnforcementTest extends BaseEventTest {
                     RejectionReason.OTHER, "other rejection details"
                 )
             );
+        }
+
+        @SuppressWarnings("SameParameterValue")
+        private static EnforcementOrderNumberResult resultWithWarrantNumber(String expectedWarrantNumber) {
+            return EnforcementOrderNumberResult.builder().warrantNumber(expectedWarrantNumber).build();
+        }
+
+        @SuppressWarnings("SameParameterValue")
+        private static EnforcementOrderNumberResult resultWithWritNumber(String expectedWritNumber) {
+            return EnforcementOrderNumberResult.builder().writNumber(expectedWritNumber).build();
         }
     }
 

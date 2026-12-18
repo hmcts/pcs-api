@@ -2,11 +2,16 @@ package uk.gov.hmcts.reform.pcs.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.stream.Stream;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 class EnforcementOrderNumberingConfigurationTest {
 
@@ -77,5 +82,28 @@ class EnforcementOrderNumberingConfigurationTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Writ type letter should be a single letter from A-Z");
     }
+
+    @ParameterizedTest
+    @MethodSource("matchingTypeLetterScenarios")
+    void shouldThrowExceptionIfWarrantAndWritTypeLettersAreTheSame(String warrantTypeLetter, String writTypeLetter) {
+        // When
+        Throwable throwable = catchThrowable(
+            () -> new EnforcementOrderNumberingConfiguration("4", warrantTypeLetter, writTypeLetter)
+        );
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Warrant and writ type letters should be different");
+    }
+
+    public static Stream<Arguments> matchingTypeLetterScenarios() {
+        return Stream.of(
+            argumentSet("Both the same", "A", "A"),
+            argumentSet("No warrant type, and writ uses the default warrant type", "", "A"),
+            argumentSet("No writ type, and warrant uses the default writ type", "B", "")
+        );
+    }
+
 
 }

@@ -47,6 +47,10 @@ public class EnforcementOrderNumberingConfiguration {
         if (isNotBlank(writTypeLetter) && !UPPERCASE_LETTER_PATTERN.matcher(writTypeLetter).matches()) {
             throw new IllegalArgumentException("Writ type letter should be a single letter from A-Z");
         }
+
+        if (getWarrantTypeLetter().equals(getWritTypeLetter())) {
+            throw new IllegalArgumentException("Warrant and writ type letters should be different");
+        }
     }
 
     public String getInitialDigit() {

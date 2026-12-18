@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.EventMetadata;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -22,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
+import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -32,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
@@ -102,9 +105,11 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
 
+        EnforcementOrderNumberResult enforcementOrderNumberResult = null;
         if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
             UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
-            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
+            enforcementOrderNumberResult
+                = enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
         }
 
         if (enforcementDecision.getWarrantId() != null) {
@@ -132,7 +137,30 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 caseData.getCaseNameHmctsInternal(),
                 enforcementDecision.getAcceptReject()
             ))
+            .eventMetadata(EventMetadata.builder()
+                               .summary(createSummary(enforcementDecision, enforcementOrderNumberResult))
+                               .build()
+            )
             .build();
+    }
+
+    private String createSummary(EnforcementDecision enforcementDecision,
+                                 EnforcementOrderNumberResult enforcementOrderNumberResult) {
+
+        String decisionLabel = Optional.ofNullable(enforcementDecision.getAcceptReject())
+            .map(AcceptReject::getLabel)
+            .orElse("not recorded");
+
+        String summary = "Decision was %s.".formatted(decisionLabel);
+        if (enforcementOrderNumberResult != null) {
+            if (enforcementOrderNumberResult.getWarrantNumber() != null) {
+                summary += " Warrant number: %s".formatted(enforcementOrderNumberResult.getWarrantNumber());
+            } else if (enforcementOrderNumberResult.getWritNumber() != null) {
+                summary += " Writ number: %s".formatted(enforcementOrderNumberResult.getWritNumber());
+            }
+        }
+
+        return summary;
     }
 
     private EnforcementApplicationDecisionEntity createEnforcementDecisionEntity(EnforcementDecision decision) {

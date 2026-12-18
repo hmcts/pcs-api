@@ -18,21 +18,20 @@ CREATE FUNCTION GenerateWarrantOrWritNumber(leadingDigit CHARACTER(1), typeLette
 AS $$
 DECLARE
   random_digits VARCHAR(8);
+  candidate_number VARCHAR(10);
 BEGIN
   /* Limit to 1000 attempts as a failsafe */
   FOR i IN 1..1000
     LOOP
       /* Generate the random digits part between 00000001 and 99999999 */
       random_digits := to_char(floor(random() * 99999998) + 1, 'FM00000000');
-
-      /* Trim off the first two characters when looking for an existing match in either warrants or writs */
+      candidate_number := concat(leadingDigit, typeLetter, random_digits);
       IF
-        NOT EXISTS (SELECT 1 FROM enf_warrant WHERE substring(enf_warrant.warrant_number, 3) = random_digits)
-          AND
-        NOT EXISTS (SELECT 1 FROM enf_writ WHERE substring(enf_writ.writ_number, 3) = random_digits)
+        NOT EXISTS (SELECT 1 FROM enf_warrant WHERE enf_warrant.warrant_number = candidate_number)
+        AND
+        NOT EXISTS (SELECT 1 FROM enf_writ WHERE enf_writ.writ_number = candidate_number)
       THEN
-        /* Unique random digits has been created - return the full string with prefixes */
-        RETURN concat(leadingDigit, typeLetter, random_digits);
+        RETURN candidate_number;
       END IF;
     END LOOP;
   RAISE 'Unable to generate unique warrant/writ number';
