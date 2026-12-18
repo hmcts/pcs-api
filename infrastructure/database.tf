@@ -23,13 +23,20 @@ module "postgresql" {
 
   subnet_suffix = "expanded"
   common_tags   = var.common_tags
-  pgsql_databases = [
+  pgsql_databases = concat([
     {
       name : var.product
       schemas_for_reader_access : ["public", "draft", "ccd"]
       schemas_for_writer_access : ["public", "draft", "ccd"]
     }
-  ]
+    ], var.env == "aat" ? [
+    # The AAT staging release (case type PCS-staging) keeps its cases and background jobs apart from AAT's
+    {
+      name : "${var.product}_staging"
+      schemas_for_reader_access : ["public", "draft", "ccd"]
+      schemas_for_writer_access : ["public", "draft", "ccd"]
+    }
+  ] : [])
   pgsql_server_configuration = [
     {
       name  = "backslash_quote"
