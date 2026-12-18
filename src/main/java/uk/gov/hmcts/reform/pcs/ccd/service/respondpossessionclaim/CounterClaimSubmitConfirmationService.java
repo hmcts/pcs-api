@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.commons.lang3.StringUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -18,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
+import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
 import java.math.BigDecimal;
 
@@ -29,6 +31,7 @@ public class CounterClaimSubmitConfirmationService {
 
     private final PartyService partyService;
     private final PaymentService paymentService;
+    private final OrganisationService organisationService;
     private final ObjectMapper objectMapper;
 
     public SubmitResponse<State> buildSubmitResponse(
@@ -76,7 +79,7 @@ public class CounterClaimSubmitConfirmationService {
     }
 
     private String createPaymentServiceRequest(CounterClaimEntity counterClaimEntity,
-                                               PartyEntity responsibleParty,
+                                               PartyEntity applicantParty,
                                                FeeDetails feeDetails,
                                                long caseReference) {
 
@@ -84,8 +87,8 @@ public class CounterClaimSubmitConfirmationService {
             .feeDetails(feeDetails)
             .ccdCaseNumber(String.valueOf(caseReference))
             .caseReference(caseReference)
-            .responsiblePartyId(responsibleParty.getId())
-            .responsiblePartyName(partyService.getPartyName(responsibleParty))
+            .responsiblePartyId(applicantParty.getId())
+            .responsiblePartyName(getResponsiblePartyName(applicantParty))
             .paymentCallbackHandlerType(COUNTER_CLAIM_ISSUE)
             .relatedEntityId(counterClaimEntity.getId())
             .build();
@@ -127,5 +130,15 @@ public class CounterClaimSubmitConfirmationService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Unable to serialise respond possession claim submit response", e);
         }
+    }
+
+    private String getResponsiblePartyName(PartyEntity defendantParty) {
+
+        String organisationName = organisationService.getOrganisationNameForCurrentUser();
+        if (StringUtils.isNotBlank(organisationName)) {
+            return organisationName;
+        }
+
+        return partyService.getPartyName(defendantParty);
     }
 }
