@@ -1,0 +1,16 @@
+Dear {{ toLineClaimantName }}
+
+Case number: {{ caseNumber }}
+Case name: {{ caseName }}
+
+Your possession claim has been saved as a draft.
+
+Your draft will be deleted if you do not submit and pay within 30 days of starting it. You will then need to start a new claim.
+
+To continue your claim, log in to your online account.
+
+To sign in to your account, go to: https://possession-claims.service.gov.uk to log in.
+
+HM Courts and Tribunals Service
+
+{% include "notify/en/includes/footer" %}

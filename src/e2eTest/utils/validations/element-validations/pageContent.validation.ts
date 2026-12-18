@@ -122,6 +122,11 @@ export class PageContentValidation implements IValidation {
       return;
     }
 
+    // pcs-frontend Check your answers pages: validate the captured answers, then the page content as usual.
+    if (PageContentValidation.isFrontendCYAPage(pageUrl)) {
+      await cyaValidation.validateCYAPage(page);
+    }
+
     const pageData = await this.getPageData(page, test.info().title);
 
     if (!pageData) return;
@@ -143,6 +148,18 @@ export class PageContentValidation implements IValidation {
     );
 
     PageContentValidation.validationResults.set(pageUrl, pageResults);
+  }
+
+  private static readonly FRONTEND_CYA_PATHS = ['/record-warrant-return/check-your-answers'];
+
+  private static isFrontendCYAPage(url: string): boolean {
+    let pathname: string;
+    try {
+      pathname = new URL(url).pathname;
+    } catch {
+      pathname = url;
+    }
+    return PageContentValidation.FRONTEND_CYA_PATHS.some(path => pathname.replace(/\/$/, '').endsWith(path));
   }
 
   private static isCYAPage(url: string): boolean {
@@ -205,6 +222,9 @@ export class PageContentValidation implements IValidation {
       }
       else if(page.url().includes("legalRepDocumentUpload")){
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
+      }
+      else if(page.url().includes("make-order")){
+        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-judicialOrders-figma/urlToFileMappingJudicialOrders.ts');
       }
       else if(
       ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement", "record-warrant-return", "sendReplyMessage"].some(str =>
@@ -466,6 +486,8 @@ export class PageContentValidation implements IValidation {
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-figma/urlToFileMappingGenApps.ts');
       } else if(url.includes("claimantMakeAnApplication")) {
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma/urlToFileMappingGenAppsClaimant.ts');
+      } else if(url.includes("make-order")) {
+        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-judicialOrders/urlToFileMappingJudicialOrders.ts');
       } else if (
         ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement", "record-warrant-return", "sendReplyMessage"].some(str =>
           url.includes(str)
