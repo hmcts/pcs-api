@@ -2,6 +2,7 @@ CREATE TABLE paper_scan (
   id UUID NOT NULL PRIMARY KEY,
   created_by TEXT NOT NULL,
   case_id UUID UNIQUE REFERENCES pcs_case(id) ON DELETE CASCADE,
+  document_id UUID NOT NULL,
   document_url TEXT NOT NULL,
   document_binary_url TEXT NOT NULL,
   document_file_name TEXT,
@@ -17,6 +18,8 @@ CREATE TABLE paper_scan (
   extracted_at TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX idx_paper_scan_document_id ON paper_scan (document_id);
 
 CREATE INDEX idx_paper_scan_created_at ON paper_scan (created_at);
 

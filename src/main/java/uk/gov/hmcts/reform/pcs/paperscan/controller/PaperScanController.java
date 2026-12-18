@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
 import uk.gov.hmcts.reform.pcs.controllers.RestExceptionHandler;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
@@ -31,6 +33,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 
@@ -95,9 +98,20 @@ public class PaperScanController {
             return ResponseEntity.badRequest().body(new Errors(List.of("Upload the scanned claim again.")));
         }
 
-        UUID scanId = paperScanService.create(userId.get(), links.get().url(), links.get().binaryUrl(),
-                                              document.filename(), document.hashToken());
-        return ResponseEntity.status(HttpStatus.CREATED).body(new ScanCreated(scanId.toString()));
+        UUID documentId = DocumentEntity.dmStoreDocumentId(links.get().url()).orElseThrow();
+        Optional<PaperScanSnapshot> existing = paperScanService.findForDocument(documentId);
+        if (existing.isEmpty()) {
+            try {
+                UUID scanId = paperScanService.create(userId.get(), links.get().url(), links.get().binaryUrl(),
+                                                      document.filename(), document.hashToken());
+                return ResponseEntity.status(HttpStatus.CREATED).body(new ScanCreated(scanId.toString()));
+            } catch (DataIntegrityViolationException e) {
+                existing = paperScanService.findForDocument(documentId);
+            }
+        }
+        return existing.filter(scan -> scan.createdBy().equals(userId.get()))
+            .<ResponseEntity<?>>map(scan -> ResponseEntity.ok(new ScanCreated(scan.id().toString())))
+            .orElseGet(() -> ResponseEntity.badRequest().body(new Errors(List.of("Upload the scanned claim again."))));
     }
 
     @GetMapping(value = "/{scanId}", produces = MediaType.APPLICATION_JSON_VALUE)

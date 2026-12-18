@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Scan;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 
 import java.util.Arrays;
@@ -42,6 +43,7 @@ public class PaperClaimReviewService {
 
     public static final String STILL_BEING_READ = "The scan is still being read. Try again in a minute.";
     public static final String SCAN_NOT_FOUND = "The paper scan could not be found";
+    public static final String EXPIRED = "The scan has expired. Upload it again.";
     public static final String ALREADY_CREATED = "A case has already been created from this scan";
     public static final String ANSWERS_NOT_SAVED = "Check the claim details before creating the case";
 
@@ -62,6 +64,7 @@ public class PaperClaimReviewService {
     private final PaperClaimAnswersMapper answersMapper;
     private final PaperClaimReviewValidator validator;
     private final ScanReviewService scanReviewService;
+    private final ScanDocumentAccess documentAccess;
 
     /**
      * What the review of the scan starts with: the saved answers if there are any, else the ones the scan pre-filled.
@@ -71,6 +74,9 @@ public class PaperClaimReviewService {
     public PaperClaimReviewStart review(PaperScanSnapshot scan) {
         if (scan.status() == PaperScanStatus.CASE_CREATED) {
             throw new PaperScanConflictException(ALREADY_CREATED);
+        }
+        if (scan.status() == PaperScanStatus.EXPIRED) {
+            throw new PaperScanConflictException(EXPIRED);
         }
         if (!scan.status().isExtractionFinished()) {
             throw new PaperScanConflictException(STILL_BEING_READ);
@@ -113,6 +119,7 @@ public class PaperClaimReviewService {
             case SAVED -> List.of();
             case ALREADY_CREATED -> throw new PaperScanConflictException(ALREADY_CREATED);
             case STILL_BEING_READ -> throw new PaperScanConflictException(STILL_BEING_READ);
+            case EXPIRED -> throw new PaperScanConflictException(EXPIRED);
         };
     }
 
@@ -134,12 +141,19 @@ public class PaperClaimReviewService {
         if (scan.status() == PaperScanStatus.CASE_CREATED) {
             return List.of(ALREADY_CREATED);
         }
+        if (scan.status() == PaperScanStatus.EXPIRED) {
+            return List.of(EXPIRED);
+        }
         if (scan.status() != PaperScanStatus.ANSWERS_SAVED || scan.answers() == null) {
             return List.of(ANSWERS_NOT_SAVED);
         }
         List<String> errors = validator.validate(scan.answers());
         if (!errors.isEmpty()) {
             return errors;
+        }
+        if (!documentAccess.documentStillHeld(scan.documentId())) {
+            paperScanService.markExpired(scanId);
+            return List.of(EXPIRED);
         }
         scanReviewService.createClaim(caseReference, scan, answersMapper.caseData(scan.answers()));
         return List.of();

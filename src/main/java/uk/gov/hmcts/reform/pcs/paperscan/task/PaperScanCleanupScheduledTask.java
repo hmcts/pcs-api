@@ -30,12 +30,12 @@ public class PaperScanCleanupScheduledTask {
 
     public PaperScanCleanupScheduledTask(
         @Value("${paper-scan-cleanup.schedule}") String schedule,
-        @Value("${paper-scan-cleanup.discard-after-days}") int discardAfterDays,
+        @Value("${paper-scan-cleanup.discard-after-hours}") int discardAfterHours,
         @Value("${paper-scan-cleanup.request.max-retries:3}") int maxRetries,
         @Value("${paper-scan-cleanup.request.backoff-delay-seconds:10s}") Duration backoffDelay,
         PaperScanService paperScanService) {
         this.schedule = schedule;
-        this.discardAfter = Duration.ofDays(discardAfterDays);
+        this.discardAfter = Duration.ofHours(discardAfterHours);
         this.maxRetries = maxRetries;
         this.backoffDelay = backoffDelay;
         this.paperScanService = paperScanService;

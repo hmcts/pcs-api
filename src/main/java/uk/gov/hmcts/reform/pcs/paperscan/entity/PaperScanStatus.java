@@ -6,7 +6,8 @@ public enum PaperScanStatus {
     EXTRACTED,
     FAILED,
     ANSWERS_SAVED,
-    CASE_CREATED;
+    CASE_CREATED,
+    EXPIRED;
 
     public boolean isExtractionFinished() {
         return this != AWAITING_EXTRACTION && this != EXTRACTION_SUBMITTED;

@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
@@ -40,8 +41,11 @@ public class PaperScanService {
      */
     @Transactional
     public UUID create(String createdBy, String url, String binaryUrl, String fileName, String hashToken) {
+        UUID documentId = DocumentEntity.dmStoreDocumentId(url)
+            .orElseThrow(() -> new IllegalArgumentException("Not a document URL: " + url));
         UUID scanId = paperScanRepository.save(PaperScanEntity.builder()
             .createdBy(createdBy)
+            .documentId(documentId)
             .documentUrl(url)
             .documentBinaryUrl(binaryUrl)
             .documentFileName(fileName)
@@ -51,6 +55,14 @@ public class PaperScanService {
             .build()).getId();
         extractionScheduler.schedule(scanId);
         return scanId;
+    }
+
+    /**
+     * The scan already made for a document, so that a document is never read or made into a case twice.
+     */
+    @Transactional(readOnly = true)
+    public Optional<PaperScanSnapshot> findForDocument(UUID documentId) {
+        return paperScanRepository.findByDocumentId(documentId).map(PaperScanService::toSnapshot);
     }
 
     @Transactional(readOnly = true)
@@ -113,7 +125,7 @@ public class PaperScanService {
         scan.setExtractedAt(Instant.now(utcClock));
     }
 
-    public enum AnswersOutcome { SAVED, STILL_BEING_READ, ALREADY_CREATED }
+    public enum AnswersOutcome { SAVED, STILL_BEING_READ, ALREADY_CREATED, EXPIRED }
 
     /**
      * Saves the answers a caseworker confirmed, for the case to be made from, unless the scan is still being read or
@@ -125,6 +137,9 @@ public class PaperScanService {
             .orElseThrow(() -> new ScanNotFoundException(scanId));
         if (scan.getStatus() == PaperScanStatus.CASE_CREATED) {
             return AnswersOutcome.ALREADY_CREATED;
+        }
+        if (scan.getStatus() == PaperScanStatus.EXPIRED) {
+            return AnswersOutcome.EXPIRED;
         }
         if (!scan.getStatus().isExtractionFinished()) {
             return AnswersOutcome.STILL_BEING_READ;
@@ -148,8 +163,21 @@ public class PaperScanService {
         PaperScanEntity scan = paperScanRepository.findWithLockById(scanId)
             .orElseThrow(() -> new ScanNotFoundException(scanId));
         scan.setPcsCase(pcsCase);
+        pcsCase.getPaperScans().add(scan);
         scan.setStatus(PaperScanStatus.CASE_CREATED);
         scan.setDocumentHashToken(null);
+    }
+
+    /**
+     * Marks a scan whose document CDAM no longer holds, so that the review says so.
+     */
+    @Transactional
+    public void markExpired(UUID scanId) {
+        PaperScanEntity scan = paperScanRepository.findWithLockById(scanId)
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
+        if (scan.getStatus() != PaperScanStatus.CASE_CREATED) {
+            scan.setStatus(PaperScanStatus.EXPIRED);
+        }
     }
 
     /**

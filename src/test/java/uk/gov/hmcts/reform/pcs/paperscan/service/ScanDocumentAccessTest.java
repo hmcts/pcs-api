@@ -105,6 +105,19 @@ class ScanDocumentAccessTest {
     }
 
     @Test
+    void shouldSayWhetherCdamStillHoldsTheDocument() {
+        // Given
+        when(securityContextService.getCurrentUserAuthToken()).thenReturn("Bearer user");
+        when(authTokenGenerator.generate()).thenReturn("s2s");
+        when(caseDocumentClientApi.getMetadataForDocument("Bearer user", "s2s", DOCUMENT_ID))
+            .thenReturn(new Document()).thenThrow(mock(FeignException.NotFound.class));
+
+        // When / Then
+        assertThat(underTest().documentStillHeld(DOCUMENT_ID)).isTrue();
+        assertThat(underTest().documentStillHeld(DOCUMENT_ID)).isFalse();
+    }
+
+    @Test
     void shouldRefuseADocumentWithNoCreator() {
         // Given
         signedInAs("caseworker-1");

@@ -211,6 +211,7 @@ class PaperScanServiceTest {
         // Then
         assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.CASE_CREATED);
         assertThat(scan.getDocumentHashToken()).isNull();
+        assertThat(pcsCase.getPaperScans()).containsExactly(scan);
     }
 
     @Test

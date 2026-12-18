@@ -19,23 +19,23 @@ class PaperScanCleanupScheduledTaskTest {
     private PaperScanService paperScanService;
 
     @Test
-    void shouldDeleteTheScansThatNeverMadeACaseAfterTheConfiguredNumberOfDays() {
+    void shouldDeleteTheScansThatNeverMadeACaseAfterTheConfiguredNumberOfHours() {
         // Given
         PaperScanCleanupScheduledTask underTest = new PaperScanCleanupScheduledTask(
-            "DAILY|03:30", 7, 3, Duration.ofSeconds(10), paperScanService);
+            "DAILY|03:30", 20, 3, Duration.ofSeconds(10), paperScanService);
 
         // When
         underTest.runSweep();
 
         // Then
-        verify(paperScanService).deleteUnusedOlderThan(Duration.ofDays(7));
+        verify(paperScanService).deleteUnusedOlderThan(Duration.ofHours(20));
     }
 
     @Test
     void shouldBeARecurringTaskNamedForThePaperScanCleanup() {
         // Given
         PaperScanCleanupScheduledTask underTest = new PaperScanCleanupScheduledTask(
-            "DAILY|03:30", 7, 3, Duration.ofSeconds(10), paperScanService);
+            "DAILY|03:30", 20, 3, Duration.ofSeconds(10), paperScanService);
 
         // When
         RecurringTask<Void> task = underTest.paperScanCleanupTask();

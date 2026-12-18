@@ -4,10 +4,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.view.PaperScanView;
 import uk.gov.hmcts.reform.pcs.hearings.service.ServiceHearingValuesMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
@@ -27,6 +33,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -39,6 +46,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 
 /**
@@ -59,6 +68,12 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     private PaperScanService paperScanService;
     @Autowired
     private PaperClaimReviewService reviewService;
+    @MockitoBean
+    private ScanDocumentAccess documentAccess;
+    @Autowired
+    private PaperScanView paperScanView;
+    @Autowired
+    private PcsCaseRepository pcsCaseRepository;
     @Autowired
     private ServiceHearingValuesMapper serviceHearingValuesMapper;
     @Autowired
@@ -70,6 +85,7 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
 
     @BeforeEach
     void courtHasARegion() {
+        doReturn(true).when(documentAccess).documentStillHeld(any());
         LOCATION_REFERENCE_DATA.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
             .withQueryParam("epimms_id", equalTo("20262"))
             .willReturn(okJson("""
@@ -195,6 +211,56 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
             .filteredOn(party -> "CLAIMANT".equals(party.getPartyRole()) || party.getPartyRole() == null)
             .extracting(party -> party.getPartyType())
             .contains("ORG", "IND");
+    }
+
+    @Test
+    @DisplayName("gives the case view built in the same transaction the scan id and what was read")
+    void shouldGiveTheCaseViewBuiltInTheCreatingTransactionTheScan() {
+        // Given
+        UUID scanId = savedScan(answers());
+
+        // When
+        PCSCase view = transactionTemplate.execute(status -> {
+            assertThat(reviewService.createCase(CASE_REFERENCE + 20, scanId, USER_ID)).isEmpty();
+            PCSCase caseView = PCSCase.builder().build();
+            paperScanView.setCaseFields(caseView, pcsCaseRepository.findByCaseReference(CASE_REFERENCE + 20)
+                .orElseThrow());
+            return caseView;
+        });
+
+        // Then
+        assertThat(view.getPaperScanId()).isEqualTo(scanId.toString());
+    }
+
+    @Test
+    @DisplayName("keeps one scan for a document, whoever registers it again")
+    void shouldNotStoreTwoScansOfTheSameDocument() {
+        // Given
+        String url = "http://dm-store/documents/" + UUID.randomUUID();
+        UUID first = paperScanService.create(USER_ID, url, url + "/binary", "claim.pdf", "hash");
+
+        // When / Then
+        assertThat(paperScanService.findForDocument(DocumentEntity.dmStoreDocumentId(url).orElseThrow()))
+            .get().extracting(PaperScanSnapshot::id).isEqualTo(first);
+        assertThatThrownBy(() -> paperScanService.create("someone-else", url, url + "/binary", "again.pdf", "hash"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @DisplayName("refuses a case from a scan whose document CDAM has deleted, and marks the scan")
+    void shouldRefuseAScanWhoseDocumentHasExpired() {
+        // Given
+        UUID scanId = savedScan(answers());
+        doReturn(false).when(documentAccess).documentStillHeld(any());
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 21, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).containsExactly("The scan has expired. Upload it again.");
+        assertThat(paperScanService.find(scanId).orElseThrow().status()).isEqualTo(PaperScanStatus.EXPIRED);
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM pcs_case WHERE case_reference = ?", Integer.class, CASE_REFERENCE + 21)).isZero();
     }
 
     @Test

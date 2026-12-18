@@ -53,6 +53,8 @@ public class PaperScanEntity {
     @JoinColumn(name = "case_id")
     private PcsCaseEntity pcsCase;
 
+    private UUID documentId;
+
     private String documentUrl;
 
     private String documentBinaryUrl;

@@ -317,8 +317,9 @@ starts with `ext:` so that Manage Case sends the caseworker to pcs-frontend (`/p
 
 The endpoints take the IDAM user token and an S2S token, and are for the hearing-centre caseworker roles. A scan can only
 be read or changed by the caseworker who uploaded it; anyone else gets 404. Scans that never became a case are deleted
-after a day by `paper-scan-cleanup` (`PAPER_SCAN_CLEANUP_DISCARD_AFTER_DAYS`), which is how long CDAM keeps an unattached
-upload, and their documents expire with it. A case made from a scan keeps what was
+after 20 hours by `paper-scan-cleanup` (`PAPER_SCAN_CLEANUP_DISCARD_AFTER_HOURS`), a little under the day CDAM keeps an
+unattached upload, and their documents expire with it. A scan whose document CDAM has already deleted is refused when the case
+is created, and marked `EXPIRED`. A case made from a scan keeps what was
 read from it on its "Extracted from scan" tab, and is never disposed of as an abandoned draft.
 
 pcs-api calls the PCS-owned Document Intelligence resource directly, with an Entra token for

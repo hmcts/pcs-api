@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -35,7 +36,10 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.DOCUMENT_ID;
@@ -84,6 +88,63 @@ class PaperScanControllerTest {
 
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isEqualTo(new ScanCreated(SCAN_ID.toString()));
+    }
+
+    @Test
+    void shouldAnswerWithTheExistingScanWhenTheSameCaseworkerRegistersTheSameDocumentAgain() {
+        // Given
+        signedInAs("hearing-centre-admin");
+        when(documentAccess.verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary"))
+            .thenReturn(Optional.of(new DocumentLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")));
+        when(paperScanService.findForDocument(DOCUMENT_ID))
+            .thenReturn(Optional.of(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build()));
+
+        // When
+        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(
+            new DocumentReference(DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash")));
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(new ScanCreated(SCAN_ID.toString()));
+        verify(paperScanService, never()).create(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldRefuseADocumentAnotherCaseworkerHasAlreadyRegistered() {
+        // Given
+        signedInAs("hearing-centre-admin");
+        when(documentAccess.verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary"))
+            .thenReturn(Optional.of(new DocumentLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")));
+        when(paperScanService.findForDocument(DOCUMENT_ID)).thenReturn(Optional.of(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).createdBy("someone-else").build()));
+
+        // When
+        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(
+            new DocumentReference(DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash")));
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verify(paperScanService, never()).create(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldAnswerWithTheWinningScanWhenTwoRegistrationsOfTheDocumentRace() {
+        // Given
+        signedInAs("hearing-centre-admin");
+        when(documentAccess.verifiedLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary"))
+            .thenReturn(Optional.of(new DocumentLinks(DOCUMENT_URL, DOCUMENT_URL + "/binary")));
+        when(paperScanService.findForDocument(DOCUMENT_ID)).thenReturn(Optional.empty())
+            .thenReturn(Optional.of(PaperScanFixtures.snapshot(PaperScanStatus.AWAITING_EXTRACTION).build()));
+        when(paperScanService.create(USER_ID, DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash"))
+            .thenThrow(new DataIntegrityViolationException("idx_paper_scan_document_id"));
+
+        // When
+        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(
+            new DocumentReference(DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash")));
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(new ScanCreated(SCAN_ID.toString()));
     }
 

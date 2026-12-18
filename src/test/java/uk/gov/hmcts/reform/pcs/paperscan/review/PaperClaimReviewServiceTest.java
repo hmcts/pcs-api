@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityStatus;
@@ -38,6 +39,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -60,6 +62,8 @@ class PaperClaimReviewServiceTest {
     private PaperClaimReviewValidator validator;
     @Mock
     private ScanReviewService scanReviewService;
+    @Mock
+    private ScanDocumentAccess documentAccess;
 
     private PaperClaimReviewService underTest;
 
@@ -67,7 +71,8 @@ class PaperClaimReviewServiceTest {
     void setUp() {
         underTest = new PaperClaimReviewService(paperScanService,
                                                 new ScanPrefillService(eligibilityService, new MoneyFormatter()),
-                                                new PaperClaimAnswersMapper(), validator, scanReviewService);
+                                                new PaperClaimAnswersMapper(), validator, scanReviewService,
+                                                documentAccess);
     }
 
     @Test
@@ -301,6 +306,7 @@ class PaperClaimReviewServiceTest {
         PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build();
         when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(Optional.of(scan));
         when(validator.validate(answers)).thenReturn(List.of());
+        when(documentAccess.documentStillHeld(PaperScanFixtures.DOCUMENT_ID)).thenReturn(true);
 
         // When
         List<String> errors = underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID);
@@ -308,6 +314,36 @@ class PaperClaimReviewServiceTest {
         // Then
         assertThat(errors).isEmpty();
         verify(scanReviewService).createClaim(CASE_REFERENCE, scan, new PaperClaimAnswersMapper().caseData(answers));
+    }
+
+    @Test
+    void shouldRefuseToCreateTheCaseAndMarkTheScanWhenCdamHasDeletedTheDocument() {
+        // Given
+        PaperClaimReviewRequest answers = validRequest();
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
+            Optional.of(PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build()));
+        when(validator.validate(answers)).thenReturn(List.of());
+        when(documentAccess.documentStillHeld(PaperScanFixtures.DOCUMENT_ID)).thenReturn(false);
+
+        // When / Then
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("The scan has expired. Upload it again.");
+        verify(paperScanService).markExpired(SCAN_ID);
+        verify(scanReviewService, never()).createClaim(anyLong(), any(PaperScanSnapshot.class),
+                                                          any(PCSCase.class));
+    }
+
+    @Test
+    void shouldSayAnExpiredScanHasExpiredWhenReviewedOrCreated() {
+        // Given
+        PaperScanSnapshot expired = PaperScanFixtures.snapshot(PaperScanStatus.EXPIRED).build();
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(Optional.of(expired));
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.review(expired)).isInstanceOf(PaperScanConflictException.class)
+            .hasMessage("The scan has expired. Upload it again.");
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("The scan has expired. Upload it again.");
     }
 
     @Test

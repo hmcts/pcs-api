@@ -57,6 +57,18 @@ public class ScanDocumentAccess {
         }
     }
 
+    /**
+     * Whether CDAM still holds the document. CDAM deletes a document that is attached to no case after a day.
+     */
+    public boolean documentStillHeld(UUID documentId) {
+        try {
+            return caseDocumentClientApi.getMetadataForDocument(
+                securityContextService.getCurrentUserAuthToken(), authTokenGenerator.generate(), documentId) != null;
+        } catch (FeignException.NotFound e) {
+            return false;
+        }
+    }
+
     public record DocumentLinks(String url, String binaryUrl) {
     }
 }
