@@ -155,7 +155,7 @@ class DocumentsViewTest {
     void shouldHideEnforcementDocumentsWhenNotVisibleToTheUser() {
         DocumentEntity warrant = enforcementDocument(DocumentType.WARRANT_OF_POSSESSION);
         when(pcsCaseEntity.getDocuments()).thenReturn(List.of(warrant));
-        when(enforcementDocumentVisibilityService.isEnforcementDocument(DocumentType.WARRANT_OF_POSSESSION))
+        when(enforcementDocumentVisibilityService.isEnforcementDocument(warrant))
             .thenReturn(true);
         when(enforcementDocumentVisibilityService.isVisibleToUser(List.of(), pcsCaseEntity, ORGANISATION_ID))
             .thenReturn(false);
@@ -170,7 +170,7 @@ class DocumentsViewTest {
     void shouldShowEnforcementDocumentsWhenVisibleToTheUser() {
         DocumentEntity warrant = enforcementDocument(DocumentType.WARRANT_OF_POSSESSION);
         when(pcsCaseEntity.getDocuments()).thenReturn(List.of(warrant));
-        when(enforcementDocumentVisibilityService.isEnforcementDocument(DocumentType.WARRANT_OF_POSSESSION))
+        when(enforcementDocumentVisibilityService.isEnforcementDocument(warrant))
             .thenReturn(true);
         when(enforcementDocumentVisibilityService.isVisibleToUser(List.of(), pcsCaseEntity, ORGANISATION_ID))
             .thenReturn(true);

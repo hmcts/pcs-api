@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PaymentsStatementDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.EvidenceDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.EvidenceOfDefendants;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocument;
@@ -189,7 +190,7 @@ public class DocumentService {
 
     private DocumentType getAdditionalDocumentType(AdditionalDocument document,
                                                      LegislativeCountry legislativeCountry) {
-        
+
         DocumentType countryDocumentType = getDocumentTypeForCountry(document, legislativeCountry);
 
         if (countryDocumentType != null) {
@@ -210,13 +211,13 @@ public class DocumentService {
             document.setDocumentTypeWales(null);
 
             return documentType == null ? null : DocumentType.valueOf(documentType.name());
-        } 
+        }
 
         AdditionalDocumentTypeEngland documentType = document.getDocumentTypeEngland();
         document.setDocumentTypeEngland(null);
 
         return documentType == null ? null : DocumentType.valueOf(documentType.name());
-        
+
     }
 
     private DocumentType getLegacyDocumentType(AdditionalDocument document) {
@@ -273,7 +274,7 @@ public class DocumentService {
 
     }
 
-    
+
     public List<DocumentEntity> linkAdditionalDocumentsToCase(
         List<ListValue<UploadedDocument>> uploadedDocuments,
         PcsCaseEntity pcsCase,
@@ -723,4 +724,30 @@ public class DocumentService {
         }
     }
 
+    public List<DocumentEntity> createPaymentsStatementDocuments(
+        List<ListValue<PaymentsStatementDocument>> documents, PcsCaseEntity pcsCaseEntity) {
+        if (CollectionUtils.isEmpty(documents)) {
+            return List.of();
+        }
+        List<DocumentEntity> documentEntities =
+            createDocumentEntities(mapPaymentsStatementDocumentsWithType(documents));
+        documentEntities.forEach(doc -> doc.setCategoryId(CaseFileCategory.ENFORCEMENT.getId()));
+        return saveOnCase(documentEntities, pcsCaseEntity);
+    }
+
+    private List<DocumentHolder> mapPaymentsStatementDocumentsWithType(
+        List<ListValue<PaymentsStatementDocument>> documents) {
+
+        if (CollectionUtils.isEmpty(documents)) {
+            return Collections.emptyList();
+        }
+
+        return ListValueUtils.unwrapListItems(documents).stream()
+            .map(doc -> DocumentHolder.builder()
+                .document(doc.getDocument())
+                .description(doc.getDescription())
+                .type(documentTypeMapper.mapToDocumentType(doc.getDocumentType()))
+                .build())
+            .toList();
+    }
 }
