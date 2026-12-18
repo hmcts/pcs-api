@@ -161,8 +161,7 @@ public class EnforcementApplicationService {
         enforcementOrderRepository.save(enfEntity);
     }
 
-    public void assignEnforcementOrderNumber(UUID enforcementApplicationId) {
-        EnforcementApplicationEntity enforcementApplication = loadEnforcementApplication(enforcementApplicationId);
+    public void assignEnforcementOrderNumber(EnforcementApplicationEntity enforcementApplication) {
 
         if (enforcementApplication.getWarrantDetails() != null) {
             String warrantNumber = assignWarrantNumber(enforcementApplication).orElse(null);
@@ -172,8 +171,13 @@ public class EnforcementApplicationService {
             enforcementApplication.getWritDetails().setWritNumber(writNumber);
         } else {
             throw new IllegalStateException("No warrant or writ found for enforcement application "
-                                                + enforcementApplicationId);
+                                                + enforcementApplication.getId());
         }
+    }
+
+    public EnforcementApplicationEntity loadEnforcementApplication(UUID enforcementApplicationId) {
+        return enforcementOrderRepository.findById(enforcementApplicationId)
+            .orElseThrow(() -> new EnforcementApplicationNotFoundException(enforcementApplicationId));
     }
 
     private Optional<String> assignWarrantNumber(EnforcementApplicationEntity enforcementApplication) {
@@ -209,11 +213,6 @@ public class EnforcementApplicationService {
                 .orElseThrow(() -> new EnforcementApplicationNotFoundException(
                         "No enforcement order found for case reference " + pcsCaseEntity.getCaseReference()
                                 + " with state " + AWAITING_SUBMISSION_TO_HMCTS));
-    }
-
-    private EnforcementApplicationEntity loadEnforcementApplication(UUID enforcementApplicationId) {
-        return enforcementOrderRepository.findById(enforcementApplicationId)
-            .orElseThrow(() -> new EnforcementApplicationNotFoundException(enforcementApplicationId));
     }
 
     /**

@@ -455,38 +455,17 @@ class EnforcementApplicationServiceTest {
     class AssignEnforcementOrderNumberTests {
 
         @Test
-        void shouldThrowExceptionIfEnforcementApplicationNotFound() {
-            // Given
-            UUID enforcementApplicationId = UUID.randomUUID();
-
-            when(enforcementOrderRepository.findById(enforcementApplicationId))
-                .thenReturn(Optional.empty());
-
-            // When
-            Throwable throwable = catchThrowable(
-                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
-            );
-
-            // Then
-            assertThat(throwable)
-                .isInstanceOf(EnforcementApplicationNotFoundException.class)
-                .hasMessage("No enforcement application found with ID %s", enforcementApplicationId);
-        }
-
-        @Test
         void shouldThrowExceptionIfNoWarrantOrWritOnEnforcementApplication() {
             // Given
             UUID enforcementApplicationId = UUID.randomUUID();
 
             EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .id(enforcementApplicationId)
                 .build();
-
-            when(enforcementOrderRepository.findById(enforcementApplicationId))
-                .thenReturn(Optional.of(enforcementApplicationEntity));
 
             // When
             Throwable throwable = catchThrowable(
-                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationEntity)
             );
 
             // Then
@@ -503,13 +482,6 @@ class EnforcementApplicationServiceTest {
 
             WarrantEntity warrantEntity = WarrantEntity.builder().id(warrantId).build();
 
-            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
-                .warrantDetails(warrantEntity)
-                .build();
-
-            when(enforcementOrderRepository.findById(enforcementApplicationId))
-                .thenReturn(Optional.of(enforcementApplicationEntity));
-
             String initialDigit = "3";
             String typeLetter = "T";
             when(enforcementOrderNumberingConfiguration.getInitialDigit()).thenReturn(initialDigit);
@@ -519,8 +491,12 @@ class EnforcementApplicationServiceTest {
             when(warrantRepository.assignWarrantNumber(anyInt(), anyString(), anyString())).thenReturn(1);
             when(warrantRepository.findWarrantNumberById(warrantId)).thenReturn(Optional.of(expectedWarrantNumber));
 
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .warrantDetails(warrantEntity)
+                .build();
+
             // When
-            underTest.assignEnforcementOrderNumber(enforcementApplicationId);
+            underTest.assignEnforcementOrderNumber(enforcementApplicationEntity);
 
             // Then
             verify(warrantRepository).assignWarrantNumber(warrantId, initialDigit, typeLetter);
@@ -530,7 +506,6 @@ class EnforcementApplicationServiceTest {
         @Test
         void shouldThrowExceptionIfNoRowsUpdatedWhenAssigningWarrantNumber() {
             // Given
-            UUID enforcementApplicationId = UUID.randomUUID();
             int warrantId = 1001;
 
             WarrantEntity warrantEntity = WarrantEntity.builder().id(warrantId).build();
@@ -539,14 +514,11 @@ class EnforcementApplicationServiceTest {
                 .warrantDetails(warrantEntity)
                 .build();
 
-            when(enforcementOrderRepository.findById(enforcementApplicationId))
-                .thenReturn(Optional.of(enforcementApplicationEntity));
-
             when(warrantRepository.assignWarrantNumber(eq(warrantId), any(), any())).thenReturn(0);
 
             // When
             Throwable throwable = catchThrowable(
-                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationEntity)
             );
 
             // Then
@@ -558,17 +530,9 @@ class EnforcementApplicationServiceTest {
         @Test
         void shouldAssignWritNumber() {
             // Given
-            UUID enforcementApplicationId = UUID.randomUUID();
             int writId = 1002;
 
             WritEntity writEntity = WritEntity.builder().id(writId).build();
-
-            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
-                .writDetails(writEntity)
-                .build();
-
-            when(enforcementOrderRepository.findById(enforcementApplicationId))
-                .thenReturn(Optional.of(enforcementApplicationEntity));
 
             String initialDigit = "4";
             String typeLetter = "Q";
@@ -578,8 +542,13 @@ class EnforcementApplicationServiceTest {
             String expectedWritNumber = "test writ number";
             when(writRepository.assignWritNumber(anyInt(), anyString(), anyString())).thenReturn(1);
             when(writRepository.findWritNumberById(writId)).thenReturn(Optional.of(expectedWritNumber));
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .writDetails(writEntity)
+                .build();
+
             // When
-            underTest.assignEnforcementOrderNumber(enforcementApplicationId);
+            underTest.assignEnforcementOrderNumber(enforcementApplicationEntity);
 
             // Then
             verify(writRepository).assignWritNumber(writId, initialDigit, typeLetter);
@@ -589,7 +558,6 @@ class EnforcementApplicationServiceTest {
         @Test
         void shouldThrowExceptionIfNoRowsUpdatedWhenAssigningWritNumber() {
             // Given
-            UUID enforcementApplicationId = UUID.randomUUID();
             int writId = 1002;
 
             WritEntity writEntity = WritEntity.builder().id(writId).build();
@@ -598,14 +566,11 @@ class EnforcementApplicationServiceTest {
                 .writDetails(writEntity)
                 .build();
 
-            when(enforcementOrderRepository.findById(enforcementApplicationId))
-                .thenReturn(Optional.of(enforcementApplicationEntity));
-
             when(writRepository.assignWritNumber(eq(writId), any(), any())).thenReturn(0);
 
             // When
             Throwable throwable = catchThrowable(
-                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationEntity)
             );
 
             // Then
@@ -633,6 +598,44 @@ class EnforcementApplicationServiceTest {
             .thenAnswer(invocation -> invocation.getArgument(0));
 
         return underTest.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
+    }
+
+    @Nested
+    @DisplayName("loadEnforcementApplication tests")
+    class LoadEnforcementApplicationTests {
+
+        @Test
+        void shouldThrowExceptionIfEnforcementApplicationNotFound() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.empty());
+
+            // When
+            Throwable throwable = catchThrowable(
+                () -> underTest.loadEnforcementApplication(enforcementApplicationId)
+            );
+
+            // Then
+            assertThat(throwable)
+                .isInstanceOf(EnforcementApplicationNotFoundException.class)
+                .hasMessage("No enforcement application found with ID %s", enforcementApplicationId);
+        }
+
+        @Test
+        void shouldReturnEnforcementApplicationIfPresent() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.of(enforcementApplicationEntity));
+
+            // Then
+            assertThat(underTest.loadEnforcementApplication(enforcementApplicationId))
+                .isEqualTo(enforcementApplicationEntity);
+        }
     }
 
     private static Stream<Arguments> enforcementOrderTypes() {

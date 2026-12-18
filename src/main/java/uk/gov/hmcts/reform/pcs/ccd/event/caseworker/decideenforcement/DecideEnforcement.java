@@ -104,9 +104,12 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
 
+        UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
+        EnforcementApplicationEntity enforcementApplicationEntity =
+            enforcementApplicationService.loadEnforcementApplication(enforcementApplicationId);
+
         if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
-            UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
-            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
+            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationEntity);
         }
 
         String eventSummary;
@@ -116,17 +119,17 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             eventSummary = createWarrantDecisionSummary(enforcementDecision, warrantEntity);
-            warrantEntity.setEnforcementApplicationDecision(decisionEntity);
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
             eventSummary = createWritDecisionSummary(enforcementDecision, writEntity);
-
-            writEntity.setEnforcementApplicationDecision(decisionEntity);
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
         }
+
+        decisionEntity.setEnfApplication(enforcementApplicationEntity);
+        enforcementApplicationEntity.setEnforcementApplicationDecision(decisionEntity);
 
         // TODO: Update enforcement state (HDPI-10102)
 
