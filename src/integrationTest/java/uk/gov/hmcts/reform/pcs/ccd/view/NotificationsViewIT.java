@@ -62,11 +62,20 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    void buildsNothingForSomeoneWhoIsNotCourtStaff() {
+    void buildsNothingForSomeoneWhoIsNotCourtStaffOrAJudge() {
         PcsCaseEntity pcsCase = pcsCaseRepository.saveAndFlush(newCase());
-        readAs("caseworker-pcs", "judge");
+        readAs("caseworker-pcs", "citizen");
 
         assertThat(render(pcsCase.getId())).isNull();
+    }
+
+    @Test
+    void showsAJudgeTheNotificationsSent() {
+        PcsCaseEntity pcsCase = pcsCaseRepository.saveAndFlush(newCase());
+        notificationRepository.save(email(pcsCase));
+        readAs("caseworker-pcs", "judge");
+
+        assertThat(render(pcsCase.getId())).contains("possessions@example.com", "Your claim has been issued");
     }
 
     @Test

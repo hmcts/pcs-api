@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -64,8 +64,8 @@ class EnforcementOrderMediatorTest {
         LocalDateTime bailiffDate = LocalDateTime.parse("2026-04-15T10:00:00");
 
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementOrderEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
         underTest.handleEnforcementRequirements(pcsCaseEntity, pcsCase);
@@ -80,8 +80,8 @@ class EnforcementOrderMediatorTest {
     void shouldSetShowConfirmEvictionJourneyToNoWhenBailiffDateIsNull() {
         // Given
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementOrderEntity enforcementOrderEntity = createEnforcementOrderEntity(null);
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(null);
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
         underTest.handleEnforcementRequirements(pcsCaseEntity, pcsCase);
@@ -98,8 +98,8 @@ class EnforcementOrderMediatorTest {
         LocalDateTime bailiffDate = LocalDateTime.parse("2026-05-20T14:30:00");
 
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementOrderEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
         underTest.handleEnforcementRequirements(pcsCaseEntity, pcsCase);
@@ -116,8 +116,8 @@ class EnforcementOrderMediatorTest {
         LocalDateTime bailiffDate = LocalDateTime.parse("2026-05-20T14:30:00");
 
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementOrderEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
         underTest.handleEnforcementRequirements(pcsCaseEntity, pcsCase);
@@ -149,7 +149,7 @@ class EnforcementOrderMediatorTest {
 
         // Then
         verify(pcsCaseEntity, never()).getClaims();
-        verify(pcsCaseEntity, never()).getEnforcementOrders();
+        verify(pcsCaseEntity, never()).getEnforcementApplications();
         assertNull(pcsCase.getShowConfirmEvictionJourney());
         assertNull(pcsCase.getConfirmEvictionSummaryMarkup());
     }
@@ -197,8 +197,8 @@ class EnforcementOrderMediatorTest {
     void shouldReturnEnforcementOrderWhenFound() {
         // Given
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementOrderEntity enforcementOrderEntity = createEnforcementOrderEntity(LocalDateTime.now());
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(LocalDateTime.now());
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
         var result = underTest.getEnforcementOrder(pcsCaseEntity);
@@ -267,8 +267,8 @@ class EnforcementOrderMediatorTest {
         return entity;
     }
 
-    private EnforcementOrderEntity createEnforcementOrderEntity(LocalDateTime bailiffDate) {
-        EnforcementOrderEntity entity = new EnforcementOrderEntity();
+    private EnforcementApplicationEntity createEnforcementOrderEntity(LocalDateTime bailiffDate) {
+        EnforcementApplicationEntity entity = new EnforcementApplicationEntity();
         entity.setId(UUID.randomUUID());
         entity.setBailiffDate(bailiffDate);
         return entity;

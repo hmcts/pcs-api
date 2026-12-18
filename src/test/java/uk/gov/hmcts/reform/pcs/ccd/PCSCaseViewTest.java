@@ -34,8 +34,10 @@ import uk.gov.hmcts.reform.pcs.ccd.view.CaseFlagsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseLinkView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseNoteView;
+import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseTabView;
+import uk.gov.hmcts.reform.pcs.ccd.view.ClaimFeeView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimGroundsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimView;
 import uk.gov.hmcts.reform.pcs.ccd.view.DefendantResponseView;
@@ -157,6 +159,8 @@ class PCSCaseViewTest {
     private HearingView hearingView;
     @Mock
     private EnforcementOrderView enforcementOrderView;
+    @Mock
+    private ClaimFeeView claimFeeView;
 
     @Mock
     private LegalRepresentativeSummaryService legalRepresentativeSummaryService;
@@ -175,6 +179,9 @@ class PCSCaseViewTest {
 
     @Mock
     private BreathingSpaceSummaryView breathingSpaceSummaryView;
+
+    @Mock
+    private EnforcementEventShowConditionsView enforcementEventShowConditionsView;
 
     private PCSCaseView underTest;
 
@@ -195,7 +202,7 @@ class PCSCaseViewTest {
                                     caseFileDocumentDeduplicationService,
                                     hearingView, legalRepresentativeSummaryService, organisationService,
                                     messagesView, notificationsView, judicialNoteView, enforcementOrderView,
-                                    breathingSpaceSummaryView
+                                    claimFeeView, breathingSpaceSummaryView, enforcementEventShowConditionsView
         );
     }
 
@@ -433,6 +440,7 @@ class PCSCaseViewTest {
             .handleLegalRepresentativeSummary(pcsCase, pcsCaseEntity, DEFAULT_STATE, orgId);
         verify(draftResponseView).setCaseFields(pcsCase, pcsCaseEntity, DEFAULT_STATE, orgId);
         verify(breathingSpaceSummaryView).setCaseFields(pcsCase, CASE_REFERENCE);
+        verify(enforcementEventShowConditionsView).setCaseFields(pcsCaseEntity, pcsCase);
     }
 
     @Test
