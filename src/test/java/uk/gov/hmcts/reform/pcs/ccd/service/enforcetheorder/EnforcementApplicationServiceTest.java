@@ -20,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
-import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -521,13 +520,11 @@ class EnforcementApplicationServiceTest {
             when(warrantRepository.findWarrantNumberById(warrantId)).thenReturn(Optional.of(expectedWarrantNumber));
 
             // When
-            EnforcementOrderNumberResult enforcementOrderNumberResult
-                = underTest.assignEnforcementOrderNumber(enforcementApplicationId);
+            underTest.assignEnforcementOrderNumber(enforcementApplicationId);
 
             // Then
             verify(warrantRepository).assignWarrantNumber(warrantId, initialDigit, typeLetter);
-            assertThat(enforcementOrderNumberResult.getWarrantNumber()).isEqualTo(expectedWarrantNumber);
-            assertThat(enforcementOrderNumberResult.getWritNumber()).isNull();
+            assertThat(warrantEntity.getWarrantNumber()).isEqualTo(expectedWarrantNumber);
         }
 
         @Test
@@ -582,13 +579,11 @@ class EnforcementApplicationServiceTest {
             when(writRepository.assignWritNumber(anyInt(), anyString(), anyString())).thenReturn(1);
             when(writRepository.findWritNumberById(writId)).thenReturn(Optional.of(expectedWritNumber));
             // When
-            EnforcementOrderNumberResult enforcementOrderNumberResult
-                = underTest.assignEnforcementOrderNumber(enforcementApplicationId);
+            underTest.assignEnforcementOrderNumber(enforcementApplicationId);
 
             // Then
             verify(writRepository).assignWritNumber(writId, initialDigit, typeLetter);
-            assertThat(enforcementOrderNumberResult.getWritNumber()).isEqualTo(expectedWritNumber);
-            assertThat(enforcementOrderNumberResult.getWarrantNumber()).isNull();
+            assertThat(writEntity.getWritNumber()).isEqualTo(expectedWritNumber);
         }
 
         @Test

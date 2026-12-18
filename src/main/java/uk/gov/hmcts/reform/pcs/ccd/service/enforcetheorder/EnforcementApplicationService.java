@@ -11,7 +11,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
-import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -162,19 +161,15 @@ public class EnforcementApplicationService {
         enforcementOrderRepository.save(enfEntity);
     }
 
-    public EnforcementOrderNumberResult assignEnforcementOrderNumber(UUID enforcementApplicationId) {
+    public void assignEnforcementOrderNumber(UUID enforcementApplicationId) {
         EnforcementApplicationEntity enforcementApplication = loadEnforcementApplication(enforcementApplicationId);
 
         if (enforcementApplication.getWarrantDetails() != null) {
             String warrantNumber = assignWarrantNumber(enforcementApplication).orElse(null);
-            return EnforcementOrderNumberResult.builder()
-                .warrantNumber(warrantNumber)
-                .build();
+            enforcementApplication.getWarrantDetails().setWarrantNumber(warrantNumber);
         } else if (enforcementApplication.getWritDetails() != null) {
             String writNumber = assignWritNumber(enforcementApplication).orElse(null);
-            return EnforcementOrderNumberResult.builder()
-                .writNumber(writNumber)
-                .build();
+            enforcementApplication.getWritDetails().setWritNumber(writNumber);
         } else {
             throw new IllegalStateException("No warrant or writ found for enforcement application "
                                                 + enforcementApplicationId);

@@ -23,7 +23,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
-import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -105,23 +104,24 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
 
-        EnforcementOrderNumberResult enforcementOrderNumberResult = null;
         if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
             UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
-            enforcementOrderNumberResult
-                = enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
+            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
         }
 
+        String eventSummary;
         if (enforcementDecision.getWarrantId() != null) {
             Integer warrantId = enforcementDecision.getWarrantId();
             WarrantEntity warrantEntity = warrantRepository.findById(warrantId)
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
+            eventSummary = createWarrantDecisionSummary(enforcementDecision, warrantEntity);
             warrantEntity.setEnforcementApplicationDecision(decisionEntity);
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
+            eventSummary = createWritDecisionSummary(enforcementDecision, writEntity);
 
             writEntity.setEnforcementApplicationDecision(decisionEntity);
         } else {
@@ -138,29 +138,36 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 enforcementDecision.getAcceptReject()
             ))
             .eventMetadata(EventMetadata.builder()
-                               .summary(createSummary(enforcementDecision, enforcementOrderNumberResult))
+                               .summary(eventSummary)
                                .build()
             )
             .build();
     }
 
-    private String createSummary(EnforcementDecision enforcementDecision,
-                                 EnforcementOrderNumberResult enforcementOrderNumberResult) {
+    private String createWarrantDecisionSummary(EnforcementDecision enforcementDecision, WarrantEntity warrantEntity) {
+        String summary = formatAcceptRejectSummary(enforcementDecision, "Warrant");
+        if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
+            summary += " Warrant number: %s".formatted(warrantEntity.getWarrantNumber());
+        }
 
+        return summary;
+    }
+
+    private String createWritDecisionSummary(EnforcementDecision enforcementDecision, WritEntity writEntity) {
+        String summary = formatAcceptRejectSummary(enforcementDecision, "Writ");
+        if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
+            summary += " Writ number: %s".formatted(writEntity.getWritNumber());
+        }
+
+        return summary;
+    }
+
+    private static String formatAcceptRejectSummary(EnforcementDecision enforcementDecision, String applicationTypeLabel) {
         String decisionLabel = Optional.ofNullable(enforcementDecision.getAcceptReject())
             .map(AcceptReject::getLabel)
             .orElse("not recorded");
 
-        String summary = "Decision was %s.".formatted(decisionLabel);
-        if (enforcementOrderNumberResult != null) {
-            if (enforcementOrderNumberResult.getWarrantNumber() != null) {
-                summary += " Warrant number: %s".formatted(enforcementOrderNumberResult.getWarrantNumber());
-            } else if (enforcementOrderNumberResult.getWritNumber() != null) {
-                summary += " Writ number: %s".formatted(enforcementOrderNumberResult.getWritNumber());
-            }
-        }
-
-        return summary;
+        return "%s application: Decision was %s.".formatted(applicationTypeLabel, decisionLabel);
     }
 
     private EnforcementApplicationDecisionEntity createEnforcementDecisionEntity(EnforcementDecision decision) {

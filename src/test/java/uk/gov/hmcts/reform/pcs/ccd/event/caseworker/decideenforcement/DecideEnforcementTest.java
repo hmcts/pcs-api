@@ -23,7 +23,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
-import uk.gov.hmcts.reform.pcs.ccd.model.EnforcementOrderNumberResult;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
@@ -335,11 +334,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            WarrantEntity warrantEntity = WarrantEntity.builder()
+                .warrantNumber(expectedWarrantNumber)
+                .build();
             when(warrantRepository.findById(anyInt())).thenReturn(Optional.of(warrantEntity));
-
-            when(enforcementApplicationService.assignEnforcementOrderNumber(any(UUID.class)))
-                .thenReturn(resultWithWarrantNumber(expectedWarrantNumber));
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -364,11 +362,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WritEntity writEntity = WritEntity.builder().build();
+            WritEntity writEntity = WritEntity.builder()
+                .writNumber(expectedWritNumber)
+                .build();
             when(writRepository.findById(anyInt())).thenReturn(Optional.of(writEntity));
-
-            when(enforcementApplicationService.assignEnforcementOrderNumber(any(UUID.class)))
-                .thenReturn(resultWithWritNumber(expectedWritNumber));
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -641,16 +638,6 @@ class DecideEnforcementTest extends BaseEventTest {
                     RejectionReason.OTHER, "other rejection details"
                 )
             );
-        }
-
-        @SuppressWarnings("SameParameterValue")
-        private static EnforcementOrderNumberResult resultWithWarrantNumber(String expectedWarrantNumber) {
-            return EnforcementOrderNumberResult.builder().warrantNumber(expectedWarrantNumber).build();
-        }
-
-        @SuppressWarnings("SameParameterValue")
-        private static EnforcementOrderNumberResult resultWithWritNumber(String expectedWritNumber) {
-            return EnforcementOrderNumberResult.builder().writNumber(expectedWritNumber).build();
         }
     }
 
