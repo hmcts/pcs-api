@@ -77,25 +77,28 @@ public class ClaimResponseService {
 
     /**
      * Updates party's contact details (phone number, email address, first name, and last name).
-     * Name and address are only updated if the claimant did not provide them, indicated by the
-     * confirmation fields being null (the confirmation question is only shown when the claimant provided the value).
-     * Only updates if the values are provided (non-blank).
+     * The name is only filled in when the claimant did not give one for this party; a name the claimant gave
+     * is kept whatever the defendant answers. The address is only updated if the claimant did not provide it,
+     * indicated by the confirmation fields being null (the confirmation question is only shown when the
+     * claimant provided the value). Only updates if the values are provided (non-blank).
      */
     private void updatePartyContactDetails(PartyEntity party, DefendantContactDetails defendantContactDetails,
                                            DefendantResponses defendantResponses) {
-        boolean nameNotConfirmed = defendantResponses.getDefendantNameConfirmation() != VerticalYesNo.YES;
+        // The name a claimant gives is never replaced by the defendant's answer: a disputed name is only
+        // recorded as a party attribute assertion, and changing it needs a court order.
+        boolean canFillInName = !claimantProvidedName(party);
 
-        if (nameNotConfirmed && StringUtils.isNotBlank(defendantContactDetails.getParty().getFirstName())) {
+        if (canFillInName && StringUtils.isNotBlank(defendantContactDetails.getParty().getFirstName())) {
             party.setFirstName(defendantContactDetails.getParty().getFirstName());
             log.debug("Updated first name for party ID: {}", party.getId());
         }
 
-        if (nameNotConfirmed && StringUtils.isNotBlank(defendantContactDetails.getParty().getLastName())) {
+        if (canFillInName && StringUtils.isNotBlank(defendantContactDetails.getParty().getLastName())) {
             party.setLastName(defendantContactDetails.getParty().getLastName());
             log.debug("Updated last name for party ID: {}", party.getId());
         }
 
-        if (nameNotConfirmed
+        if (canFillInName
             && (StringUtils.isNotBlank(defendantContactDetails.getParty().getFirstName())
                 || StringUtils.isNotBlank(defendantContactDetails.getParty().getLastName()))) {
             party.setNameKnown(VerticalYesNo.YES);
@@ -189,6 +192,10 @@ public class ClaimResponseService {
         }
 
         log.debug("Saved contact preferences for party ID: {}", party.getId());
+    }
+
+    private static boolean claimantProvidedName(PartyEntity party) {
+        return StringUtils.isNotBlank(party.getFirstName()) || StringUtils.isNotBlank(party.getLastName());
     }
 
     private boolean isContactByPhoneSelected(VerticalYesNo contactByPhone) {
