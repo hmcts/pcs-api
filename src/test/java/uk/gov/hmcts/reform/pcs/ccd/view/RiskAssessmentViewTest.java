@@ -34,7 +34,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -181,7 +180,7 @@ class RiskAssessmentViewTest {
     }
 
     @ParameterizedTest
-    @EnumSource(RiskCategory.class)
+    @EnumSource(value = RiskCategory.class, mode = EnumSource.Mode.EXCLUDE, names = "AGENCY_VISITS")
     void shouldPassOnlyThePersistedSelectedRiskAndItsDescription(RiskCategory category) {
         EnforcementApplicationEntity application = application();
         RiskProfileEntity risk = allRiskDetails();
@@ -195,17 +194,33 @@ class RiskAssessmentViewTest {
     }
 
     @Test
+    void shouldUseTheAcWordingForPoliceOrSocialServicesVisits() {
+        EnforcementApplicationEntity application = application();
+        RiskProfileEntity risk = allRiskDetails();
+        risk.setAnyRiskToBailiff(YesNoNotSure.YES);
+        risk.setRiskCategories(Set.of(RiskCategory.AGENCY_VISITS));
+        application.setRiskProfileDetails(risk);
+
+        assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
+            "Does anyone living at the property pose a risk to the bailiff?", "Yes",
+            List.of("Police or social services visits to the property", description(RiskCategory.AGENCY_VISITS))));
+    }
+
+    @Test
     void shouldPassAllSelectedRiskDescriptionsInCategoryOrder() {
         EnforcementApplicationEntity application = application();
         RiskProfileEntity risk = allRiskDetails();
         risk.setAnyRiskToBailiff(YesNoNotSure.YES);
         risk.setRiskCategories(Set.of(RiskCategory.values()));
         application.setRiskProfileDetails(risk);
-        List<String> details = new ArrayList<>();
-        for (RiskCategory category : RiskCategory.values()) {
-            details.add(category.getLabel());
-            details.add(description(category));
-        }
+        List<String> details = List.of(
+            "Violent or aggressive behaviour", description(RiskCategory.VIOLENT_OR_AGGRESSIVE),
+            "History of firearm possession", description(RiskCategory.FIREARMS_POSSESSION),
+            "Criminal or antisocial behaviour", description(RiskCategory.CRIMINAL_OR_ANTISOCIAL),
+            "Verbal or written threats", description(RiskCategory.VERBAL_OR_WRITTEN_THREATS),
+            "Member of a group that protests evictions", description(RiskCategory.PROTEST_GROUP_MEMBER),
+            "Police or social services visits to the property", description(RiskCategory.AGENCY_VISITS),
+            "Aggressive dogs or other animals", description(RiskCategory.AGGRESSIVE_ANIMALS));
 
         assertThat(rowsFor(application)).containsExactly(new RiskAssessmentRow(
             "Does anyone living at the property pose a risk to the bailiff?", "Yes", details));
@@ -317,8 +332,11 @@ class RiskAssessmentViewTest {
         risk.setVulnerableCategory(VulnerableCategory.VULNERABLE_ADULTS);
         risk.setVulnerableReasonText("Stale reason");
         application.setRiskProfileDetails(risk);
+        application.addSelectedDefendants(List.of(SelectedDefendantEntity.builder()
+            .party(PartyEntity.builder().firstName("Previously selected defendant").build()).build()));
 
         assertThat(rowsFor(application)).isEmpty();
+        verifyNoInteractions(partyService);
     }
 
     @Test

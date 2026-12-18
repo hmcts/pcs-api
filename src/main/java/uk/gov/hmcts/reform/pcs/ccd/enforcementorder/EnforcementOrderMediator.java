@@ -16,11 +16,13 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.confirmeviction.MarkupContent.CONFIRM_EVICTION_SUMMARY_NO_DATES;
 import static uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.confirmeviction.MarkupContent.CONFIRM_EVICTION_SUMMARY_WITH_DATES;
@@ -51,14 +53,23 @@ public class EnforcementOrderMediator {
         EnforcementState.DRAFT_DISCARDED
     );
 
+    private static final Comparator<EnforcementApplicationEntity> SUBMISSION_ORDER = Comparator
+        .comparing((EnforcementApplicationEntity application) -> application.getStatementOfTruth().getCompletedDate())
+        .thenComparing(EnforcementApplicationEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder()));
+
     public Optional<EnforcementApplicationEntity> getWarrantApplicationForRiskAssessment(PcsCaseEntity pcsCaseEntity) {
-        return getSubmittedWarrantApplication(pcsCaseEntity)
+        return submittedWarrantApplications(pcsCaseEntity)
             .filter(application -> RISK_ASSESSMENT_STATES.contains(application.getState()))
-            .filter(this::hasAcceptedAndGeneratedWarrant);
+            .filter(this::hasAcceptedAndGeneratedWarrant)
+            .max(SUBMISSION_ORDER);
     }
 
     public Optional<EnforcementApplicationEntity> getSubmittedWarrantApplication(PcsCaseEntity pcsCaseEntity) {
-        return getEnforcementOrder(pcsCaseEntity)
+        return submittedWarrantApplications(pcsCaseEntity).max(SUBMISSION_ORDER);
+    }
+
+    private Stream<EnforcementApplicationEntity> submittedWarrantApplications(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity.getEnforcementApplications().stream()
             .filter(this::isSubmitted)
             .filter(this::isWarrant);
     }
@@ -71,8 +82,8 @@ public class EnforcementOrderMediator {
     }
 
     private boolean isWarrant(EnforcementApplicationEntity application) {
-        return application.getType() == SelectEnforcementType.WARRANT
-            && application.getWarrantDetails() != null;
+        return application.getWarrantDetails() != null
+            && (application.getType() == null || application.getType() == SelectEnforcementType.WARRANT);
     }
 
     private boolean hasAcceptedAndGeneratedWarrant(EnforcementApplicationEntity application) {

@@ -117,7 +117,8 @@ public class RiskAssessmentView {
         Arrays.stream(RiskCategory.values())
             .filter(risk.getRiskCategories()::contains)
             .forEach(category -> {
-                risks.add(category.getLabel());
+                risks.add(category == RiskCategory.AGENCY_VISITS
+                    ? "Police or social services visits to the property" : category.getLabel());
                 risks.addAll(details(riskDescription(category, risk)));
             });
         return risks;

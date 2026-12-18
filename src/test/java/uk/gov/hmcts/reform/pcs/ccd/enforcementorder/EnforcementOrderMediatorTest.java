@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -34,6 +35,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -310,8 +312,83 @@ class EnforcementOrderMediatorTest {
     }
 
     @Test
-    void shouldNotSelectAnApplicationWithoutAPersistedType() {
+    void shouldSelectAnExistingWarrantWithoutAPersistedType() {
         EnforcementApplicationEntity application = eligibleApplication(null);
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).containsSame(application);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"draft", "writ", "notAccepted", "notGenerated", "discarded"})
+    void shouldFindTheEligibleWarrantRegardlessOfOtherApplications(String scenario) {
+        EnforcementApplicationEntity warrant = eligibleApplication(SelectEnforcementType.WARRANT);
+        EnforcementApplicationEntity other = eligibleApplication(SelectEnforcementType.WARRANT);
+        other.getStatementOfTruth().setCompletedDate(LocalDateTime.of(2026, 11, 10, 12, 0));
+        switch (scenario) {
+            case "draft" -> other.setState(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS);
+            case "writ" -> other.setType(SelectEnforcementType.WRIT);
+            case "notAccepted" -> other.getWarrantDetails().setEnforcementApplicationDecision(null);
+            case "notGenerated" -> other.getDocuments().clear();
+            case "discarded" -> other.setState(EnforcementState.DRAFT_DISCARDED);
+            default -> throw new IllegalArgumentException(scenario);
+        }
+        PcsCaseEntity entity = createPcsCaseEntity();
+        for (List<EnforcementApplicationEntity> applications :
+            List.of(List.of(other, warrant), List.of(warrant, other))) {
+            entity.setEnforcementApplications(new LinkedHashSet<>(applications));
+
+            assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).containsSame(warrant);
+        }
+    }
+
+    @Test
+    void shouldSelectTheMostRecentlySubmittedEligibleWarrant() {
+        EnforcementApplicationEntity older = eligibleApplication(SelectEnforcementType.WARRANT);
+        EnforcementApplicationEntity newer = eligibleApplication(SelectEnforcementType.WARRANT);
+        newer.getStatementOfTruth().setCompletedDate(LocalDateTime.of(2026, 11, 10, 12, 0));
+        PcsCaseEntity entity = createPcsCaseEntity();
+        for (List<EnforcementApplicationEntity> applications : List.of(List.of(older, newer), List.of(newer, older))) {
+            entity.setEnforcementApplications(new LinkedHashSet<>(applications));
+
+            assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).containsSame(newer);
+            assertThat(underTest.getSubmittedWarrantApplication(entity)).containsSame(newer);
+        }
+    }
+
+    @Test
+    void shouldSelectTheSameWarrantWhenSubmissionDatesMatch() {
+        EnforcementApplicationEntity first = eligibleApplication(SelectEnforcementType.WARRANT);
+        first.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+        EnforcementApplicationEntity second = eligibleApplication(SelectEnforcementType.WARRANT);
+        second.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(new LinkedHashSet<>(List.of(first, second)));
+        EnforcementApplicationEntity selected = underTest.getWarrantApplicationForRiskAssessment(entity).orElseThrow();
+
+        entity.setEnforcementApplications(new LinkedHashSet<>(List.of(second, first)));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).containsSame(selected);
+    }
+
+    @Test
+    void shouldNotUseAWarrantDocumentFromAnotherApplication() {
+        EnforcementApplicationEntity accepted = eligibleApplication(SelectEnforcementType.WARRANT);
+        accepted.getDocuments().clear();
+        EnforcementApplicationEntity notAccepted = eligibleApplication(SelectEnforcementType.WARRANT);
+        notAccepted.getWarrantDetails().setEnforcementApplicationDecision(null);
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(new LinkedHashSet<>(List.of(accepted, notAccepted)));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+    }
+
+    @Test
+    void shouldNotTreatAnExistingWritAsAWarrantWhenItsTypeIsMissing() {
+        EnforcementApplicationEntity application = eligibleApplication(null);
+        application.setWarrantDetails(null);
+        application.setWritDetails(WritEntity.builder().build());
         PcsCaseEntity entity = createPcsCaseEntity();
         entity.setEnforcementApplications(Set.of(application));
 
