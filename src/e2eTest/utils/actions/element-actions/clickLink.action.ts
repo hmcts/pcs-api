@@ -26,6 +26,7 @@ export class ClickLinkAction implements IAction {
         () => this.clickLinkAndVerifySameTabTitle(page, fieldName as string | ClickLinkParams, header!),
       ],
       ['clickLinkAndVerifyNewTabTitle', () => this.clickLinkAndVerifyNewTabTitle(page, fieldName as string, header!)],
+      ['clickLinkByAriaLabel', () => this.clickLinkByAriaLabel(page, fieldName as string)],
     ]);
 
     const actionToPerform = actionsMap.get(action);
@@ -38,6 +39,12 @@ export class ClickLinkAction implements IAction {
   private async clickLink(page: Page, fieldName: string): Promise<void> {
     const locator = page.locator(`a:text-is("${fieldName}"), .govuk-details__summary-text:text-is("${fieldName}")`)
       .or(page.getByRole('link', { name: fieldName, exact: true }));
+    await locator.click();
+  }
+
+  private async clickLinkByAriaLabel(page: Page, ariaLabel: string): Promise<void> {
+    const locator = page.locator(`a[aria-label="${ariaLabel}"]`).filter({ visible: true }).first();
+    await locator.waitFor({ state: 'visible' });
     await locator.click();
   }
 

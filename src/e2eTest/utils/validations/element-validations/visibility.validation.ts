@@ -13,7 +13,9 @@ export class VisibilityValidation implements IValidation {
     const validationsMap = new Map<string, () => Promise<void>>([
       ['elementToBeVisible', () => this.elementToBeVisible(element)],
       ['elementNotToBeVisible', () => this.elementNotToBeVisible(elements)],
-      ['waitUntilElementDisappears', () => this.waitUntilElementDisappears(element)]
+      ['waitUntilElementDisappears', () => this.waitUntilElementDisappears(element)],
+      ['buttonToBeVisible', () => this.buttonToBeVisible(page, fieldName)],
+      ['buttonNotToBeVisible', () => this.buttonNotToBeVisible(page, selectors)],
     ]);
     const validationToPerform = validationsMap.get(validation);
     if (!validationToPerform) throw new Error(`No action found for '${validation}'`);
@@ -27,6 +29,20 @@ export class VisibilityValidation implements IValidation {
   private async elementNotToBeVisible(elements: Locator[]): Promise<void> {
     for (const element of elements) {
       await expect(element).not.toBeVisible();
+    }
+  }
+
+  private buttonLocator(page: Page, name: string): Locator {
+    return page.getByRole('button', { name, exact: true });
+  }
+
+  private async buttonToBeVisible(page: Page, name: string): Promise<void> {
+    await expect(this.buttonLocator(page, name).first()).toBeVisible({ timeout: MEDIUM_TIMEOUT });
+  }
+
+  private async buttonNotToBeVisible(page: Page, names: string[]): Promise<void> {
+    for (const name of names) {
+      await expect(this.buttonLocator(page, name)).toHaveCount(0);
     }
   }
 
