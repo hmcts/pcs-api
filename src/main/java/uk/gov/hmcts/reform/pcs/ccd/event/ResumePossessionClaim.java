@@ -8,13 +8,17 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
+import uk.gov.hmcts.ccd.sdk.api.FieldCollection.FieldCollectionBuilder;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -22,11 +26,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilderFactory;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimTaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
@@ -45,6 +48,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import static java.util.Optional.ofNullable;
@@ -61,10 +65,17 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FE
 @AllArgsConstructor
 public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole> {
 
+    static final String SUMMARY_PAGE_ID = "claimSummary";
+
+    static final String SUMMARY_UNAVAILABLE = "<p class=\"govuk-body\">Your answers cannot be shown here. "
+        + "Check them in the case tabs before you continue.</p>";
+
+    public static final String TASK_LIST_NOT_COMPLETE =
+        "You must complete every section of the task list before you submit your claim";
+
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
     private final SecurityContextService securityContextService;
-    private final SavingPageBuilderFactory savingPageBuilderFactory;
     private final OrganisationService organisationService;
     private final SchedulerClient schedulerClient;
     private final DraftCaseDataService draftCaseDataService;
@@ -74,6 +85,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     private final ResumePossessionClaimConfigurer resumePossessionClaimConfigurer;
     private final NotificationService notificationService;
     private final FeatureFlagView featureFlagView;
+    private final ClaimTaskListHooks taskListHooks;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -88,12 +100,63 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                 .grant(Permission.CRUD, UserRole.CLAIMANT)
                 .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
                 .showSummary()
-                .endButtonLabel("${endButtonLabel}");
+                .endButtonLabel("${endButtonLabel}")
+                .taskList(taskList -> taskList
+                    .tab(ClaimTaskListSections.TAB_ID)
+                    .submitSection(ClaimTaskListSections.CHECK_AND_SUBMIT)
+                    .incompleteMessage(TASK_LIST_NOT_COMPLETE)
+                    .summaryPage(SUMMARY_PAGE_ID, "Check your answers",
+                        "Check your answers before you continue to the statement of truth.")
+                    .summaryUnavailable(SUMMARY_UNAVAILABLE)
+                    .startAgain("Start again", "Start your claim again",
+                        "If you start again, all the answers you have given so far will be deleted. "
+                            + "You cannot undo this.",
+                        "Do you want to delete your answers and start again?", "Continue")
+                    .startAgainRoles(UserRole.PCS_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR)
+                    .intro("Provide more details about your claim",
+                        "Your answers will be saved from this point so you can return to your draft later.",
+                        "Resume claim", "You've already answered some questions about this claim.")
+                    .cancelLink("Cancel", "/cases"));
 
-        SavingPageBuilder savingPageBuilder = savingPageBuilderFactory.create(eventBuilder, resumePossessionClaim);
-        resumePossessionClaimConfigurer.configurePages(savingPageBuilder);
-
+        resumePossessionClaimConfigurer.configurePages(new ClaimPageBuilder(eventBuilder));
     }
+
+    /**
+     * The task list saves a legal representative's answers on every page. A citizen has no task list, so their
+     * answers are saved here instead.
+     */
+    private class ClaimPageBuilder extends PageBuilder {
+
+        ClaimPageBuilder(EventBuilder<PCSCase, UserRole, State> eventBuilder) {
+            super(eventBuilder);
+        }
+
+        @Override
+        public FieldCollectionBuilder<PCSCase, State, EventBuilder<PCSCase, UserRole, State>> page(String id) {
+            return super.page(id, afterPage(null));
+        }
+
+        @Override
+        public FieldCollectionBuilder<PCSCase, State, EventBuilder<PCSCase, UserRole, State>> page(
+            String id, MidEvent<PCSCase, State> midEventCallback) {
+            return super.page(id, afterPage(midEventCallback));
+        }
+
+        private MidEvent<PCSCase, State> afterPage(MidEvent<PCSCase, State> pageMidEvent) {
+            return (details, detailsBefore) -> {
+                AboutToStartOrSubmitResponse<PCSCase, State> response =
+                    pageMidEvent == null ? null : pageMidEvent.handle(details, detailsBefore);
+                if (!taskListHooks.usesTaskList()) {
+                    draftCaseDataService.patchUnsubmittedEventData(
+                        details.getId(), details.getData(), resumePossessionClaim);
+                }
+                return response != null ? response : AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                    .data(details.getData())
+                    .build();
+            };
+        }
+    }
+
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
@@ -102,25 +165,22 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         featureFlagView.setCaseFields(caseData);
         setUnsubmittedCaseDataFlag(caseReference, caseData);
 
-        String userEmail = securityContextService.getCurrentUserDetails().getSub();
+        // A legal representative's saved answers are already in the case data, and take precedence over the values
+        // filled in here, which apply only where the draft holds none.
+        final boolean resumingSavedAnswers = caseData.getHasUnsubmittedCaseData() == YesOrNo.YES
+            && taskListHooks.usesTaskList();
+
+        final String userEmail = securityContextService.getCurrentUserDetails().getSub();
         OrganisationDetailsResponse orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
-        String organisationName = orgDetails != null ? orgDetails.getName() : null;
+        final String organisationName = orgDetails != null ? orgDetails.getName() : null;
         ClaimantInformation claimantInfo = getClaimantInfo(caseData);
-
-        if (organisationName != null) {
-            claimantInfo.setOrgNameFound(YesOrNo.YES);
-            claimantInfo.setClaimantName(organisationName);
-        } else {
-            claimantInfo.setOrgNameFound(YesOrNo.NO);
-        }
-
         ClaimantContactPreferences contactPreferences = caseData.getClaimantContactPreferences();
         if (contactPreferences == null) {
             contactPreferences = ClaimantContactPreferences.builder().build();
         }
-        contactPreferences.setClaimantContactEmail(userEmail);
         caseData.setClaimantContactPreferences(contactPreferences);
         caseData.setClaimantInformation(claimantInfo);
+
         AddressUK propertyAddress = caseData.getPropertyAddress();
         if (propertyAddress == null) {
             throw new IllegalStateException("Cannot resume claim without property address already set");
@@ -137,27 +197,77 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                 .build())
             .toList();
 
-        DynamicStringList claimantTypeList = DynamicStringList.builder()
-            .listItems(listItems)
-            .build();
-        caseData.setClaimantType(claimantTypeList);
-
-        contactPreferences.setOrganisationAddress(organisationService.getOrganisationAddress(orgDetails));
-
-        contactPreferences.setFormattedClaimantContactAddress(addressFormatter
-            .formatMediumAddress(contactPreferences.getOrganisationAddress(), BR_DELIMITER));
-
-        if (contactPreferences.getOrganisationAddress() != null) {
-            contactPreferences.setOrgAddressFound(YesOrNo.YES);
-        } else {
-            contactPreferences.setOrgAddressFound(YesOrNo.NO);
+        DynamicStringList claimantTypeList = resumingSavedAnswers ? caseData.getClaimantType() : null;
+        if (claimantTypeList == null) {
+            claimantTypeList = new DynamicStringList();
+            caseData.setClaimantType(claimantTypeList);
         }
+        claimantTypeList.setListItems(listItems);
 
-        caseData.setClaimantContactPreferences(contactPreferences);
+        AddressUK organisationAddress = organisationService.getOrganisationAddress(orgDetails);
+        StartFilledValues startValues = new StartFilledValues(
+            YesOrNo.from(organisationName != null), organisationName, userEmail, organisationAddress,
+            addressFormatter.formatMediumAddress(organisationAddress, BR_DELIMITER),
+            YesOrNo.from(organisationAddress != null));
+
+        if (resumingSavedAnswers) {
+            startValues.fillMissing(caseData);
+            caseData.setHasUnsubmittedCaseData(YesOrNo.NO);
+            caseData.setResumeClaimKeepAnswers(null);
+        } else {
+            startValues.set(caseData);
+        }
 
         pcsCaseService.allocateRegionId(caseData);
 
         return caseData;
+    }
+
+    /**
+     * The values start fills in for the current user, which a saved draft's own values take precedence over except
+     * for the contact email.
+     */
+    private record StartFilledValues(YesOrNo orgNameFound, String claimantName, String contactEmail,
+                                     AddressUK organisationAddress, String formattedAddress,
+                                     YesOrNo orgAddressFound) {
+
+        void set(PCSCase caseData) {
+            ClaimantInformation information = caseData.getClaimantInformation();
+            ClaimantContactPreferences preferences = caseData.getClaimantContactPreferences();
+            information.setOrgNameFound(orgNameFound);
+            if (claimantName != null) {
+                information.setClaimantName(claimantName);
+            }
+            preferences.setClaimantContactEmail(contactEmail);
+            preferences.setOrganisationAddress(organisationAddress);
+            preferences.setFormattedClaimantContactAddress(formattedAddress);
+            preferences.setOrgAddressFound(orgAddressFound);
+        }
+
+        void fillMissing(PCSCase caseData) {
+            ClaimantInformation information = caseData.getClaimantInformation();
+            ClaimantContactPreferences preferences = caseData.getClaimantContactPreferences();
+            if (information.getOrgNameFound() == null) {
+                information.setOrgNameFound(orgNameFound);
+            }
+            if (information.getClaimantName() == null) {
+                information.setClaimantName(claimantName);
+            }
+            if (!Objects.equals(preferences.getClaimantContactEmail(), contactEmail)) {
+                // The user confirms their own email, not the one a colleague confirmed
+                preferences.setIsCorrectClaimantContactEmail(null);
+            }
+            preferences.setClaimantContactEmail(contactEmail);
+            if (preferences.getOrganisationAddress() == null) {
+                preferences.setOrganisationAddress(organisationAddress);
+            }
+            if (preferences.getFormattedClaimantContactAddress() == null) {
+                preferences.setFormattedClaimantContactAddress(formattedAddress);
+            }
+            if (preferences.getOrgAddressFound() == null) {
+                preferences.setOrgAddressFound(orgAddressFound);
+            }
+        }
     }
 
     private void setUnsubmittedCaseDataFlag(long caseReference, PCSCase caseData) {
@@ -204,7 +314,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
 
     private SubmitResponse<State> saveForLater() {
         return SubmitResponse.<State>builder()
-            .confirmationBody(getClaimSavedMarkdown())
+            .confirmationBody(getClaimSavedMarkdown(taskListHooks.usesTaskList()))
             .state(AWAITING_SUBMISSION_TO_HMCTS)
             .build();
     }
@@ -251,7 +361,23 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             """.formatted(caseIssueFee, caseIssueFee, caseReference);
     }
 
-    private static String getClaimSavedMarkdown() {
+    private static String getClaimSavedMarkdown(boolean onTaskList) {
+        String firstSteps = onTaskList
+            ? """
+            <li>Go to the Next steps tab and continue from the task list.</li>
+            """
+            : """
+            <li>Resume your claim.</li>
+            <li>Click through the questions.</li>
+            """;
+        String steps = """
+            <ol class="govuk-list govuk-list--number">
+            """ + firstSteps + """
+            <li>Choose the ‘Submit and pay for my claim now’ option when asked
+                how you’d like to complete your claim.</li>
+            <li>Select the ‘Pay the claim fee’ link on the confirmation screen.</li>
+            </ol>
+            """;
         return """
             ---
             <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3">
@@ -260,14 +386,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
 
             A draft of your claim has been saved. To sign, submit and pay for your claim:
 
-            <ol class="govuk-list govuk-list--number">
-            <li>Resume your claim.</li>
-            <li>Click through the questions.</li>
-            <li>Choose the ‘Submit and pay for my claim now’ option when asked
-                how you’d like to complete your claim.</li>
-            <li>Select the ‘Pay the claim fee’ link on the confirmation screen.</li>
-            </ol>
-            """;
+            """ + steps;
     }
 
 }

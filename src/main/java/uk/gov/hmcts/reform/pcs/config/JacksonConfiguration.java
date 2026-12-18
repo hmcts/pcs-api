@@ -49,6 +49,8 @@ public class JacksonConfiguration {
         ObjectMapper mapper = JsonMapper.builder()
             .disable(AUTO_CLOSE_JSON_CONTENT)
             .defaultPropertyInclusion(JsonInclude.Value.ALL_NON_NULL)
+            .configure(ACCEPT_CASE_INSENSITIVE_ENUMS, true)
+            .configure(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT, true)
             .addMixIn(YesOrNo.class, YesOrNoMixin.class)
             .addMixIn(PCSCase.class, DraftCaseDataMixIn.class)
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)

@@ -5,15 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
@@ -21,7 +22,6 @@ import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 @Service
 @Slf4j
@@ -69,7 +70,7 @@ public class DraftCaseDataService {
      * so another organisation can never read it.
      */
     private Optional<String> currentUserOrganisationId() {
-        if (currentUserIsCitizen()) {
+        if (securityContextService.isCitizen()) {
             return Optional.empty();
         }
         try {
@@ -80,14 +81,6 @@ public class DraftCaseDataService {
         }
     }
 
-    /** Citizens are not held in rd-professional, so the lookup could only ever answer "none". */
-    private boolean currentUserIsCitizen() {
-        UserInfo userInfo = securityContextService.getCurrentUserDetails();
-        return userInfo != null
-            && userInfo.getRoles() != null
-            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
-    }
-
     private Optional<DraftCaseDataEntity> findDraft(long caseReference, EventId eventId, String userId,
                                                     Optional<String> organisationId) {
         return organisationId
@@ -96,6 +89,18 @@ public class DraftCaseDataService {
                 .or(() -> adoptUserKeyedDraft(caseReference, eventId, userId, orgId)))
             .orElseGet(() -> draftCaseDataRepository
                 .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId));
+    }
+
+    private Optional<DraftCaseDataEntity> findDraftForUpdate(long caseReference, EventId eventId, String userId,
+                                                             Optional<String> organisationId) {
+        return organisationId
+            .map(orgId -> draftCaseDataRepository.lockByOrganisation(caseReference, eventId, orgId)
+                .or(() -> draftCaseDataRepository.lockByUser(caseReference, eventId, userId)
+                    .map(draft -> {
+                        draft.setOrganisationId(orgId);
+                        return draft;
+                    })))
+            .orElseGet(() -> draftCaseDataRepository.lockByUser(caseReference, eventId, userId));
     }
 
     /** Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. */
@@ -180,6 +185,13 @@ public class DraftCaseDataService {
                     partyId
                 )
         );
+    }
+
+    public Optional<String> getUnsubmittedCaseDataJson(long caseReference, EventId eventId) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        return findDraft(caseReference, eventId, userId, organisationId).map(DraftCaseDataEntity::getCaseData);
     }
 
     @Transactional
@@ -458,6 +470,77 @@ public class DraftCaseDataService {
             log.error("Unable to merge case data patch JSON", e);
             throw new UnsubmittedDataException("Failed to update draft case data", e);
         }
+    }
+
+    /**
+     * Rewrites the current user's, or their organisation's, draft from its stored JSON. The draft row is locked
+     * until the surrounding transaction ends, so concurrent updates are applied one after the other and none is
+     * lost.
+     *
+     * <p>A first save creates the row in a transaction of its own and ignores a unique index violation, which
+     * means another first save created it. The violation then aborts only that transaction, not the event's, and
+     * the update that follows finds and locks whichever row won.
+     */
+    public void updateUnsubmittedCaseData(long caseReference, EventId eventId, UnaryOperator<String> update) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        if (findDraft(caseReference, eventId, userId, organisationId).isEmpty()) {
+            createEmptyDraft(caseReference, eventId, userId, organisationId);
+        }
+        rewriteDraft(caseReference, eventId, userId, organisationId, update);
+    }
+
+    /**
+     * A row an organisation owns is protected by a unique index, so a lost race ends in a violation. A row only a
+     * user owns has no such index, so first saves for one user, case and event take turns under an advisory lock,
+     * held until the transaction ends, and the loser finds the winner's row instead of adding another.
+     */
+    private void createEmptyDraft(long caseReference, EventId eventId, String userId,
+                                  Optional<String> organisationId) {
+        TransactionTemplate createInOwnTransaction =
+            new TransactionTemplate(transactionTemplate.getTransactionManager());
+        createInOwnTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            createInOwnTransaction.executeWithoutResult(status -> {
+                if (organisationId.isEmpty()) {
+                    draftCaseDataRepository.lockUntilTransactionEnds(
+                        ("user-draft:" + caseReference + ":" + eventId + ":" + userId).hashCode());
+                    if (draftCaseDataRepository
+                        .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId)
+                        .isPresent()) {
+                        return;
+                    }
+                }
+                draftCaseDataRepository.saveAndFlush(
+                    createNewDraft(caseReference, eventId, userId, "{}", organisationId));
+            });
+        } catch (DataIntegrityViolationException e) {
+            log.debug("Draft created by a concurrent save: caseReference={}", caseReference);
+        }
+    }
+
+    private void rewriteDraft(long caseReference, EventId eventId, String userId, Optional<String> organisationId,
+                              UnaryOperator<String> update) {
+        transactionTemplate.executeWithoutResult(status -> {
+            Optional<DraftCaseDataEntity> existing = findDraftForUpdate(caseReference, eventId, userId, organisationId);
+            DraftCaseDataEntity draft = existing.orElseGet(
+                () -> createNewDraft(caseReference, eventId, userId, "{}", organisationId));
+            draft.setCaseData(update.apply(draft.getCaseData()));
+            draftCaseDataRepository.saveAndFlush(draft);
+        });
+    }
+
+    /** Empties an existing draft, leaving it in place; there is nothing to do when there is none. */
+    public void resetUnsubmittedCaseData(long caseReference, EventId eventId) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        transactionTemplate.executeWithoutResult(status ->
+            findDraftForUpdate(caseReference, eventId, userId, organisationId).ifPresent(draft -> {
+                draft.setCaseData("{}");
+                draftCaseDataRepository.saveAndFlush(draft);
+            }));
     }
 
     @Transactional

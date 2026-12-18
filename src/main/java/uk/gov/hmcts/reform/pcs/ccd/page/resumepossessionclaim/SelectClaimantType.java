@@ -13,16 +13,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
-import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
-import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.ENGLAND;
-import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WALES;
 
 @Component
 @AllArgsConstructor
@@ -63,18 +59,9 @@ public class SelectClaimantType implements CcdPageConfiguration {
 
         ClaimantType claimantType = ClaimantType.valueOf(selectedValue);
 
-        LegislativeCountry legislativeCountry = caseData.getLegislativeCountry();
-
-        boolean privateLandlordAllowed = ClaimantType.isPrivateLandlord(claimantType)
-            && featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM);
-
-        caseData.setShowClaimantTypeNotEligibleEngland(
-            YesOrNo.from(isNotEligibleInEngland(legislativeCountry, claimantType, privateLandlordAllowed)));
-
-        caseData.setShowClaimantTypeNotEligibleWales(
-            YesOrNo.from(isNotEligibleInWales(legislativeCountry, claimantType, privateLandlordAllowed)));
-
-        caseData.setClaimantTypePrivateLandlord(YesOrNo.from(privateLandlordAllowed));
+        ClaimRoutingFlags.applyClaimantTypeFlags(
+            caseData, claimantType, featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM));
+        boolean privateLandlordAllowed = caseData.getClaimantTypePrivateLandlord() == YesOrNo.YES;
 
         if (privateLandlordAllowed) {
             clearAnswersForHiddenPages(caseData);
@@ -128,16 +115,6 @@ public class SelectClaimantType implements CcdPageConfiguration {
         details.setOtherElectronicDate(null);
         details.setOtherDate(null);
         details.setPrivateLandlordAbleToUploadDocument(null);
-    }
-
-    private boolean isNotEligibleInEngland(LegislativeCountry legislativeCountry, ClaimantType claimantType,
-                                           boolean privateLandlordAllowed) {
-        return legislativeCountry == ENGLAND && claimantType != PROVIDER_OF_SOCIAL_HOUSING && !privateLandlordAllowed;
-    }
-
-    private boolean isNotEligibleInWales(LegislativeCountry legislativeCountry, ClaimantType claimantType,
-                                         boolean privateLandlordAllowed) {
-        return legislativeCountry == WALES && claimantType != COMMUNITY_LANDLORD && !privateLandlordAllowed;
     }
 
 }

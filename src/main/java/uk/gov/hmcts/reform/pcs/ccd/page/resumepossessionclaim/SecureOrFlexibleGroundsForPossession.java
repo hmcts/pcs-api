@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrou
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util.PossessionGroundsValidationUtil;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.Set;
 
@@ -85,12 +86,6 @@ public class SecureOrFlexibleGroundsForPossession implements CcdPageConfiguratio
 
         Set<AssuredAdditionalOtherGround> otherGrounds = grounds.getSecureOrFlexibleOtherGround();
 
-        boolean hasOtherDiscretionaryGrounds = !CollectionUtils.isEmpty(discretionaryGrounds)
-                && discretionaryGrounds
-                .stream()
-                .anyMatch(ground -> ground != RENT_ARREARS_OR_BREACH_OF_TENANCY
-                );
-
         boolean hasOtherGround = !CollectionUtils.isEmpty(otherGrounds);
 
         if (CollectionUtils.isEmpty(discretionaryGrounds) && CollectionUtils.isEmpty(discretionaryGroundsAlt)
@@ -113,16 +108,8 @@ public class SecureOrFlexibleGroundsForPossession implements CcdPageConfiguratio
             // Ground 1 not selected - clear rent arrears data
             caseData.setRentArrearsOrBreachOfTenancy(Set.of());
         }
-        if (hasOtherDiscretionaryGrounds
-                || !CollectionUtils.isEmpty(discretionaryGroundsAlt)
-                || !CollectionUtils.isEmpty(mandatoryGrounds)
-                || !CollectionUtils.isEmpty(mandatoryGroundsAlt)
-                || hasOtherGround
-        ) {
-            caseData.setShowReasonsForGroundsPage(YesOrNo.YES);
-        } else {
-            caseData.setShowReasonsForGroundsPage(YesOrNo.NO);
-        }
+        caseData.setShowReasonsForGroundsPage(
+            YesOrNo.from(ClaimRoutingFlags.showsSecureOrFlexibleReasonsPage(grounds)));
         if (!hasOtherGround) {
             clearOtherGroundAnswers(caseData, grounds);
         }

@@ -27,6 +27,7 @@ export default {
   'resumePossessionClaimwantToUploadDocuments': 'wantToUploadDocuments',
   'resumePossessionClaimuploadAdditionalDocuments': 'uploadAdditionalDocuments',
   'resumePossessionClaimdocumentsYoueUploadedChecklist': 'documentsYouVeUploadedCheckListWales',
+  'resumePossessionClaimclaimSummary': 'claimSummary',
   'resumePossessionClaimgeneralApplication': 'generalApplication',
   'resumePossessionClaimlanguageUsed': 'claimLanguageUsed',
   'resumePossessionClaimcompletingYourClaim': 'completingYourClaim',

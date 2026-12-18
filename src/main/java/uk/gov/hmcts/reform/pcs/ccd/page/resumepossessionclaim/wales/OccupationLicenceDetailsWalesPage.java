@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
@@ -39,7 +40,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
 public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
 
     private static final String SHOW_OTHER_DETAILS_CONDITION = "occupationLicenceTypeWales=\"OTHER\"";
-    private static final String OCCUPATION_CONTRACT_DETAILS = "OccupationLicenceDetailsWales";
+    public static final String OCCUPATION_CONTRACT_DETAILS = "OccupationLicenceDetailsWales";
     private static final String OCCUPATION_CONTRACT_DETAILS_LABEL = "Occupation contract or licence details";
     private static final String DATE_NOT_TODAY_ERROR_MESSAGE =
         "Occupation contract or licence start date cannot be today";
@@ -123,8 +124,8 @@ public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
         }
 
         if (validationErrors.isEmpty() && occupationLicenceDetailsWales != null) {
-            boolean privateLandlordOtherContract = caseData.isPrivateLandlordCase()
-                && occupationLicenceDetailsWales.getOccupationLicenceTypeWales() == OccupationLicenceTypeWales.OTHER;
+            boolean privateLandlordOtherContract = ClaimRoutingFlags.isPrivateLandlordOtherContractWales(
+                caseData, occupationLicenceDetailsWales.getOccupationLicenceTypeWales());
             caseData.privateLandlordClaim()
                 .setShowPrivateLandlordOtherContractGroundsWales(YesOrNo.from(privateLandlordOtherContract));
             if (caseData.isPrivateLandlordCase()) {

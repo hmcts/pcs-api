@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -194,11 +196,62 @@ class GeneratedDefinitionTest {
                     .forEach(fieldId -> everyoneReadable.add(tabId + "/" + fieldId));
             }
         });
+        everyoneReadable.removeIf(GeneratedDefinitionTest::isTaskListField);
         assertThat(everyoneReadable).containsExactlyInAnyOrder(
             "nextSteps/nextStepsMarkdown", "nextSteps/nextStepsMarkdownLabel",
             "hidden/caseTitleMarkdown", "hidden/featureFlags",
             "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress"
         );
+    }
+
+    /** The task list is chrome for the make a claim task list, readable wherever its tab is. */
+    private static boolean isTaskListField(String tabAndField) {
+        return tabAndField.matches(
+            "nextSteps/(taskList_.*|resumePossessionClaimTaskList(Shown|Started)|[a-zA-Z]+(Status|EntryPage))");
+    }
+
+    @Test
+    void nextStepsTabDrawsTheTaskListFromFixedLabelsShownByStatusFields() throws IOException {
+        List<JsonNode> rows = tabs.get("nextSteps");
+        Map<String, JsonNode> caseFields = new HashMap<>();
+        rows(DEFINITION_DIR.resolve("CaseField.json")).forEach(row -> caseFields.put(row.get("ID").asText(), row));
+        Set<String> tabFieldIds = new HashSet<>();
+        rows.forEach(row -> tabFieldIds.add(row.get("CaseFieldID").asText()));
+
+        List<JsonNode> labels = rows.stream()
+            .filter(row -> row.get("CaseFieldID").asText().startsWith("taskList_")).toList();
+        // eight sections with four statuses, three group headings, two intros, start again and cancel
+        assertThat(labels).hasSize(8 * 4 + 3 + 2 + 2);
+
+        for (JsonNode row : rows) {
+            String id = row.get("CaseFieldID").asText();
+            assertThat(id.length()).as(id).isLessThanOrEqualTo(70);
+            String condition = row.path("FieldShowCondition").asText("");
+            assertThat(condition.length()).as(id).isLessThanOrEqualTo(1000);
+            if (id.startsWith("taskList_") || id.equals("nextStepsMarkdownLabel")) {
+                assertThat(condition).as(id).isNotEmpty().doesNotContain(id);
+                Matcher reference = Pattern.compile("([A-Za-z]+)[=!]").matcher(condition);
+                while (reference.find()) {
+                    assertThat(tabFieldIds).as(id + " reads " + reference.group(1)).contains(reference.group(1));
+                }
+            }
+        }
+        for (JsonNode row : labels) {
+            String id = row.get("CaseFieldID").asText();
+            String label = caseFields.get(id).get("Label").asText();
+            assertThat(caseFields.get(id).get("FieldType").asText()).as(id).isEqualTo("Label");
+            assertThat(label).as(id).doesNotContain("\n").doesNotContainPattern("[0-9]{16}");
+            Matcher placeholder = Pattern.compile("\\$\\{([^}]*)}").matcher(label);
+            while (placeholder.find()) {
+                assertThat(placeholder.group(1)).as(id).matches("\\[CASE_REFERENCE]|[a-zA-Z]+EntryPage");
+                if (placeholder.group(1).endsWith("EntryPage")) {
+                    assertThat(caseFields).as(id).containsKey(placeholder.group(1));
+                }
+            }
+        }
+        assertThat(rows.stream().filter(row -> row.get("CaseFieldID").asText().equals("nextStepsMarkdownLabel"))
+                       .findFirst().orElseThrow().path("FieldShowCondition").asText())
+            .isEqualTo("resumePossessionClaimTaskListShown!=\"Yes\"");
     }
 
     @Test

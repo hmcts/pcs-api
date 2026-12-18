@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 import io.restassured.common.mapper.TypeRef;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
@@ -21,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.functional.testutils.JsonAssertUtils;
 import uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType;
 import uk.gov.hmcts.reform.pcs.functional.testutils.ServiceAuthenticationGenerator;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.notNullValue;
 import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType.citizenUser;
@@ -119,6 +121,24 @@ public class ApiSteps {
             throw new IllegalStateException("No response available. Did you call callIsSubmittedToTheEndpoint first?");
         }
         response.then().assertThat().body(attribute, Matchers.equalTo(value));
+    }
+
+    @Step("the response body {0} matches the pattern: {1}")
+    public void theResponseBodyStringMatches(String attribute, String regex) {
+        if (response == null) {
+            throw new IllegalStateException("No response available. Did you call callIsSubmittedToTheEndpoint first?");
+        }
+        response.then().assertThat().body(attribute, Matchers.matchesPattern("(?s).*" + regex + ".*"));
+    }
+
+    @Step("the response body {0} contains {1} exactly {2} times")
+    public void theResponseBodyStringContainsTimes(String attribute, String text, int times) {
+        if (response == null) {
+            throw new IllegalStateException("No response available. Did you call callIsSubmittedToTheEndpoint first?");
+        }
+        String value = response.jsonPath().getString(attribute);
+        int count = value.split(Pattern.quote(text), -1).length - 1;
+        assertThat(count).as("occurrences of '%s'", text).isEqualTo(times);
     }
 
     @Step("the response body matches the expected list")

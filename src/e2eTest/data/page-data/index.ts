@@ -11,8 +11,6 @@ export * from '@data/page-data/housingPossessionClaim.page.data';
 export * from '@data/page-data/propertyDetails.page.data';
 export * from '@data/page-data/propertyIneligible.page.data';
 export * from '@data/page-data/reasonsForPossession.page.data';
-export * from '@data/page-data/resumeClaim.page.data';
-export * from '@data/page-data/resumeClaimOptions.page.data';
 export * from '@data/page-data/search.page.data';
 export * from '@data/page-data/signInOrCreateAnAccount.page.data';
 export * from '@data/page-data/userIneligible.page.data';

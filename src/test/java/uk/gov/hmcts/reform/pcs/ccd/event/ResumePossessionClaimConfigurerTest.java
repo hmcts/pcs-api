@@ -8,8 +8,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
+import uk.gov.hmcts.reform.pcs.ccd.common.TaskListSectionDeclaration;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
-import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeaclaim.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalClaimantsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalReasonsForPossession;
@@ -80,11 +83,14 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ProhibitedCo
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ReasonsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.SecureContractGroundsForPossessionWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.UploadRequiredDocumentsWales;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -99,6 +105,8 @@ class ResumePossessionClaimConfigurerTest {
 
     @Mock
     private ResumeClaim resumeClaim;
+    @Mock
+    private ClaimRoutingFlags claimRoutingFlags;
     @Mock
     private ClaimMadeForPage claimMadeForPage;
     @Mock
@@ -205,11 +213,66 @@ class ResumePossessionClaimConfigurerTest {
     private PrivateLandlordOtherContractReasonsWalesPage privateLandlordOtherContractReasonsWalesPage;
 
     @Test
+    void shouldDeclareTheSectionsTheNextStepsTabIsDrawnFrom() {
+        // Given
+        PageBuilder pageBuilder = mock(PageBuilder.class);
+        when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
+
+        // When
+        underTest.configurePages(pageBuilder);
+
+        // Then
+        ArgumentCaptor<TaskListSectionDeclaration> sections = ArgumentCaptor.forClass(TaskListSectionDeclaration.class);
+        Mockito.verify(pageBuilder, Mockito.atLeastOnce()).section(sections.capture());
+        assertThat(sections.getAllValues())
+            .extracting(TaskListSectionDeclaration::id, TaskListSectionDeclaration::title,
+                        declaration -> built(declaration).getGroup())
+            .containsExactly(
+                tuple("about-you", "About you and your contact preferences", "1. Your claim"),
+                tuple("defendants", "About the defendants", "1. Your claim"),
+                tuple("tenancy-and-grounds", "About the tenancy and your grounds for possession", "1. Your claim"),
+                tuple("notice", "About the notice you served", "1. Your claim"),
+                tuple("rent-arrears", "Proof of rent arrears", "1. Your claim"),
+                tuple("circumstances", "Circumstances", "1. Your claim"),
+                tuple("upload-documents", "Upload documents", "2. Provide evidence"),
+                tuple("check-and-submit", "Check your answers and submit", "3. Review and submit"));
+    }
+
+    @Test
+    void shouldMakeTheRentArrearsSectionApplyWhenTheRoutingFlagsSayTheClaimIsForRentArrears() {
+        // Given
+        PageBuilder pageBuilder = mock(PageBuilder.class);
+        when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
+        PCSCase caseData = PCSCase.builder().build();
+        when(claimRoutingFlags.claimsRentArrears(caseData)).thenReturn(true);
+
+        // When
+        underTest.configurePages(pageBuilder);
+
+        // Then
+        ArgumentCaptor<TaskListSectionDeclaration> sections = ArgumentCaptor.forClass(TaskListSectionDeclaration.class);
+        Mockito.verify(pageBuilder, Mockito.atLeastOnce()).section(sections.capture());
+        TaskListSection<PCSCase> rentArrears = sections.getAllValues().stream()
+            .filter(declaration -> declaration.id().equals("rent-arrears"))
+            .map(ResumePossessionClaimConfigurerTest::built).findFirst().orElseThrow();
+        assertThat(rentArrears.appliesTo(caseData)).isTrue();
+    }
+
+    private static TaskListSection<PCSCase> built(TaskListSectionDeclaration declaration) {
+        TaskListSection.Builder<PCSCase> builder = TaskListSection.builder(declaration.id(), declaration.title());
+        declaration.rules().accept(builder);
+        return builder.build();
+    }
+
+    @Test
     @SuppressWarnings("squid:S5961")
     void shouldConfigurePagesInCorrectOrder() {
         // Given
-        SavingPageBuilder pageBuilder = mock(SavingPageBuilder.class);
+        PageBuilder pageBuilder = mock(PageBuilder.class);
         when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
 
         // When
         underTest.configurePages(pageBuilder);
@@ -220,6 +283,7 @@ class ResumePossessionClaimConfigurerTest {
         Mockito.verify(pageBuilder, Mockito.atLeastOnce()).add(pageCaptor.capture());
         AtomicInteger verificationCount = new AtomicInteger(0);
 
+        verifySection(inOrder, pageBuilder, "About you and your contact preferences");
         verifyAndCount(inOrder, pageBuilder, resumeClaim, verificationCount);
         verifyAndCount(inOrder, pageBuilder, claimMadeForPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, LitigationFriendNotEligible.class, verificationCount);
@@ -234,7 +298,9 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, additionalClaimantsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, exemptLandlord, verificationCount);
         verifyAndCount(inOrder, pageBuilder, contactPreferences, verificationCount);
+        verifySection(inOrder, pageBuilder, "About the defendants");
         verifyAndCount(inOrder, pageBuilder, defendantsDetails, verificationCount);
+        verifySection(inOrder, pageBuilder, "About the tenancy and your grounds for possession");
         verifyAndCount(inOrder, pageBuilder, tenancyLicenceDetails, verificationCount);
         verifyAndCount(inOrder, pageBuilder, occupationLicenceDetailsWalesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, groundsForPossessionWales, verificationCount);
@@ -262,12 +328,15 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, privateLandlordRegulatedGroundsReasonsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, preActionProtocol, verificationCount);
         verifyAndCount(inOrder, pageBuilder, mediationAndSettlement, verificationCount);
+        verifySection(inOrder, pageBuilder, "About the notice you served");
         verifyAndCount(inOrder, pageBuilder, checkingNotice, verificationCount);
         verifyAndCount(inOrder, pageBuilder, walesCheckingNotice, verificationCount);
         verifyAndCount(inOrder, pageBuilder, noticeDetails, verificationCount);
+        verifySection(inOrder, pageBuilder, "Proof of rent arrears");
         verifyAndCount(inOrder, pageBuilder, rentDetailsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, rentArrears, verificationCount);
         verifyAndCount(inOrder, pageBuilder, MoneyJudgment.class, verificationCount);
+        verifySection(inOrder, pageBuilder, "Circumstances");
         verifyAndCount(inOrder, pageBuilder, claimantCircumstancesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, defendantCircumstancesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, prohibitedConductWalesPage, verificationCount);
@@ -282,10 +351,12 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, additionalReasonsForPossession, verificationCount);
         verifyAndCount(inOrder, pageBuilder, UnderlesseeOrMortgageeEntitledToClaimRelief.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, underlesseeOrMortgageeDetailsPage, verificationCount);
+        verifySection(inOrder, pageBuilder, "Upload documents");
         verifyAndCount(inOrder, pageBuilder, uploadRequiredDocumentsWales, verificationCount);
         verifyAndCount(inOrder, pageBuilder, wantToUploadDocuments, verificationCount);
         verifyAndCount(inOrder, pageBuilder, uploadAdditionalDocumentsDetails, verificationCount);
         verifyAndCount(inOrder, pageBuilder, documentsYouveUploadedChecklistPage, verificationCount);
+        verifySection(inOrder, pageBuilder, "Check your answers and submit");
         verifyAndCount(inOrder, pageBuilder, GeneralApplication.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, LanguageUsed.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, CompletingYourClaim.class, verificationCount);
@@ -295,6 +366,10 @@ class ResumePossessionClaimConfigurerTest {
         assertThat(verificationCount.get()).isEqualTo(numberOfPages);
 
         verifyNoMoreInteractions(pageBuilder);
+    }
+
+    private static void verifySection(InOrder inOrder, PageBuilder pageBuilder, String title) {
+        inOrder.verify(pageBuilder).section(argThat(section -> title.equals(section.title())));
     }
 
 }

@@ -17,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
@@ -64,6 +66,10 @@ class ReasonsForPossessionWalesTest extends BasePageTest {
         YesOrNo expectedShowASBQuestionsPage) {
 
         PCSCase caseData = PCSCase.builder()
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                .occupationLicenceTypeWales(secureDiscretionaryGrounds != null
+                    ? OccupationLicenceTypeWales.SECURE_CONTRACT : OccupationLicenceTypeWales.STANDARD_CONTRACT)
+                .build())
             .groundsForPossessionWales(GroundsForPossessionWales.builder()
                 .discretionaryGrounds(discretionaryGrounds)
                 .build())

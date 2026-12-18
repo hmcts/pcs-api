@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,6 +27,30 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     // without it a firm's defendant draft matches here (and two defendants -> non-unique).
     Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String organisationId);
+
+    /** As the organisation lookup above, locking the row until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from DraftCaseDataEntity d where d.caseReference = :caseReference "
+        + "and d.eventId = :eventId and d.organisationId = :organisationId and d.partyId is null")
+    Optional<DraftCaseDataEntity> lockByOrganisation(@Param("caseReference") long caseReference,
+                                                     @Param("eventId") EventId eventId,
+                                                     @Param("organisationId") String organisationId);
+
+    /** As the user lookup below, for a row no organisation owns, locking it until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from DraftCaseDataEntity d where d.caseReference = :caseReference "
+        + "and d.eventId = :eventId and d.idamUserId = :userId and d.partyId is null "
+        + "and d.organisationId is null")
+    Optional<DraftCaseDataEntity> lockByUser(@Param("caseReference") long caseReference,
+                                             @Param("eventId") EventId eventId,
+                                             @Param("userId") String userId);
+
+    /**
+     * Takes a lock that lasts until the transaction ends, on the key given, so that work for one key is done one
+     * transaction after another.
+     */
+    @Query(value = "select cast(pg_advisory_xact_lock(:key) as text)", nativeQuery = true)
+    String lockUntilTransactionEnds(@Param("key") long key);
 
     List<DraftCaseDataEntity> findByCaseReferenceAndEventId(
             long caseReference, EventId eventId);
