@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
@@ -21,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -79,6 +81,50 @@ class AddPartyServiceTest {
         verify(claimEntity).addParty(createdParty, PartyRole.CLAIMANT, null);
         verify(claimRepository).save(claimEntity);
         verify(partyRepository, never()).findById(any());
+    }
+
+    @Test
+    void shouldGiveAnAddedClaimantTheMainClaimantsOrganisationEvenWhenTheMainClaimantIsRemoved() {
+        // Given
+        PartyEntity mainClaimant = PartyEntity.builder()
+            .organisationId("CLAIMANT-FIRM").organisationProfileId("SOLICITOR_PROFILE").removed(true).build();
+        PartyEntity defendant = PartyEntity.builder().build();
+        when(claimEntity.getClaimParties()).thenReturn(List.of(
+            ClaimPartyEntity.builder().role(PartyRole.DEFENDANT).party(defendant).build(),
+            ClaimPartyEntity.builder().role(PartyRole.CLAIMANT).party(mainClaimant).build()
+        ));
+        AddPartyDetails addPartyDetails = AddPartyDetails.builder()
+            .addPartyType(PartyType.CLAIMANT)
+            .claimantFirstName("Jane")
+            .claimantLastName("Doe")
+            .build();
+
+        // When
+        underTest.addParty(addPartyDetails, pcsCaseEntity, claimEntity, null);
+
+        // Then
+        verify(pcsCaseEntity).addParty(partyEntityCaptor.capture());
+        assertThat(partyEntityCaptor.getValue().getOrganisationId()).isEqualTo("CLAIMANT-FIRM");
+        assertThat(partyEntityCaptor.getValue().getOrganisationProfileId()).isEqualTo("SOLICITOR_PROFILE");
+    }
+
+    @Test
+    void shouldNotGiveAnAddedDefendantAnOrganisation() {
+        // Given
+        AddPartyDetails addPartyDetails = AddPartyDetails.builder()
+            .addPartyType(PartyType.DEFENDANT)
+            .firstName("John")
+            .lastName("Smith")
+            .build();
+
+        // When
+        underTest.addParty(addPartyDetails, pcsCaseEntity, claimEntity, null);
+
+        // Then
+        verify(pcsCaseEntity).addParty(partyEntityCaptor.capture());
+        assertThat(partyEntityCaptor.getValue().getOrganisationId()).isNull();
+        assertThat(partyEntityCaptor.getValue().getOrganisationProfileId()).isNull();
+        verify(claimEntity, never()).getClaimParties();
     }
 
     @Test

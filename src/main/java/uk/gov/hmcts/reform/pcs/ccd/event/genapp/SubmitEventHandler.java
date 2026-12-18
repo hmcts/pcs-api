@@ -25,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppService;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
@@ -50,6 +51,11 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FE
 @RequiredArgsConstructor
 public class SubmitEventHandler implements Submit<PCSCase, State> {
 
+    // Manage Case shows a submit error exactly as returned, so a legal rep needs words, not the code that
+    // pcs-frontend translates for citizens
+    static final String NOT_REPRESENTING_APPLICANT =
+        "You can only make an application for a party your organisation represents on this case";
+
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
     private final SecurityContextService securityContextService;
@@ -65,6 +71,7 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
     private final GenAppWaTaskService genAppWaTaskService;
     private final ObjectMapper objectMapper;
     private final OrganisationService organisationService;
+    private final GenAppVisibilityService genAppVisibilityService;
 
     @Override
     public SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
@@ -77,7 +84,17 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)) {
             return errorResponse(CASE_ACCESS_DENIED);
         }
-        PartyEntity applicantParty = getApplicantParty(caseReference, caseData, createGenAppRequest);
+        PartyEntity applicantParty;
+        if (isLegalRepNamingTheApplicant(createGenAppRequest)) {
+            Optional<PartyEntity> representedApplicant = findApplicantTheirOrganisationRepresents(
+                pcsCaseEntity, createGenAppRequest);
+            if (representedApplicant.isEmpty()) {
+                return errorResponse(NOT_REPRESENTING_APPLICANT);
+            }
+            applicantParty = representedApplicant.get();
+        } else {
+            applicantParty = getApplicantParty(caseReference, caseData, createGenAppRequest);
+        }
 
         if (isDuplicateRequest(createGenAppRequest, pcsCaseEntity)) {
             return errorResponse("Application already exists for client reference");
@@ -193,15 +210,13 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
             return partyService.getPartyEntityById(applicantPartyId, caseReference);
         }
 
-        String currentUserId = securityContextService.getCurrentUserId();
-        String organisationIdForCurrentUser = organisationService.getOrganisationIdForCurrentUser();
-
         if (caseData.getCurrentRepresentedPartyId() != null) {
             UUID representedPartyId = UUID.fromString(caseData.getCurrentRepresentedPartyId());
-            validateCurrentUserIsLegalRepForParty(organisationIdForCurrentUser, representedPartyId);
+            validateCurrentUserIsLegalRepForParty(organisationService.requireOrganisationIdForCurrentUser(),
+                                                  representedPartyId);
             return partyService.getPartyEntityByEntityId(representedPartyId, caseReference);
         } else {
-            return partyService.getPartyEntityByIdamId(currentUserId, caseReference);
+            return partyService.getPartyEntityByIdamId(securityContextService.getCurrentUserId(), caseReference);
         }
     }
 
@@ -215,6 +230,31 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
                 && !party.isRemoved()
                 && currentUserId != null
                 && currentUserId.equals(party.getIdamId()));
+    }
+
+    private boolean isLegalRepNamingTheApplicant(GenAppRequest genAppRequest) {
+        return genAppRequest.getApplicantPartyId() != null && !isCitizen();
+    }
+
+    /**
+     * A legal representative may name only a party their organisation represents as the applicant.
+     *
+     * @return The named party, or empty if it is not on the case, has been removed, or their organisation does not
+     *     represent it
+     */
+    private Optional<PartyEntity> findApplicantTheirOrganisationRepresents(PcsCaseEntity pcsCaseEntity,
+                                                                          GenAppRequest genAppRequest) {
+        // An rd-professional failure is raised, not read as "this user has no organisation", so an outage
+        // doesn't look like a refusal
+        String organisationId = organisationService.requireOrganisationIdForCurrentUser();
+        if (organisationId == null || organisationId.isBlank()) {
+            return Optional.empty();
+        }
+        return pcsCaseEntity.getParties().stream()
+            .filter(party -> party.getId().toString().equals(genAppRequest.getApplicantPartyId())
+                && !party.isRemoved())
+            .filter(party -> genAppVisibilityService.isPartyRepresentedByOrganisation(organisationId, party))
+            .findFirst();
     }
 
     private boolean isCitizen() {
