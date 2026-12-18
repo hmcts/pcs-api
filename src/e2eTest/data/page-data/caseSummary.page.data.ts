@@ -13,6 +13,7 @@ export const caseSummary = {
   makeAnApplication: 'Make an application',
   uploadAdditionalDocuments: 'Upload additional documents',
   addCaseNote: 'Add a case note',
+  addBailiffNote: 'Add a bailiff note',
   go: "Go",
   HistoryTab: 'History',
   linkedCasesTab: 'Linked Cases',

@@ -40,6 +40,8 @@ export default {
   'sendReplyMessagechooseMessage': 'replyToMessage',
   'sendReplyMessagereplyOrClose': 'replyToMessageDetails',
   'sendReplyMessage/submit': 'checkYourAnswersSendNewMessage',
+  'add-note': 'addBailiffNote',
+  'confirmation': 'confirmAddBailiffNote',
   'record-warrant-return': 'recordWarrantReturn',
   'check-your-answers': 'checkYourAnswersRecordWarrantOutcome',
   'decideEnforcementacceptOrReject' : 'decideEnforcement',

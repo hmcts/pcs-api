@@ -7,7 +7,7 @@ import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { performAction, performValidation } from '@utils/controller-caseManagement';
 import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT, actionRetries, waitForPageRedirectionTimeout } from 'playwright.config';
 import { caseSummary, home } from '@data/page-data';
-import { formatDateTimeNonBST, generateRandomString } from "@utils/common/string.utils";
+import { escapeForRegex, formatDateTimeNonBST, generateRandomString } from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
 import {
   addReviewDates,
@@ -45,6 +45,7 @@ import {
   decideEnforcement,
   confirmEnforcementDecision
 } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { addBailiffNote, confirmAddBailiffNote, riskAssessmentTab } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
 import {
@@ -66,7 +67,7 @@ export let addressInfo: { buildingStreet: string; addressLine2: string; townCity
 
 export let allPartyDetails: string[] = [];
 
-export const caseTabMap = new Map<string, string>(); 
+export const caseTabMap = new Map<string, string>();
 
 export class CaseManagementAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord): Promise<void> {
@@ -147,6 +148,12 @@ export class CaseManagementAction implements IAction {
       ['previousRecordWarrantOutcome', () => this.previousRecordWarrantOutcome(fieldName as actionRecord)],
       ['cancelRecordWarrantOutcome', () => this.cancelRecordWarrantOutcome()],
       ['confirmRecordWarrantOutcome', () => this.confirmRecordWarrantOutcome(fieldName as actionRecord)],
+      ['validateAddBailiffNoteOnLoad', () => this.validateAddBailiffNoteOnLoad(fieldName as actionRecord)],
+      ['addBailiffNote', () => this.addBailiffNote(fieldName as actionRecord)],
+      ['confirmAddBailiffNote', () => this.confirmAddBailiffNote(fieldName as actionRecord)],
+      ['cancelAddBailiffNote', () => this.cancelAddBailiffNote()],
+      ['validateBailiffNotes', () => this.validateBailiffNotes(page, fieldName as actionRecord)],
+      ['validateNoBailiffNotes', () => this.validateNoBailiffNotes(page, fieldName as actionRecord)],
     ]);
 
 
@@ -155,7 +162,7 @@ export class CaseManagementAction implements IAction {
       throw new Error(`No action found for '${action}'`);
     }
     await actionToPerform();
-    
+
   }
 
   private async validateCheckYourAnswersPage(data: {
@@ -1156,7 +1163,7 @@ private formatDisplayDate(entered: string): string {
     await this.confirmationPageValidation(submitPayLoad, `${newUser} removed`)
     await performValidation('mainHeader', confirmManageParties.mainHeader);
     await performAction('clickButton', confirmManageParties.closeAndReturnToCaseOverviewButton);
-  }  
+  }
 
   private async sendOrReplyMessage(sendOrReplyMessageData: actionRecord): Promise<void> {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
@@ -1830,8 +1837,13 @@ private formatDisplayDate(entered: string): string {
     };
   }
 
-  private async validateCaseDetails(payLoadInput: any) {
+  // includeAddressLine2: pcs-frontend event pages whose case title uses formatCaseTitleAddress (every address line):
+  // Add bailiff note and Record warrant return (pcs-frontend 65c96077b, HDPI-7593).
+  private async validateCaseDetails(payLoadInput: any, includeAddressLine2 = false) {
     const payLoad = payLoadInput as Record<string, any>;
+    const addressLines = includeAddressLine2 && addressInfo.addressLine2
+      ? [addressInfo.buildingStreet, addressInfo.addressLine2, addressInfo.townCity, addressInfo.engOrWalPostcode]
+      : [addressInfo.buildingStreet, addressInfo.townCity, addressInfo.engOrWalPostcode];
     const featureFlag = await resolveLdFlagged(
       whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
         on: true,
@@ -1842,7 +1854,7 @@ private formatDisplayDate(entered: string): string {
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+        text: `Property address: ${addressLines.join(', ')}`
       });
 
       if (featureFlag) {
@@ -1852,7 +1864,6 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async makeAnOrderDetailsProvided (orderData: actionRecord ): Promise<void> {
-    let submitPayLoad = orderData.submitPayload as Record<string, any>;
     await performValidation('text', { elementType: 'paragraph', text: 'Case reference: ' + caseInfo.fid });
     await performValidation('text', {
       elementType: 'paragraph',
@@ -1986,7 +1997,7 @@ private formatDisplayDate(entered: string): string {
   private async confirmRecordWarrantOutcome(confirm: actionRecord): Promise<void> {
     await performValidation('mainHeader', `${confirmRecordWarrantOutcome.outcomeRecordedAsHeaderDynamic} ${confirm.returnName}`);
     await performValidation('text', { elementType: 'inlineText', text: confirmRecordWarrantOutcome.recordWarrantReturnCaption });
-    await this.validateCaseDetails(confirm.submitPayload);
+    await this.validateCaseDetails(confirm.submitPayload, true);
     await performValidation('text', { elementType: 'paragraph', text: `${confirmRecordWarrantOutcome.caseNumberParagraphDynamic} ${caseInfo.fid}` });
     await performAction('clickButton', confirmRecordWarrantOutcome.closeAndReturnToCaseSummaryButton);
   }
@@ -1999,6 +2010,97 @@ private formatDisplayDate(entered: string): string {
     await performValidation('text', { elementType: 'paragraph', text: caseNumber });
     await performValidation('text', { elementType: 'paragraph', text: address });
     await performValidation('text', { elementType: 'paragraph', text: parties });
+  }
+
+  // Party names as pcs-frontend's toPartyDisplayNames shows them on the Eviction details card.
+  private getDefendantDisplayNames(submitPayload: Record<string, any>): string[] {
+    const displayName = (party: Record<string, any>) =>
+      party.nameKnown === 'YES' ? `${party.firstName} ${party.lastName}` : 'Persons unknown';
+    const names = [displayName(submitPayload.defendant1)];
+    if (submitPayload.addAnotherDefendant === 'YES') {
+      for (const defendant of submitPayload.additionalDefendants) {
+        names.push(displayName(defendant.value));
+      }
+    }
+    return names;
+  }
+
+  private async validateAddBailiffNoteOnLoad(onLoad: actionRecord): Promise<void> {
+    const payLoad = onLoad.submitPayload as Record<string, any>;
+    await performValidation('mainHeader', addBailiffNote.mainHeader);
+    await this.validateCaseDetails(payLoad, true);
+    await performValidation('formLabelValue', addBailiffNote.claimantTypeParagraph, payLoad.claimantType.value.label);
+    await performValidation('formLabelValue', addBailiffNote.claimantsParagraph, payLoad.claimantName);
+    await performValidation('formLabelValue', addBailiffNote.defendantsParagraph, this.getDefendantDisplayNames(payLoad).join(' '));
+    await performValidation('validateLabelledFieldValue', { label: addBailiffNote.addNoteTextLabel }, { expected: '' });
+    await performValidation('text', { elementType: 'paragraph', text: addBailiffNote.youHaveCharactersRemainingParagraph });
+  }
+
+  private async addBailiffNote(note: actionRecord): Promise<void> {
+    await performAction('inputText', addBailiffNote.addNoteTextLabel, note.noteText);
+    // Submit saves the note straight away, so it is not retried (a retry could add the note twice).
+    await performAction('clickButton', addBailiffNote.submitButton);
+  }
+
+  private async confirmAddBailiffNote(confirm: actionRecord): Promise<void> {
+    const payLoad = confirm.submitPayload as Record<string, any>;
+    await performValidation('mainHeader', confirmAddBailiffNote.mainHeader);
+    await performValidation('text', { elementType: 'paragraph', text: `${confirmAddBailiffNote.caseNumberParagraphDynamic}${caseInfo.fid}` });
+    await performValidation('text', { elementType: 'paragraph', text: `${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
+    await performAction('clickButton', confirmAddBailiffNote.closeAndReturnToCaseDetailsButton);
+  }
+
+  private async cancelAddBailiffNote(): Promise<void> {
+    await performAction('clickLink', addBailiffNote.cancelLink);
+  }
+
+  /**
+   * notes: newest first, as the tab lists them: [{ text, addedFrom, addedTo }] where addedFrom/addedTo bracket the
+   * moment the note was submitted. addedBy: the author's name.
+   */
+  private async validateBailiffNotes(page: Page, expected: actionRecord): Promise<void> {
+    const notes = expected.notes as { text: string; addedFrom: Date; addedTo: Date }[];
+    await performAction('clickTab', riskAssessmentTab.riskAssessmentTab);
+    // Direct locators: each note is a GOV.UK summary card in ExUI's markdown tab, and the rows repeat per card, so
+    // the shared label/value validations (which need a unique label) can't scope to one card.
+    const cards = page.locator('.govuk-summary-card');
+    await expect(cards).toHaveCount(notes.length);
+    for (const [index, note] of notes.entries()) {
+      const card = cards.nth(index);
+      const rowValue = (key: string) => card.locator('.govuk-summary-list__row')
+        .filter({ has: page.locator('.govuk-summary-list__key', { hasText: new RegExp(`^\\s*${escapeForRegex(key)}\\s*$`) }) })
+        .locator('.govuk-summary-list__value');
+      await expect(card.locator('.govuk-summary-card__title'))
+        .toHaveText(`${riskAssessmentTab.bailiffNoteCardTitleDynamic} ${notes.length - index}`);
+      await expect(rowValue(riskAssessmentTab.noteAddedParagraphDynamic)).toHaveText(note.text);
+      await expect(rowValue(riskAssessmentTab.noteAddedByParagraphDynamic)).toHaveText(String(expected.addedBy));
+      const dateAdded = (await rowValue(riskAssessmentTab.dateAddedParagraphDynamic).innerText()).trim();
+      expect(CaseManagementCommonUtils.getBailiffNoteDateAddedValues(note.addedFrom, note.addedTo).map(value => value.toLowerCase()),
+        `Date added "${dateAdded}" is not when the note was saved`).toContain(dateAdded.toLowerCase());
+    }
+    // No edit or delete option on a note (AC10).
+    await expect(cards.getByRole('link')).toHaveCount(0);
+    await expect(cards.getByRole('button')).toHaveCount(0);
+  }
+
+  // noteText: a note that must not be shown (external users). Without it, checks the "not added yet" placeholder.
+  private async validateNoBailiffNotes(page: Page, expected: actionRecord): Promise<void> {
+    if (expected?.noteText) {
+      // Direct locators: there is no shared "text is absent" check; elementNotToBeVisible only looks at labels/spans.
+      // Claimants get an empty risk assessment, so ExUI may hide the tab altogether; that also means no notes are shown.
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      const tab = page.getByRole('tab', { name: riskAssessmentTab.riskAssessmentTab });
+      if (await tab.count() === 0) {
+        return;
+      }
+      await performAction('clickTab', riskAssessmentTab.riskAssessmentTab);
+      await expect(page.locator('.govuk-summary-card')).toHaveCount(0);
+      await expect(page.getByText(String(expected.noteText))).toHaveCount(0);
+    } else {
+      await performAction('clickTab', riskAssessmentTab.riskAssessmentTab);
+      await performValidation('text', { elementType: 'paragraph', text: riskAssessmentTab.notAddedYetParagraphDynamic });
+    }
   }
 }
 

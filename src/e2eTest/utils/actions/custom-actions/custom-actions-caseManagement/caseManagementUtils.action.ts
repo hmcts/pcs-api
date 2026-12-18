@@ -145,6 +145,26 @@ export class CaseManagementCommonUtils {
     return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
   }
 
+  /**
+   * Every value the Risk assessment tab can show as "Date added" for a note saved between `from` and `to`, one per
+   * minute. pcs-api formats it as `d MMM uuuu 'at' h:mma` in Europe/London (e.g. "1 Feb 2026 at 11:45am"); the am/pm
+   * case depends on the server locale, so callers compare case-insensitively.
+   */
+  public static getBailiffNoteDateAddedValues(from: Date, to: Date): string[] {
+    const values: string[] = [];
+    const start = Math.floor(from.getTime() / 60000) * 60000;
+    for (let time = start; time <= to.getTime(); time += 60000) {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/London', day: 'numeric', month: 'short', year: 'numeric',
+          hour: 'numeric', minute: '2-digit', hourCycle: 'h12',
+        }).formatToParts(new Date(time)).map(part => [part.type, part.value])
+      );
+      values.push(`${Number(parts.day)} ${parts.month.slice(0, 3)} ${parts.year} at ${Number(parts.hour)}:${parts.minute}${parts.dayPeriod.toLowerCase()}`);
+    }
+    return values;
+  }
+
   public static getRandomNumberAsString(min: number, max: number): string {
     return (Math.floor(Math.random() * (max - min + 1)) + min).toString();
   }

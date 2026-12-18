@@ -8,6 +8,7 @@ import {
   enterGenAppUploadGeneralApplication, addJudicialNotes, sendAndReplyMessage, recordWarrantReturn,
   decideEnforcement
 } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { addBailiffNote } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { allPartyDetails } from './caseManagement.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
 import { defendantUserDetails } from '../createCaseAPI.action';
@@ -32,6 +33,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationSendReplyMessages', () => this.errorValidationSendReplyMessages(errorFlag as string)],
       ['errorValidationRecordWarrantReturn', () => this.errorValidationRecordWarrantReturn(errorFlag as string)],
       ['errorValidationDecideEnforcementPage', () => this.errorValidationDecideEnforcementPage(errorFlag as string)],
+      ['errorValidationAddBailiffNote', () => this.errorValidationAddBailiffNote(errorFlag as string)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -480,6 +482,18 @@ export class ErrorValidationAction implements IAction {
         button: decideEnforcement.continueButton
       });
 
+    }
+  }
+
+  private async errorValidationAddBailiffNote(validationReq: string) {
+    if (validationReq === 'YES') {
+      await performAction('inputErrorValidation', {
+        validationType: addBailiffNote.errorValidationType.one,
+        inputArray: addBailiffNote.errorValidationField.errorTextField,
+        header: addBailiffNote.thereIsAProblemErrorMessageHeader,
+        label: addBailiffNote.addNoteTextLabel,
+        button: addBailiffNote.submitButton
+      });
     }
   }
 }
