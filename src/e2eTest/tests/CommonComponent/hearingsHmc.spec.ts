@@ -69,6 +69,29 @@ test.describe('[Common Component Hearings - HMC] @CC @hmc', {
     });
   }
 
+  for (const hearingManager of [
+    { role: 'Hearing Centre Team Leader', email: staff.pcs_hearing_centre_team_leader_email },
+    { role: 'Hearing Centre Administrator', email: staff.pcs_hearing_centre_administrator_email },
+    { role: 'CTSC Team Leader', email: staff.pcs_ctsc_team_leader_email },
+    { role: 'CTSC Administrator', email: staff.pcs_ctsc_admin_email },
+  ]) {
+    test(`${hearingManager.role} can see the Request a hearing button on the Hearings tab`, {
+      annotation: [
+        { type: 'ac', description: 'HDPI-10359 AC-02 Request (only hearing managers see Request a hearing)' },
+        { type: 'note', description: 'Cancel is not checked here: it only shows once a hearing exists on the case' },
+      ],
+    }, async ({ page }) => {
+      await test.step(`When the ${hearingManager.role} opens the Hearings tab`, async () => {
+        await performAction('login', { email: hearingManager.email, password: process.env.IDAM_PCS_USER_PASSWORD });
+        await dismissCookieBanner(page, 'analytics');
+        await performAction('openHearingsTab');
+      });
+      await test.step('Then the Request a hearing button is shown', async () => {
+        await performValidation('buttonToBeVisible', hearingsTab.requestAHearingDynamicButton);
+      });
+    });
+  }
+
   test.skip('Hearing Centre Team Leader requests a hearing with the PCS defaults, then amends it', {
     annotation: [
       { type: 'skip', description: SUBMIT_BLOCKED_REASON },
