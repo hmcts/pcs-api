@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.paperscan.controller;
 
+import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,12 +9,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
+import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
 import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
-import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
-import uk.gov.hmcts.reform.pcs.idam.User;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.controller.PaperScanController.DocumentReference;
 import uk.gov.hmcts.reform.pcs.paperscan.controller.PaperScanController.Errors;
@@ -52,7 +52,7 @@ class PaperScanControllerTest {
     private static final String S2S = "s2s";
 
     @Mock
-    private IdamAuthenticator idamAuthenticator;
+    private UserRoleService userRoleService;
     @Mock
     private PaperScanService paperScanService;
     @Mock
@@ -66,7 +66,7 @@ class PaperScanControllerTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new PaperScanController(idamAuthenticator, paperScanService, reviewService, extractionScheduler,
+        underTest = new PaperScanController(userRoleService, paperScanService, reviewService, extractionScheduler,
                                             documentFetcher);
     }
 
@@ -99,6 +99,31 @@ class PaperScanControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isInstanceOf(Errors.class);
         verifyNoInteractions(paperScanService, extractionScheduler);
+    }
+
+    @Test
+    void shouldRefuseAnUploadWhoseDocumentHasNoDmStoreId() {
+        // Given
+        signedInAs("hearing-centre-admin");
+
+        // When
+        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(
+            new DocumentReference("http://example/not-a-document", "http://example/binary", "claim.pdf", "hash")));
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(paperScanService, extractionScheduler);
+    }
+
+    @Test
+    void shouldAnswerNotFoundWhenCdamHasExpiredTheScan() {
+        // Given
+        signedInAs("hearing-centre-admin");
+        owned(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build());
+        when(documentFetcher.fetchBytes(DOCUMENT_ID)).thenThrow(mock(FeignException.NotFound.class));
+
+        // When / Then
+        assertThat(underTest.document(AUTH, S2S, SCAN_ID).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -219,8 +244,7 @@ class PaperScanControllerTest {
     }
 
     private void signedInAs(String role) {
-        UserInfo userInfo = UserInfo.builder().uid(USER_ID).roles(List.of(role)).build();
-        when(idamAuthenticator.validateAuthToken(AUTH)).thenReturn(new User("token", userInfo));
+        when(userRoleService.getCurrentUserOrganisationalRoles()).thenReturn(new UserRoles(USER_ID, List.of(role)));
     }
 
     private void owned(PaperScanSnapshot scan) {

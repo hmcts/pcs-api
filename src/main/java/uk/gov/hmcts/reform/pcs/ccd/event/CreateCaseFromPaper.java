@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
@@ -28,6 +29,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUD
  * the answers saved on the scan, which the creation checks again, and goes to
  * {@link State#PENDING_CASE_ISSUED}, where a claim made through the service waits once it is submitted.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CreateCaseFromPaper implements CCDConfig<PCSCase, State, UserRole> {
@@ -63,10 +65,17 @@ public class CreateCaseFromPaper implements CCDConfig<PCSCase, State, UserRole> 
         if (paperScanId == null) {
             return List.of(UNKNOWN_SCAN);
         }
+        UUID scanId;
         try {
-            return reviewService.createCase(eventPayload.caseReference(), UUID.fromString(paperScanId),
+            scanId = UUID.fromString(paperScanId);
+        } catch (IllegalArgumentException e) {
+            return List.of(UNKNOWN_SCAN);
+        }
+        try {
+            return reviewService.createCase(eventPayload.caseReference(), scanId,
                                             securityContextService.getCurrentUserId());
-        } catch (ScanNotFoundException | IllegalArgumentException e) {
+        } catch (ScanNotFoundException e) {
+            log.warn("Paper scan {} not found for the case being created", scanId);
             return List.of(UNKNOWN_SCAN);
         }
     }

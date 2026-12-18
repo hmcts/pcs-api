@@ -14,8 +14,6 @@ import java.util.UUID;
 
 public interface PaperScanRepository extends JpaRepository<PaperScanEntity, UUID> {
 
-    Optional<PaperScanEntity> findByPcsCaseCaseReference(Long caseReference);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PaperScanEntity> findWithLockById(UUID id);
 

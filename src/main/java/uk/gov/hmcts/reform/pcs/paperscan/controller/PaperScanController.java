@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.paperscan.controller;
 
+import feign.FeignException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -19,13 +20,13 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
+import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
 import uk.gov.hmcts.reform.pcs.controllers.RestExceptionHandler;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
 import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
-import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
-import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart;
@@ -50,7 +51,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 @Tag(name = "Paper scans", description = "Paper claims being read and reviewed before a case is created")
 public class PaperScanController {
 
-    private final IdamAuthenticator idamAuthenticator;
+    private final UserRoleService userRoleService;
     private final PaperScanService paperScanService;
     private final PaperClaimReviewService reviewService;
     private final ScanExtractionScheduler extractionScheduler;
@@ -80,12 +81,13 @@ public class PaperScanController {
         @RequestHeader("ServiceAuthorization") String s2sToken,
         @RequestBody NewScan request) {
 
-        Optional<String> userId = caseworkerId(authorization);
+        Optional<String> userId = caseworkerId();
         if (userId.isEmpty()) {
             return forbidden();
         }
         DocumentReference document = request == null ? null : request.document();
-        if (document == null || StringUtils.isBlank(document.url()) || StringUtils.isBlank(document.binaryUrl())) {
+        if (document == null || StringUtils.isBlank(document.url()) || StringUtils.isBlank(document.binaryUrl())
+            || DocumentEntity.dmStoreDocumentId(document.url()).isEmpty()) {
             return ResponseEntity.badRequest().body(new Errors(List.of("Upload the scanned claim again.")));
         }
 
@@ -134,10 +136,14 @@ public class PaperScanController {
             if (scan.documentId() == null) {
                 return ResponseEntity.notFound().build();
             }
-            return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .header("Content-Disposition", "inline")
-                .body(documentFetcher.fetchBytes(scan.documentId()));
+            try {
+                return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .header("Content-Disposition", "inline")
+                    .body(documentFetcher.fetchBytes(scan.documentId()));
+            } catch (FeignException.NotFound | FeignException.Forbidden e) {
+                return ResponseEntity.notFound().build();
+            }
         });
     }
 
@@ -170,7 +176,7 @@ public class PaperScanController {
 
     private ResponseEntity<?> owned(String authorization, UUID scanId,
                                     java.util.function.Function<PaperScanSnapshot, ResponseEntity<?>> action) {
-        Optional<String> userId = caseworkerId(authorization);
+        Optional<String> userId = caseworkerId();
         if (userId.isEmpty()) {
             return forbidden();
         }
@@ -179,11 +185,11 @@ public class PaperScanController {
         return action.apply(scan);
     }
 
-    private Optional<String> caseworkerId(String authorization) {
-        UserInfo user = idamAuthenticator.validateAuthToken(authorization).getUserDetails();
-        List<String> roles = Optional.ofNullable(user.getRoles()).orElse(List.of());
-        boolean caseworker = Arrays.stream(CASEWORKER_ROLES).map(UserRole::getRole).anyMatch(roles::contains);
-        return caseworker ? Optional.of(IdamUserIds.normalise(user.getUid())) : Optional.empty();
+    // The hearing-centre roles are organisational roles in AM, which the user's IDAM roles do not include.
+    private Optional<String> caseworkerId() {
+        UserRoles user = userRoleService.getCurrentUserOrganisationalRoles();
+        boolean caseworker = Arrays.stream(CASEWORKER_ROLES).map(UserRole::getRole).anyMatch(user.roles()::contains);
+        return caseworker ? Optional.of(user.userId()) : Optional.empty();
     }
 
     private static ResponseEntity<RestExceptionHandler.Error> forbidden() {

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.paperscan.service;
 
+import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -196,6 +198,33 @@ class ScanExtractionServiceTest {
         assertThatThrownBy(() -> underTest.advance(SCAN_ID))
             .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isFalse());
         verifyNoInteractions(documentFetcher);
+    }
+
+    @Test
+    void shouldFailPermanentlyWhenCdamHasExpiredTheUpload() {
+        // Given
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.AWAITING_EXTRACTION).operationLocation(null).build()));
+        when(documentFetcher.fetchBytes(DOCUMENT_ID)).thenThrow(mock(FeignException.NotFound.class));
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.advance(SCAN_ID))
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> {
+                assertThat(e.isRetryable()).isFalse();
+                assertThat(e.getMessage()).isEqualTo("The scan has expired or could not be found. Upload it again.");
+            });
+    }
+
+    @Test
+    void shouldFailPermanentlyWhenCdamRefusesTheDownload() {
+        // Given
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.AWAITING_EXTRACTION).operationLocation(null).build()));
+        when(documentFetcher.fetchBytes(DOCUMENT_ID)).thenThrow(mock(FeignException.Forbidden.class));
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.advance(SCAN_ID))
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isFalse());
     }
 
     @Test

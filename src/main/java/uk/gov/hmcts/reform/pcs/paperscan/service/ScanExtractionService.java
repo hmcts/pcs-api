@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.paperscan.service;
 
+import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -7,15 +8,13 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
 import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.AnalysisOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceClient;
+import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceProperties;
-import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
-import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -26,6 +25,8 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class ScanExtractionService {
+
+    public static final String SCAN_EXPIRED = "The scan has expired or could not be found. Upload it again.";
 
     public enum Progress { POLL_AGAIN, COMPLETE }
 
@@ -69,7 +70,7 @@ public class ScanExtractionService {
         AnalysisOutcome outcome = client.getResult(scan.operationLocation());
         switch (outcome.state()) {
             case SUCCEEDED -> {
-                completeWithFields(scanId, mapper.map(outcome.result()), mapper.pages(outcome.result()));
+                paperScanService.recordExtraction(scanId, mapper.map(outcome.result()), mapper.pages(outcome.result()));
                 return Progress.COMPLETE;
             }
             case FAILED -> {
@@ -105,14 +106,18 @@ public class ScanExtractionService {
         paperScanService.recordFailure(scanId, reason);
     }
 
-    private void startAnalysis(UUID scanId, PaperScanSnapshot scan) {
-        client.requireConfigured();
-        byte[] content = documentFetcher.fetchBytes(scan.documentId());
-        String operationLocation = client.startAnalysis(content);
-        paperScanService.recordSubmitted(scanId, operationLocation, properties.getModelId());
+    private byte[] download(PaperScanSnapshot scan) {
+        try {
+            return documentFetcher.fetchBytes(scan.documentId());
+        } catch (FeignException.NotFound | FeignException.Forbidden e) {
+            throw new DocumentIntelligenceException(SCAN_EXPIRED, false, e);
+        }
     }
 
-    private void completeWithFields(UUID scanId, List<ExtractedField> fields, List<ScanPage> pages) {
-        paperScanService.recordExtraction(scanId, fields, pages);
+    private void startAnalysis(UUID scanId, PaperScanSnapshot scan) {
+        client.requireConfigured();
+        byte[] content = download(scan);
+        String operationLocation = client.startAnalysis(content);
+        paperScanService.recordSubmitted(scanId, operationLocation, properties.getModelId());
     }
 }

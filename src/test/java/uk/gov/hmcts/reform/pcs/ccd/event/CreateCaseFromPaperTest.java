@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.SCAN_ID;
@@ -88,6 +89,18 @@ class CreateCaseFromPaperTest extends BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).containsExactly("The paper scan could not be found");
+    }
+
+    @Test
+    void shouldLetAnUnexpectedFailureWhileCreatingTheCasePropagate() {
+        // Given
+        when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
+        when(reviewService.createCase(TEST_CASE_REFERENCE, SCAN_ID, USER_ID))
+            .thenThrow(new NumberFormatException("bad amount"));
+        PCSCase caseData = PCSCase.builder().paperScanId(SCAN_ID.toString()).build();
+
+        // When / Then
+        assertThatThrownBy(() -> callSubmitHandler(caseData)).isInstanceOf(NumberFormatException.class);
     }
 
     @Test

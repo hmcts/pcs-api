@@ -400,7 +400,7 @@ enforcement-draft-deletion:
 
 paper-scan-cleanup:
   schedule: ${PAPER_SCAN_CLEANUP_SCHEDULE:DAILY|03:30}
-  discard-after-days: ${PAPER_SCAN_CLEANUP_DISCARD_AFTER_DAYS:7}
+  discard-after-days: ${PAPER_SCAN_CLEANUP_DISCARD_AFTER_DAYS:1}
   request:
     max-retries: ${PAPER_SCAN_CLEANUP_REQUEST_MAX_RETRIES:3}
     backoff-delay-seconds: ${PAPER_SCAN_CLEANUP_REQUEST_BACKOFF_DELAY_SECONDS:10s}
