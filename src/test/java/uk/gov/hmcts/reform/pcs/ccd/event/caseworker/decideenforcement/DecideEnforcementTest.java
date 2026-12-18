@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRej
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
@@ -40,6 +41,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +56,8 @@ class DecideEnforcementTest extends BaseEventTest {
     private AddressFormatter addressFormatter;
     @Mock
     private PcsCaseService pcsCaseService;
+    @Mock
+    private EnforcementApplicationService enforcementApplicationService;
     @Mock
     private EnforcementOrderMediator enforcementOrderMediator;
     @Mock
@@ -67,6 +74,7 @@ class DecideEnforcementTest extends BaseEventTest {
         DecideEnforcement underTest = new DecideEnforcement(
             addressFormatter,
             pcsCaseService,
+            enforcementApplicationService,
             enforcementOrderMediator,
             warrantRepository,
             writRepository,
@@ -119,14 +127,17 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldThrowExceptionWhenNoWarrantOrWritForEnforcementOrder() {
             // Given
-            UUID enforcementOrderId = UUID.randomUUID();
-            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder()
-                .id(enforcementOrderId)
+            UUID enforcementApplicationId = UUID.randomUUID();
+            EnforcementApplicationEntity enforcementApplication = EnforcementApplicationEntity.builder()
+                .id(enforcementApplicationId)
                 .build();
 
-            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
+                .thenReturn(Optional.of(enforcementApplication));
 
-            PCSCase caseData = PCSCase.builder().build();
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(EnforcementDecision.builder().build())
+                .build();
 
             // When
             Throwable throwable = catchThrowable(() -> callStartHandler(caseData));
@@ -134,22 +145,49 @@ class DecideEnforcementTest extends BaseEventTest {
             // Then
             assertThat(throwable)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("No warrant or writ found for enforcement order %s", enforcementOrderId);
+                .hasMessage("No warrant or writ found for enforcement order %s", enforcementApplicationId);
+        }
+
+        @Test
+        void shouldSetApplicationIdOnDecision() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+
+            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder()
+                .id(enforcementApplicationId)
+                .warrantDetails(WarrantEntity.builder().build())
+                .build();
+
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(EnforcementDecision.builder().build())
+                .build();
+
+            // When
+            callStartHandler(caseData);
+
+            // Then
+            assertThat(caseData.getEnforcementDecision().getEnforcementApplicationId())
+                .isEqualTo(enforcementApplicationId.toString());
         }
 
         @Test
         void shouldSetWarrantIdOnDecision() {
             // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
             int warrantEntityId = 1001;
             WarrantEntity warrantEntity = WarrantEntity.builder()
                 .id(warrantEntityId)
                 .build();
 
-            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder()
+            EnforcementApplicationEntity enforcementApplication = EnforcementApplicationEntity.builder()
+                .id(enforcementApplicationId)
                 .warrantDetails(warrantEntity)
                 .build();
 
-            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
+                .thenReturn(Optional.of(enforcementApplication));
 
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder().build())
@@ -166,16 +204,19 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldSetWritIdOnDecision() {
             // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
             int writEntityId = 1002;
             WritEntity writEntity = WritEntity.builder()
                 .id(writEntityId)
                 .build();
 
-            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder()
+            EnforcementApplicationEntity enforcementApplication = EnforcementApplicationEntity.builder()
+                .id(enforcementApplicationId)
                 .writDetails(writEntity)
                 .build();
 
-            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
+                .thenReturn(Optional.of(enforcementApplication));
 
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder().build())
@@ -253,10 +294,94 @@ class DecideEnforcementTest extends BaseEventTest {
         }
 
         @Test
+        void shouldAssignNumberToEnforcementOrder() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            int warrantId = 2001;
+
+            EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(enforcementApplicationId.toString())
+                .warrantId(warrantId)
+                .acceptReject(AcceptReject.ACCEPT)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(enforcementDecision)
+                .build();
+
+            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
+
+            // When
+            callSubmitHandler(caseData);
+
+            // Then
+            verify(enforcementApplicationService).assignEnforcementOrderNumber(enforcementApplicationId);
+        }
+
+        @Test
+        void shouldSetEventSummaryWithWarrantNumber() {
+            // Given
+            final String expectedWarrantNumber = "abc123";
+
+            EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(UUID.randomUUID().toString())
+                .warrantId(2001)
+                .acceptReject(AcceptReject.ACCEPT)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(enforcementDecision)
+                .build();
+
+            WarrantEntity warrantEntity = WarrantEntity.builder()
+                .warrantNumber(expectedWarrantNumber)
+                .build();
+            when(warrantRepository.findById(anyInt())).thenReturn(Optional.of(warrantEntity));
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getSummary())
+                .contains("Warrant number: " + expectedWarrantNumber);
+        }
+
+        @Test
+        void shouldSetEventSummaryWithWritNumber() {
+            // Given
+            final String expectedWritNumber = "def456";
+
+            EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(UUID.randomUUID().toString())
+                .writId(2002)
+                .acceptReject(AcceptReject.ACCEPT)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(enforcementDecision)
+                .build();
+
+            WritEntity writEntity = WritEntity.builder()
+                .writNumber(expectedWritNumber)
+                .build();
+            when(writRepository.findById(anyInt())).thenReturn(Optional.of(writEntity));
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getSummary())
+                .contains("Writ number: " + expectedWritNumber);
+        }
+
+        @Test
         void shouldAttachAcceptEnforcementDecisionToWarrantEntity() {
             // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
             int warrantId = 2001;
             EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(enforcementApplicationId.toString())
                 .warrantId(warrantId)
                 .acceptReject(AcceptReject.ACCEPT)
                 .rejectionReason(RejectionReason.ANOTHER_ENFORCEMENT_ONGOING) // Should be ignored
@@ -294,8 +419,10 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldAttachAcceptEnforcementDecisionToWritEntity() {
             // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
             int writId = 2002;
             EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(enforcementApplicationId.toString())
                 .writId(writId)
                 .acceptReject(AcceptReject.ACCEPT)
                 .rejectionReason(RejectionReason.ANOTHER_ENFORCEMENT_ONGOING) // Should be ignored
@@ -361,6 +488,8 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ rejected")
                 .contains("A notification will be sent to the applicant.");
+
+            verify(enforcementApplicationService, never()).assignEnforcementOrderNumber(any());
         }
 
         @ParameterizedTest
@@ -394,6 +523,8 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ rejected")
                 .contains("A notification will be sent to the applicant.");
+
+            verify(enforcementApplicationService, never()).assignEnforcementOrderNumber(any());
         }
 
         private static Stream<Arguments> rejectionScenarios() {
