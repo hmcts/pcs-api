@@ -21,3 +21,5 @@ export * from '@data/api-data/fetchPINs.api.data';
 export * from '@data/api-data/validateAccessCode.api.data';
 export * from '@data/api-data/updateCaseState.api.data';
 export * from '@data/api-data/updateCaseStateEventToken.api.data';
+export * from '@data/api-data/enterBreathingSpace.api.data';
+export * from '@data/api-data/enterBreathingSpaceEventToken.api.data';
