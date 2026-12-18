@@ -27,7 +27,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Runs the notice task scheduled for a hearing that HMC has listed: generates each recipient's new hearing notice
@@ -129,9 +128,9 @@ public class HmcHearingNoticeTaskComponent {
 
     /**
      * The first run uses the data stored when the task was scheduled. A retry gets the hearing from HMC again, so data
-     * that was missing can arrive. The task is removed without a notice if the hearing is no longer listed and fixed,
-     * or its request has been amended to a newer version, which has a task of its own. It fails, and so is retried,
-     * while mandatory data is still missing. Otherwise it generates and attaches the notices.
+     * that was missing can arrive, and takes HMC's latest data: an amended request is still the hearing's first
+     * notice. The task is removed without a notice if the hearing is no longer listed and fixed. It fails, and so is
+     * retried, while mandatory data is still missing. Otherwise it generates and attaches the notices.
      */
     private CompletionHandler<HmcHearingNoticeTaskData> run(TaskInstance<HmcHearingNoticeTaskData> taskInstance,
                                                             ExecutionContext executionContext) {
@@ -149,15 +148,6 @@ public class HmcHearingNoticeTaskComponent {
                 log.info("Hearing notice task {} removed without a notice: hearing {} on case {} has HMC status {} "
                              + "and listing status {}", taskInstance.getId(), data.getHmcHearingId(),
                          data.getCaseReference(), hmcStatus, listingStatus);
-                return new CompletionHandler.OnCompleteRemove<>();
-            }
-
-            Integer requestVersion = HmcHearingNoticeTaskData.requestVersionNumber(hearing);
-            if (requestVersion != null
-                && !Objects.equals(requestVersion, data.getRequestVersion())) {
-                log.info("Hearing notice task {} removed without a notice: hearing {} on case {} is now at request "
-                             + "version {}, not {}", taskInstance.getId(), data.getHmcHearingId(),
-                         data.getCaseReference(), requestVersion, data.getRequestVersion());
                 return new CompletionHandler.OnCompleteRemove<>();
             }
 

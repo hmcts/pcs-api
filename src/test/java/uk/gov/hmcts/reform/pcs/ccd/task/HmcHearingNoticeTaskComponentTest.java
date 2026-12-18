@@ -49,6 +49,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
@@ -67,7 +68,7 @@ class HmcHearingNoticeTaskComponentTest {
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String CASE_REF = String.valueOf(CASE_REFERENCE);
     private static final String HMC_HEARING_ID = "2000000123";
-    private static final String TASK_ID = HMC_HEARING_ID + "-v2";
+    private static final String TASK_ID = HMC_HEARING_ID;
     private static final int MAX_RETRIES = 24;
     private static final LocalDateTime START = LocalDateTime.of(2027, 1, 11, 10, 0);
 
@@ -216,7 +217,7 @@ class HmcHearingNoticeTaskComponentTest {
     }
 
     @Test
-    void shouldRemoveTheTaskOnARetryWithoutANoticeWhenTheRequestHasANewerVersion() {
+    void shouldTakeTheNewerRequestVersionOnARetryAsTheFirstNotice() {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 1);
@@ -229,9 +230,11 @@ class HmcHearingNoticeTaskComponentTest {
         // then
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .startsWith("Hearing notice task " + TASK_ID + " removed without a notice")
-            .contains("request version 3, not 2"));
-        verifyNoInteractions(hearingNoticeService);
+            .startsWith("Hearing notice task " + TASK_ID + " running")
+            .contains("request version 3"));
+        verify(hearingNoticeService).generateAndAttach(
+            argThat((HmcHearingNoticeTaskData data) -> data.getRequestVersion() == 3));
+        assertThat(logMessages()).noneMatch(message -> message.contains("removed without a notice"));
     }
 
     @Test

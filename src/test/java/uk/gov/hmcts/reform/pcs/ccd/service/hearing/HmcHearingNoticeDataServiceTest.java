@@ -77,6 +77,7 @@ class HmcHearingNoticeDataServiceTest {
     private static final UUID CASE_ID = UUID.fromString("5b9e5c1e-0d5a-4c7f-9a1e-3f2b8c6d7e01");
     private static final String HMC_HEARING_ID = "2000000123";
     private static final int REQUEST_VERSION = 2;
+    private static final LocalDateTime RECEIVED = LocalDateTime.of(2026, 12, 6, 9, 0);
     private static final String HEARING_TYPE_KEY = "AAA3-FPH";
     private static final String CARDIFF_EPIMS = "20262";
     private static final String NEWPORT_EPIMS = "101959";
@@ -588,9 +589,8 @@ class HmcHearingNoticeDataServiceTest {
     }
 
     @Test
-    void shouldBuildNoNoticeWhenTheNoticeForThisRequestVersionWasAlreadyIssued() {
-        when(claimActivityLogRepository.existsHearingNoticeIssued(CASE_ID, HMC_HEARING_ID, REQUEST_VERSION))
-            .thenReturn(true);
+    void shouldBuildNoNoticeWhenTheHearingsFirstNoticeWasAlreadyIssued() {
+        when(claimActivityLogRepository.existsHearingNoticeIssued(CASE_ID, HMC_HEARING_ID)).thenReturn(true);
         task = taskWithDays();
 
         assertThat(underTest.buildNoticeContexts(task)).isEmpty();
@@ -607,7 +607,8 @@ class HmcHearingNoticeDataServiceTest {
 
         ArgumentCaptor<ActivityDetails> audit = ArgumentCaptor.forClass(ActivityDetails.class);
         verify(claimActivityLogService).logGenerationSuccess(eq(pcsCase), eq(claimant), audit.capture());
-        assertThat(audit.getValue()).isEqualTo(new HearingNoticeIssuedDetails(HMC_HEARING_ID, REQUEST_VERSION, 1,
+        assertThat(audit.getValue()).isEqualTo(new HearingNoticeIssuedDetails(HMC_HEARING_ID, REQUEST_VERSION,
+            RECEIVED, 1,
             DOCUMENT_ID, "Hearing Notice 1 - Claimant 1", UK_CLOCK.instant(),
             HearingNoticeIssuedDetails.DeliveryMethod.CASE_FILE_VIEW));
     }
@@ -615,6 +616,7 @@ class HmcHearingNoticeDataServiceTest {
     private HmcHearingNoticeTaskData.HmcHearingNoticeTaskDataBuilder taskBuilder() {
         return HmcHearingNoticeTaskData.builder()
             .caseReference(CASE_REFERENCE).hmcHearingId(HMC_HEARING_ID).requestVersion(REQUEST_VERSION)
+            .receivedDateTime(RECEIVED)
             .hearingTypeKey(HEARING_TYPE_KEY).hearingPriority("Standard").hearingChannelKeys(List.of("INTER"))
             .hearingDays(task == null ? List.of() : task.getHearingDays());
     }

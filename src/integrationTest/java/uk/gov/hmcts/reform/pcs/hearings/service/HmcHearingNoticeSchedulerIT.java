@@ -46,6 +46,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
 
     private static final String TASK_NAME = HMC_HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName();
     private static final LocalTime STANDARD_SEND_TIME = LocalTime.of(15, 0);
+    private static final LocalDateTime FIRST_LISTING = LocalDateTime.of(2026, 12, 18, 9, 0);
 
     @Autowired
     private HmcHearingNoticeScheduler scheduler;
@@ -107,27 +108,67 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         scheduler.schedule(hearing);
 
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
-        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003-v2");
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003");
         assertThat(dataOf(task)).isEqualTo(hearing);
     }
 
     @Test
-    @DisplayName("a request version gets one task, however often it is scheduled")
-    void sameVersionIsScheduledOnce() {
+    @DisplayName("a hearing gets one task, however often it is scheduled")
+    void sameHearingIsScheduledOnce() {
         scheduler.schedule(hearing("2000000004", 1, "Standard"));
         scheduler.schedule(hearing("2000000004", 1, "Standard"));
 
-        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004-v1");
+        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004");
     }
 
     @Test
-    @DisplayName("a relisted hearing gets a task for its new request version")
-    void newVersionIsScheduledAgain() {
+    @DisplayName("a repeated message about the same listing leaves the waiting task as it is")
+    void sameListingLeavesTheWaitingTask() {
+        scheduler.schedule(hearing("2000000008", 1, "Standard"));
+        Instant runsAt = onlyTask().getExecutionTime();
+
+        scheduler.schedule(hearing("2000000008", 1, "Urgent"));
+
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+        assertThat(task.getExecutionTime()).isEqualTo(runsAt);
+        assertThat(dataOf(task).getHearingPriority()).isEqualTo("Standard");
+    }
+
+    @Test
+    @DisplayName("a hearing relisted on the same request version updates its waiting task")
+    void sameVersionRelistedUpdatesTheWaitingTask() {
+        scheduler.schedule(hearing("2000000007", 1, "Standard"));
+        HmcHearingNoticeTaskData relisted = HmcHearingNoticeTaskData.builder()
+            .caseReference(1234567890123456L)
+            .hmcHearingId("2000000007")
+            .requestVersion(1)
+            .receivedDateTime(FIRST_LISTING.plusHours(2))
+            .hearingDays(List.of(
+                new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 2, 1, 14, 0), 90, "231596")))
+            .hearingTypeKey("AAA3-FPH")
+            .hearingChannelKeys(List.of("INTER"))
+            .hearingPriority("Urgent")
+            .build();
+
+        Instant before = Instant.now();
+        scheduler.schedule(relisted);
+
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+        assertThat(task.getExecutionTime()).isBetween(before.minusSeconds(1), Instant.now().plusSeconds(1));
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000007");
+        assertThat(dataOf(task)).isEqualTo(relisted);
+    }
+
+    @Test
+    @DisplayName("an amended request updates the hearing's waiting task, and an older one does not")
+    void newVersionUpdatesTheWaitingTask() {
         scheduler.schedule(hearing("2000000005", 1, "Standard"));
         scheduler.schedule(hearing("2000000005", 2, "Standard"));
+        scheduler.schedule(hearing("2000000005", 1, "Urgent"));
 
-        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId())
-            .containsExactlyInAnyOrder("2000000005-v1", "2000000005-v2");
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000005");
+        assertThat(dataOf(task)).isEqualTo(hearing("2000000005", 2, "Standard"));
     }
 
     @Test
@@ -163,6 +204,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
             .caseReference(1234567890123456L)
             .hmcHearingId(hmcHearingId)
             .requestVersion(requestVersion)
+            .receivedDateTime(FIRST_LISTING)
             .hearingDays(List.of(
                 new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 1, 11, 10, 0), 60, "231596"),
                 new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 1, 12, 10, 0), 60, "231596")))

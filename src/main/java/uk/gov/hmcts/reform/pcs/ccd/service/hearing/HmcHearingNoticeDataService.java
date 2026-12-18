@@ -125,8 +125,9 @@ public class HmcHearingNoticeDataService {
     }
 
     /**
-     * Builds the data needed to generate one notice per recipient, or none when the notice for the task's request
-     * version was already issued (AC08). The notice takes the case's next notice number.
+     * Builds the data needed to generate one notice per recipient, or none when the hearing's first notice was
+     * already issued (AC08): a later change is an amended hearing notice. The notice takes the case's next notice
+     * number.
      *
      * @throws MissingHearingDataException when mandatory hearing data is missing, so the task retries
      */
@@ -257,8 +258,8 @@ public class HmcHearingNoticeDataService {
     private void recordAudit(HmcHearingNoticeTaskData task, int noticeNumber, PcsCaseEntity pcsCase,
                              PartyEntity recipient, DocumentEntity notice) {
         HearingNoticeIssuedDetails audit = new HearingNoticeIssuedDetails(task.getHmcHearingId(),
-            task.getRequestVersion(), noticeNumber, notice.getDocumentId(), notice.getFileName(), ukClock.instant(),
-            HearingNoticeIssuedDetails.DeliveryMethod.CASE_FILE_VIEW);
+            task.getRequestVersion(), task.getReceivedDateTime(), noticeNumber, notice.getDocumentId(),
+            notice.getFileName(), ukClock.instant(), HearingNoticeIssuedDetails.DeliveryMethod.CASE_FILE_VIEW);
         claimActivityLogService.logGenerationSuccess(pcsCase, recipient, audit);
         log.info("Hearing notice issued: hearing {} version {} on case {}, document {} ({}), generated {}, "
                      + "delivered by {} to party {}", audit.hmcHearingId(), audit.requestVersion(),
@@ -266,15 +267,15 @@ public class HmcHearingNoticeDataService {
                  audit.deliveryMethod(), recipient.getId());
     }
 
-    // AC08: a task that runs again for a request version whose notice was issued, such as one rescheduled by a
-    // redelivered HMC message after the first completed, issues no second notice and calls no Docmosis.
+    // AC08: only a hearing's first notice is issued here. A change that reaches a task after it was issued, such as an
+    // amended request or a relisting, is an amended hearing notice: this issues no second notice and calls no Docmosis.
     private boolean alreadyIssued(HmcHearingNoticeTaskData task, PcsCaseEntity pcsCase) {
-        if (task.getRequestVersion() == null || !claimActivityLogRepository.existsHearingNoticeIssued(
-            pcsCase.getId(), task.getHmcHearingId(), task.getRequestVersion())) {
+        if (!claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), task.getHmcHearingId())) {
             return false;
         }
-        log.info("No hearing notice for hearing {} version {} on case {}: its notice was already issued",
-                 task.getHmcHearingId(), task.getRequestVersion(), task.getCaseReference());
+        log.info("No hearing notice for hearing {} version {} received {} on case {}: its first notice was already "
+                     + "issued, so this change is an amended hearing notice", task.getHmcHearingId(),
+                 task.getRequestVersion(), task.getReceivedDateTime(), task.getCaseReference());
         return true;
     }
 

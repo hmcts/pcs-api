@@ -1,6 +1,10 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
+import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
+import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +18,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
+import java.util.Comparator;
+import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
@@ -24,16 +30,26 @@ public class HmcHearingNoticeScheduler {
     static final String URGENT_PRIORITY = "Urgent";
     static final String STANDARD_PRIORITY = "Standard";
 
+    // Later request versions are newer; within one, later received listings are. A missing value is the oldest.
+    private static final Comparator<HmcHearingNoticeTaskData> LISTING_ORDER =
+        Comparator.comparing(HmcHearingNoticeTaskData::getRequestVersion,
+                             Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(HmcHearingNoticeTaskData::getReceivedDateTime,
+                           Comparator.nullsFirst(Comparator.naturalOrder()));
+
     private final SchedulerClient schedulerClient;
+    private final JacksonSerializer serializer;
     private final FeatureToggleService featureToggleService;
     private final Clock ukClock;
     private final LocalTime standardSendTime;
 
     public HmcHearingNoticeScheduler(SchedulerClient schedulerClient,
+                                     ObjectMapper objectMapper,
                                      FeatureToggleService featureToggleService,
                                      @Qualifier("ukClock") Clock ukClock,
                                      @Value("${hmc-hearing-notice.standard-send-time}") String standardSendTime) {
         this.schedulerClient = schedulerClient;
+        this.serializer = new JacksonSerializer(objectMapper);
         this.featureToggleService = featureToggleService;
         this.ukClock = ukClock;
         this.standardSendTime = LocalTime.parse(standardSendTime);
@@ -42,8 +58,12 @@ public class HmcHearingNoticeScheduler {
     /**
      * Schedules the hearing notice task, unless HMC integration is off. An urgent hearing's task is due straight away,
      * a standard one's at the next standard send time (UK time), to fit the Xerox print run. Any other priority,
-     * including none, is logged as a warning and due straight away. The task ID is the HMC hearing ID and request
-     * version, so scheduling the same hearing and version again does nothing while its task is still waiting.
+     * including none, is logged as a warning and due straight away. A hearing has one task, its ID the HMC hearing
+     * ID, because only its first notice is sent this way. Until that task runs, every change to the hearing is still
+     * the first notice: an amended request (a new request version) or a relisting (List Assist can relist, for example
+     * on a new date, without a new request version) gives the waiting task the new listing and due time. A repeated
+     * message, or one older than the listing the task holds, leaves it as it is. A task running at that moment cannot
+     * be changed: the scheduler client throws, and the HMC message is delivered again later.
      */
     public void schedule(HmcHearingNoticeTaskData data) {
         if (!featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
@@ -60,25 +80,44 @@ public class HmcHearingNoticeScheduler {
 
         String instanceId = instanceId(data);
         Instant scheduledTo = scheduledTo(priority);
-        boolean created = schedulerClient.scheduleIfNotExists(
+        SchedulableInstance<HmcHearingNoticeTaskData> task =
             HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR
                 .instance(instanceId)
                 .data(data)
-                .scheduledTo(scheduledTo)
-        );
+                .scheduledTo(scheduledTo);
 
-        if (created) {
+        if (schedulerClient.scheduleIfNotExists(task)) {
             log.info("Created hearing notice task {} for hearing {} request version {} on case {} with priority {}, "
                          + "scheduled for {}", instanceId, data.getHmcHearingId(), data.getRequestVersion(),
                      data.getCaseReference(), priority, scheduledTo);
-        } else {
-            log.info("Hearing notice task {} for hearing {} on case {} already exists: not scheduled again",
-                     instanceId, data.getHmcHearingId(), data.getCaseReference());
+            return;
         }
+
+        Optional<HmcHearingNoticeTaskData> waiting = waitingTaskData(instanceId);
+        if (waiting.isPresent() && LISTING_ORDER.compare(data, waiting.get()) <= 0) {
+            log.info("Hearing notice task {} for hearing {} on case {} already has this or a later listing (request "
+                         + "version {} received {}): not changed by request version {} received {}", instanceId,
+                     data.getHmcHearingId(), data.getCaseReference(), waiting.get().getRequestVersion(),
+                     waiting.get().getReceivedDateTime(), data.getRequestVersion(), data.getReceivedDateTime());
+            return;
+        }
+
+        schedulerClient.reschedule(task);
+        log.info("Updated hearing notice task {} for hearing {} request version {} on case {} with its latest "
+                     + "listing, priority {}, scheduled for {}", instanceId, data.getHmcHearingId(),
+                 data.getRequestVersion(), data.getCaseReference(), priority, scheduledTo);
+    }
+
+    // The client knows no tasks, so it hands back the waiting task's data still serialized.
+    private Optional<HmcHearingNoticeTaskData> waitingTaskData(String instanceId) {
+        return schedulerClient.getScheduledExecution(
+                TaskInstanceId.of(HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName(),
+                                  instanceId))
+            .map(waiting -> serializer.deserialize(HmcHearingNoticeTaskData.class, waiting.getRawData()));
     }
 
     static String instanceId(HmcHearingNoticeTaskData data) {
-        return data.getHmcHearingId() + "-v" + data.getRequestVersion();
+        return data.getHmcHearingId();
     }
 
     private Instant scheduledTo(String priority) {

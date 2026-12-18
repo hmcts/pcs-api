@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClaimActivityLogRepositoryIT extends AbstractPostgresContainerIT {
 
     private static final String HMC_HEARING_ID = "2000000123";
+    // As the audit row stores HMC's received time
+    private static final String RECEIVED_JSON = "2026-12-18T10:58:03.123456";
 
     @Autowired
     private ClaimActivityLogRepository claimActivityLogRepository;
@@ -27,29 +29,26 @@ class ClaimActivityLogRepositoryIT extends AbstractPostgresContainerIT {
     private PcsCaseRepository pcsCaseRepository;
 
     @Test
-    @DisplayName("finds the notice issued for the hearing's request version on the case")
-    void findsNoticeIssuedForRequestVersion() {
+    @DisplayName("finds the hearing's first notice on the case, whatever request version or listing it was for")
+    void findsTheHearingsFirstNotice() {
         PcsCaseEntity pcsCase = pcsCaseRepository.save(PcsCaseEntity.builder()
                                                            .caseReference(1234567890123456L).build());
-        claimActivityLogRepository.save(row(pcsCase, ClaimActivityStatus.SUCCESS, issued(HMC_HEARING_ID, 2)));
+        claimActivityLogRepository.save(row(pcsCase, ClaimActivityStatus.SUCCESS, issued(HMC_HEARING_ID, 1)));
 
-        assertThat(claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), HMC_HEARING_ID, 2))
-            .isTrue();
+        assertThat(claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), HMC_HEARING_ID)).isTrue();
     }
 
     @Test
-    @DisplayName("finds no notice for another request version, another hearing or another case")
-    void findsNoNoticeForAnotherVersionHearingOrCase() {
+    @DisplayName("finds no notice for another hearing or on another case")
+    void findsNoNoticeForAnotherHearingOrCase() {
         PcsCaseEntity pcsCase = pcsCaseRepository.save(PcsCaseEntity.builder()
                                                            .caseReference(1234567890123456L).build());
         final PcsCaseEntity otherCase = pcsCaseRepository.save(PcsCaseEntity.builder()
                                                                    .caseReference(6543210987654321L).build());
-        claimActivityLogRepository.save(row(pcsCase, ClaimActivityStatus.SUCCESS, issued(HMC_HEARING_ID, 1)));
         claimActivityLogRepository.save(row(pcsCase, ClaimActivityStatus.SUCCESS, issued("2000000999", 2)));
         claimActivityLogRepository.save(row(otherCase, ClaimActivityStatus.SUCCESS, issued(HMC_HEARING_ID, 2)));
 
-        assertThat(claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), HMC_HEARING_ID, 2))
-            .isFalse();
+        assertThat(claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), HMC_HEARING_ID)).isFalse();
     }
 
     @Test
@@ -60,8 +59,7 @@ class ClaimActivityLogRepositoryIT extends AbstractPostgresContainerIT {
         claimActivityLogRepository.save(row(pcsCase, ClaimActivityStatus.FAILURE, issued(HMC_HEARING_ID, 2)));
         claimActivityLogRepository.save(row(pcsCase, ClaimActivityStatus.SUCCESS, null));
 
-        assertThat(claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), HMC_HEARING_ID, 2))
-            .isFalse();
+        assertThat(claimActivityLogRepository.existsHearingNoticeIssued(pcsCase.getId(), HMC_HEARING_ID)).isFalse();
     }
 
     @Test
@@ -104,7 +102,8 @@ class ClaimActivityLogRepositoryIT extends AbstractPostgresContainerIT {
 
     private static String issued(String hmcHearingId, int requestVersion, int noticeNumber) {
         return """
-            {"hmcHearingId":"%s","requestVersion":%d,"noticeNumber":%d,"documentName":"Hearing Notice %d",\
-            "deliveryMethod":"CASE_FILE_VIEW"}""".formatted(hmcHearingId, requestVersion, noticeNumber, noticeNumber);
+            {"hmcHearingId":"%s","requestVersion":%d,"receivedDateTime":"%s","noticeNumber":%d,\
+            "documentName":"Hearing Notice %d","deliveryMethod":"CASE_FILE_VIEW"}"""
+            .formatted(hmcHearingId, requestVersion, RECEIVED_JSON, noticeNumber, noticeNumber);
     }
 }

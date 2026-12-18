@@ -267,6 +267,16 @@ class HearingNoticePackSelectorTest {
             PcsCaseEntity.builder().id(CASE_ID).claims(List.of()).build())).isEmpty();
     }
 
+    @Test
+    void ignoresDocumentsWithoutATypeAndStillPostsTheCaseNotices() {
+        DocumentEntity untyped = notice(hearing(1, NEXT_MONTH, 1), defendant, "Notice of hearing 1.pdf", 1);
+        untyped.setType(null);
+        DocumentEntity current = notice(hearing(2, NEXT_MONTH, 1), defendant, "Notice of hearing 1.pdf", 2);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase))
+            .flatExtracting(HearingNoticePackCandidate::documents).containsExactly(current);
+    }
+
     private PartyEntity addDefendant(int rank) {
         PartyEntity added = party();
         claim.getClaimParties().add(

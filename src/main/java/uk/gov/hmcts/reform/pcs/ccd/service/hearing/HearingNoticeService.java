@@ -27,8 +27,8 @@ import java.util.UUID;
  * <p>For a hearing listed through HMC it generates the new hearing notice for each recipient, in English or Welsh,
  * e.g. "Hearing Notice 1 - Defendant 1", from the notice task's hearing details and the case's parties, then adds
  * them to the case file. No email is sent. The notices are attached under an idempotency key for the HMC hearing
- * ID and request version, so a rerun of a task that already attached its notices adds no more, while an amended
- * request gets its own. A notice that is generated but not attached is deleted from the document store.
+ * ID, as only a hearing's first notice is issued here: a rerun, or a later task for the same hearing, adds no more.
+ * A notice that is generated but not attached is deleted from the document store.
  */
 @Service
 @Slf4j
@@ -113,8 +113,8 @@ public class HearingNoticeService {
     }
 
     static UUID idempotencyKey(HmcHearingNoticeTaskData task) {
-        return UUID.nameUUIDFromBytes(("hmc-hearing-notice:" + task.getHmcHearingId() + "-v"
-            + task.getRequestVersion()).getBytes(StandardCharsets.UTF_8));
+        return UUID.nameUUIDFromBytes(("hmc-hearing-notice:" + task.getHmcHearingId())
+                                          .getBytes(StandardCharsets.UTF_8));
     }
 
     private void deleteOrphanedDocument(String hearingIdName, Object hearingId, String documentUrl) {
