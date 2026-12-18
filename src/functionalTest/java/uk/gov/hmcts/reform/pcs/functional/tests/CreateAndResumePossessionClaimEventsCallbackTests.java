@@ -56,19 +56,7 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
     @Order(2)
     @Test
     void createPossessionClaimSubmitEventCallbackTest() {
-        String requestBody = PayloadLoader.load(
-            "/payloads/createPossessionClaim-submitEventCallbackRequest.json",
-            Map.of("caseTypeId", caseType, "caseId", caseId)
-        );
-
-        apiSteps.requestIsPreparedWithAppropriateValues();
-        apiSteps.theRequestContainsValidServiceToken(TestConstants.PCS_API);
-        apiSteps.theRequestContainsValidIdamToken(PcsIdamTokenClient.UserType.solicitorUser);
-        apiSteps.theRequestContainsIdempotencyKeyHeader();
-        apiSteps.theRequestContainsTheQueryParameter("eventId", "createPossessionClaim");
-        apiSteps.theRequestContainsBody(requestBody);
-        apiSteps.callIsSubmittedToTheEndpoint("SubmitEventCallback", "POST");
-        apiSteps.checkStatusCode(200);
+        submitCreatePossessionClaim(caseId);
         apiSteps.theResponseBodyMatchesTheExpectedResponse(
             "/responses/createPossessionClaim-submitEventCallbackResponse.json");
     }
@@ -119,19 +107,7 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
     @Test
     @EnabledIfEnvironmentVariable(named = "LEGAL_REP_TASK_LIST_ENABLED", matches = "true")
     void createPossessionClaimSubmitEventCallbackShowsTaskListTest() {
-        String requestBody = PayloadLoader.load(
-            "/payloads/createPossessionClaim-submitEventCallbackRequest.json",
-            Map.of("caseTypeId", caseType, "caseId", CcdCaseReferenceGenerator.generateRandomCaseReference())
-        );
-
-        apiSteps.requestIsPreparedWithAppropriateValues();
-        apiSteps.theRequestContainsValidServiceToken(TestConstants.PCS_API);
-        apiSteps.theRequestContainsValidIdamToken(PcsIdamTokenClient.UserType.solicitorUser);
-        apiSteps.theRequestContainsIdempotencyKeyHeader();
-        apiSteps.theRequestContainsTheQueryParameter("eventId", "createPossessionClaim");
-        apiSteps.theRequestContainsBody(requestBody);
-        apiSteps.callIsSubmittedToTheEndpoint("SubmitEventCallback", "POST");
-        apiSteps.checkStatusCode(200);
+        submitCreatePossessionClaim(CcdCaseReferenceGenerator.generateRandomCaseReference());
 
         String caseData = "case_details.case_data.";
         apiSteps.theResponseBodyStringMatches(caseData + "resumePossessionClaimTaskListShown", "^Yes$");
@@ -143,5 +119,21 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
                                       "uploadDocuments", "checkAndSubmit")) {
             apiSteps.theResponseBodyStringMatches(caseData + section + "Status", "^NOT_AVAILABLE_YET$");
         }
+    }
+
+    private void submitCreatePossessionClaim(Long caseReference) {
+        String requestBody = PayloadLoader.load(
+            "/payloads/createPossessionClaim-submitEventCallbackRequest.json",
+            Map.of("caseTypeId", caseType, "caseId", caseReference)
+        );
+
+        apiSteps.requestIsPreparedWithAppropriateValues();
+        apiSteps.theRequestContainsValidServiceToken(TestConstants.PCS_API);
+        apiSteps.theRequestContainsValidIdamToken(PcsIdamTokenClient.UserType.solicitorUser);
+        apiSteps.theRequestContainsIdempotencyKeyHeader();
+        apiSteps.theRequestContainsTheQueryParameter("eventId", "createPossessionClaim");
+        apiSteps.theRequestContainsBody(requestBody);
+        apiSteps.callIsSubmittedToTheEndpoint("SubmitEventCallback", "POST");
+        apiSteps.checkStatusCode(200);
     }
 }

@@ -61,6 +61,9 @@ withPipeline(type, product, component) {
   env.IDAM_S2S_AUTH_URL = "${internalUrl('rpe-service-auth-provider', 'aat')}"
   env.IDAM_API_URL = "https://idam-api.aat.platform.hmcts.net"
   env.PACT_BROKER_URL = "https://pact-broker.platform.hmcts.net"
+  // Runs the legal rep task list smoke test. Set it to "true" once make-a-claim-legal-rep-task-list is on in
+  // LaunchDarkly for the solicitor test user.
+  env.LEGAL_REP_TASK_LIST_ENABLED = "false"
   loadVaultSecrets(secrets)
   enableDbMigration('pcs')
 
