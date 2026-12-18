@@ -113,6 +113,9 @@ export class ActionCMRegistry {
     ['errorValidationRecordWarrantReturn', new ErrorValidationAction()],
     ['validateFullPartyDetails', new CaseManagementAction()],
     ['confirmRemoveParty', new CaseManagementAction()],
+    ['verifySavedDraftOrderDetails', new CaseManagementAction()],
+    ['makeAnOrderDetailsProvided', new CaseManagementAction()],
+    ['verifyPreviewSectionNumberedList', new CaseManagementAction()],
     ['validateEnterBreathingSpacePage', new CaseManagementAction()],
     ['selectBreathingSpaceType', new CaseManagementAction()],
     ['validateEnterBreathingSpacePage', new CaseManagementAction()],
@@ -129,6 +132,12 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['makeAnOrderRecitalSection', new CaseManagementAction()],
+    ['makeAnOrderApplicationsSection', new CaseManagementAction()],
+    ['makeAnOrderClaimSection', new CaseManagementAction()],
+    ['makeAnOrderCostsSection', new CaseManagementAction()],
+    ['makeAnOrderNoticeSection', new CaseManagementAction()],
+    ['validateOrderPreview', new CaseManagementAction()],
     ['recordWarrantReturn', new CaseManagementAction()],
     ['validateEvictionDetails', new CaseManagementAction()],
     ['errorValidationRecordWarrantReturn', new ErrorValidationAction()],
@@ -144,6 +153,10 @@ export class ActionCMRegistry {
     ['confirmEnforcementDecision', new CaseManagementAction()],
     ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
     ['skipTestIfFlagOff', new LaunchDarklyAction()],
+    ['changeRecordWarrantOutcome', new CaseManagementAction()],
+    ['previousRecordWarrantOutcome', new CaseManagementAction()],
+    ['cancelRecordWarrantOutcome', new CaseManagementAction()],
+    ['confirmRecordWarrantOutcome', new CaseManagementAction()],
       ]);
 
   static getAction(actionName: string): IAction {
