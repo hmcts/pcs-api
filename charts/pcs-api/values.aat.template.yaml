@@ -7,7 +7,10 @@ java:
     CASE_TYPE_SUFFIX: "staging"
     # Own database: sharing pcs with AAT let each release pick up the other's background jobs and fail them
     PCS_DB_NAME: pcs_staging
-    # pcs-bundle-worker only reads the AAT database, so staging renders its own case bundles
+    # Payments are looked up in the staging database, so CCPay must call staging back, not AAT
+    PAY_CALLBACK_URL: https://pcs-api-staging.aat.platform.hmcts.net/payment-update
+    # pcs-bundle-worker only reads the AAT database, so staging queues and renders its own case bundles
+    CASE_BUNDLE_ENABLED: "true"
     CASE_BUNDLE_WORKER_ENABLED: "true"
     LAUNCHDARKLY_ENV: "staging"
     SDP_EXPORT_ENABLED: true
