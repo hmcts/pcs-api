@@ -147,9 +147,18 @@ public class CaseFlagService {
             return;
         }
 
-        createReviewCaseFlagRequestTask(caseReference, getRequestedFlagNames(reasonableAdjustmentDetails));
+        List<CasePartyFlagEntity> existingExternalReasonableAdjustments = partyEntity.getDefendantFlags().stream()
+            .filter(flag -> FlagVisibility.EXTERNAL == toFlagVisibility(flag.getVisibility()))
+            .filter(CaseFlagService::isReasonableAdjustmentFlag)
+            .toList();
 
-        List<String> activeFlags = reasonableAdjustmentDetails.stream()
+        List<ListValue<FlagDetail>> changedReasonableAdjustments = reasonableAdjustmentDetails.stream()
+            .filter(detail -> !isUnchangedExternalFlag(detail, existingExternalReasonableAdjustments))
+            .toList();
+
+        createReviewCaseFlagRequestTask(caseReference, getRequestedFlagNames(changedReasonableAdjustments));
+
+        List<String> activeFlags = changedReasonableAdjustments.stream()
             .map(ListValue::getValue)
             .filter(CaseFlagService::isCaseFlagActive)
             .map(FlagDetail::getName)
@@ -161,20 +170,25 @@ public class CaseFlagService {
             camundaService.createTask(caseReference, TaskType.REVIEW_CASE_FLAG, taskDescription);
         }
 
+        if (changedReasonableAdjustments.isEmpty()) {
+            return;
+        }
+
         Flags reasonableAdjustmentFlags = Flags.builder()
             .visibility(incomingFlags.getVisibility())
-            .details(reasonableAdjustmentDetails)
+            .details(changedReasonableAdjustments)
             .build();
 
         Map<String, FlagRefDataEntity> flagRefDataByCode = new HashMap<>();
         List<CasePartyFlagEntity> casePartyFlags = mergeFlagDetails(
             reasonableAdjustmentFlags, FlagVisibility.EXTERNAL, () -> newPartyFlag(partyEntity),
-            RefDataPolicy.CREATE_IF_ABSENT, List.of(), flagRefDataByCode
+            RefDataPolicy.CREATE_IF_ABSENT, existingExternalReasonableAdjustments, flagRefDataByCode
         );
         flagRefDataRepository.saveAll(flagRefDataByCode.values());
 
-        partyEntity.getDefendantFlags().removeIf(CaseFlagService::isReasonableAdjustmentFlag);
-        partyEntity.getDefendantFlags().addAll(casePartyFlags);
+        casePartyFlags.stream()
+            .filter(flag -> partyEntity.getDefendantFlags().stream().noneMatch(existing -> existing == flag))
+            .forEach(partyEntity.getDefendantFlags()::add);
     }
 
     public void mergePartyFlags(List<ListValue<Party>> incomingParties, Set<PartyEntity> existingParties) {
@@ -200,6 +214,25 @@ public class CaseFlagService {
         String taskDescription = taskDescriptionService
             .createReviewCaseFlagRequestDescription(caseReference, requestedFlags);
         camundaService.createTask(caseReference, TaskType.REVIEW_CASE_FLAG_REQUEST, taskDescription);
+    }
+
+    private static boolean isUnchangedExternalFlag(ListValue<FlagDetail> incoming,
+                                                   List<CasePartyFlagEntity> existingExternalFlags) {
+        FlagDetail incomingFlag = incoming.getValue();
+        if (incoming.getId() == null || incoming.getId().isBlank() || incomingFlag == null) {
+            return false;
+        }
+
+        UUID incomingId;
+        try {
+            incomingId = UUID.fromString(incoming.getId());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+
+        return existingExternalFlags.stream()
+            .anyMatch(existing -> incomingId.equals(existing.getId())
+                && Objects.equals(incomingFlag.getStatus(), existing.getDefaultStatus()));
     }
 
     private static List<String> getRequestedFlagNames(List<ListValue<FlagDetail>> details) {
