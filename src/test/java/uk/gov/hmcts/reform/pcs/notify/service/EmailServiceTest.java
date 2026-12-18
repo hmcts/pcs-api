@@ -16,8 +16,10 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.exception.EmailServiceException;
+import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationResponse;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -228,6 +230,33 @@ class EmailServiceTest {
                 "Test English subject / Test Welsh subject"
             )
         );
+    }
+
+    @Test
+    void shouldRecordTheRenderedTemplateAndEnforcementApplicationWhenGiven() throws IOException {
+        // Given
+        NotificationRecipient recipient = mock(NotificationRecipient.class);
+        EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder().build();
+        EmailNotificationResponse expectedResponse = new EmailNotificationResponse();
+        stubPebbleTemplate("rendered");
+        when(notificationService.sendEmail(eq(recipient), eq(EmailTemplate.GENERIC_PRE_RENDERED_CONTENT),
+                                           eq(ENFORCEMENT), any(TemplatePersonalisation.class),
+                                           eq("cy/test/template/path"), eq(enfApplication)))
+            .thenReturn(expectedResponse);
+
+        // When
+        EmailNotificationResponse response = underTest.sendEmail(
+            recipient,
+            TestEmailTemplate.TEST_TEMPLATE,
+            EmailTemplateLanguage.WELSH,
+            mock(TemplatePersonalisation.class),
+            ENFORCEMENT,
+            enfApplication
+        );
+
+        // Then
+        assertThat(response).isSameAs(expectedResponse);
+        verify(emailPebbleEngine).getTemplate("notify/cy/test/template/path");
     }
 
     private PebbleTemplate stubPebbleTemplate(String renderedContent) throws IOException {

@@ -20,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -103,6 +105,28 @@ class SavingPageBuilderTest {
         inOrder.verify(pageMidEvent).handle(caseDetails, caseDetailsBefore);
         inOrder.verify(draftCaseDataService).patchUnsubmittedEventData(CASE_REFERENCE, caseData, eventId);
         assertThat(response).isEqualTo(pageMidEventResponse);
+    }
+
+    @Test
+    void shouldNotifyDraftSavedListenersAfterSavingUnsubmittedCaseData() {
+        // Given
+        DraftSavedListener listener = mock(DraftSavedListener.class);
+        underTest = new SavingPageBuilder(draftCaseDataService, eventBuilder, eventId, List.of(listener));
+        underTest.page(TEST_PAGE_ID);
+
+        PCSCase caseData = mock(PCSCase.class);
+        CaseDetails<PCSCase, State> caseDetails = CaseDetails.<PCSCase, State>builder()
+            .id(CASE_REFERENCE)
+            .data(caseData)
+            .build();
+
+        // When
+        getMidEventHandler().handle(caseDetails, new CaseDetails<>());
+
+        // Then
+        InOrder inOrder = Mockito.inOrder(draftCaseDataService, listener);
+        inOrder.verify(draftCaseDataService).patchUnsubmittedEventData(CASE_REFERENCE, caseData, eventId);
+        inOrder.verify(listener).onDraftSaved(CASE_REFERENCE);
     }
 
     private MidEvent<PCSCase, State> getMidEventHandler() {

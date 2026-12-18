@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
@@ -506,6 +507,22 @@ public class NotificationService {
         ClaimEntity claim,
         PartyEntity party
     ) {
+        return scheduleEmailNotification(emailRequest, pcsCase, claim, party, null);
+    }
+
+    /**
+     * As {@link #scheduleEmailNotification(EmailNotificationRequest, PcsCaseEntity, ClaimEntity, PartyEntity)},
+     * also recording the enforcement application the email is about.
+     *
+     * @param enfApplication the associated enforcement application, or null if the email is not about one
+     */
+    public EmailNotificationResponse scheduleEmailNotification(
+        EmailNotificationRequest emailRequest,
+        PcsCaseEntity pcsCase,
+        ClaimEntity claim,
+        PartyEntity party,
+        EnforcementApplicationEntity enfApplication
+    ) {
         String taskId = UUID.randomUUID().toString();
 
         CaseNotification caseNotification = createCaseNotification(
@@ -513,7 +530,8 @@ public class NotificationService {
             taskId,
             pcsCase,
             claim,
-            party
+            party,
+            enfApplication
         );
 
         SendEmailTaskData taskData = new SendEmailTaskData(
@@ -601,6 +619,7 @@ public class NotificationService {
      * @param pcsCase the associated case entity
      * @param claim the associated claim entity
      * @param party the associated party entity
+     * @param enfApplication the associated enforcement application, or null
      * @return the saved CaseNotification object
      * @throws NotificationException if an error occurs while saving the notification
      */
@@ -609,12 +628,15 @@ public class NotificationService {
         String taskId,
         PcsCaseEntity pcsCase,
         ClaimEntity claim,
-        PartyEntity party
+        PartyEntity party,
+        EnforcementApplicationEntity enfApplication
     ) {
         CaseNotification toSaveNotification = new CaseNotification();
         toSaveNotification.setPcsCase(pcsCase);
         toSaveNotification.setClaim(claim);
         toSaveNotification.setPartyId(party);
+        toSaveNotification.setEnfApplication(enfApplication);
+        toSaveNotification.setTemplate(request.getTemplateKey());
         toSaveNotification.setClaimType(request.getClaimType());
         toSaveNotification.setStatus(NotificationStatus.PENDING_SCHEDULE);
         toSaveNotification.setType(NotificationType.EMAIL);
@@ -742,6 +764,24 @@ public class NotificationService {
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
     ) {
+        return sendEmail(recipient, template, claimType, personalisation, template.getTemplateKey(), null);
+    }
+
+    /**
+     * As {@link #sendEmail(NotificationRecipient, EmailTemplate, NotificationClaimType, TemplatePersonalisation)},
+     * recording {@code templateKey} as the notification's template (for an email rendered in pcs-api, the template
+     * it was rendered from rather than the generic Notify one) and the enforcement application it is about.
+     *
+     * @param enfApplication the enforcement application the email is about, or null
+     */
+    public EmailNotificationResponse sendEmail(
+        NotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType,
+        TemplatePersonalisation personalisation,
+        String templateKey,
+        EnforcementApplicationEntity enfApplication
+    ) {
         if (recipient.email() == null || recipient.email().isBlank()) {
             log.info("Skipping email notification because recipient email is blank");
             return null;
@@ -755,16 +795,20 @@ public class NotificationService {
             return null;
         }
 
+        EmailNotificationRequest request = buildRequest(
+            template,
+            recipient.email(),
+            claimType,
+            personalisation
+        );
+        request.setTemplateKey(templateKey);
+
         return scheduleEmailNotification(
-            buildRequest(
-                template,
-                recipient.email(),
-                claimType,
-                personalisation
-            ),
+            request,
             recipient.pcsCase(),
             recipient.claim(),
-            recipient.party()
+            recipient.party(),
+            enfApplication
         );
     }
 
@@ -787,6 +831,7 @@ public class NotificationService {
             .emailAddress(email)
             .personalisation(fields)
             .claimType(claimType)
+            .templateKey(template.getTemplateKey())
             .build();
     }
 

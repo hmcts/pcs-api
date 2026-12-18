@@ -18,4 +18,5 @@ public class EmailNotificationRequest {
     private String reference;
     private String emailReplyToId;
     private NotificationClaimType claimType;
+    private String templateKey;
 }

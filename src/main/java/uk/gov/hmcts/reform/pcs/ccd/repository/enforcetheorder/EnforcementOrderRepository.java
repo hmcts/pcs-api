@@ -94,4 +94,52 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementApp
     );
 
     int deleteByState(@Param("state") EnforcementState state);
+
+    /**
+     * Applications awaiting submission that are due a draft reminder. Counted as the deletion job counts it
+     * ({@link #updateStateForExpiredUnsubmittedDrafts}): from the application's own draft's last save, or the
+     * application's {@code lastModifiedAt} if it has no draft. Last saved before {@code remindIfSavedBefore}, not yet
+     * old enough to have been discarded, and not reminded since.
+     */
+    @Query("""
+        select application.id from EnforcementApplicationEntity application
+        left join application.draftCaseData draft
+        where application.state = :awaitingState
+          and coalesce(draft.lastModifiedAt, application.lastModifiedAt) < :remindIfSavedBefore
+          and coalesce(draft.lastModifiedAt, application.lastModifiedAt) >= :deletedIfSavedBefore
+          and (application.draftReminderSentAt is null
+               or application.draftReminderSentAt < coalesce(draft.lastModifiedAt, application.lastModifiedAt))
+        """)
+    List<UUID> findIdsOfAwaitingApplicationsDueDraftReminder(
+        @Param("awaitingState") EnforcementState awaitingState,
+        @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+        @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
+    );
+
+    /**
+     * Submitted applications not yet paid for that are due a draft reminder. Counted as the deletion job counts it
+     * ({@link #updateStateForExpiredSubmittedDrafts}), from the application's own {@code lastModifiedAt}, which is
+     * set when it is submitted.
+     */
+    @Query("""
+        select application.id from EnforcementApplicationEntity application
+        where application.state = :pendingState
+          and application.lastModifiedAt < :remindIfSavedBefore
+          and application.lastModifiedAt >= :deletedIfSavedBefore
+          and (application.draftReminderSentAt is null
+               or application.draftReminderSentAt < application.lastModifiedAt)
+        """)
+    List<UUID> findIdsOfSubmittedApplicationsDueDraftReminder(
+        @Param("pendingState") EnforcementState pendingState,
+        @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+        @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
+    );
+
+    /**
+     * Records that the draft reminder was sent. A bulk update, so {@code lastModifiedAt} is not changed: for a
+     * submitted application that would restart the deletion clock.
+     */
+    @Modifying
+    @Query("update EnforcementApplicationEntity e set e.draftReminderSentAt = :sentAt where e.id = :id")
+    int markDraftReminderSent(@Param("id") UUID id, @Param("sentAt") Instant sentAt);
 }

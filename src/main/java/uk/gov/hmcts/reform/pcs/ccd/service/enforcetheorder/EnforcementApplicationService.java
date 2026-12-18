@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -18,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.Comparator;
 import java.util.Set;
@@ -36,6 +39,7 @@ public class EnforcementApplicationService {
     private final PcsCaseService pcsCaseService;
     private final DraftCaseDataService draftCaseDataService;
     private final EnforcementTypeStrategyFactory strategyFactory;
+    private final SecurityContextService securityContextService;
 
     @Transactional
     public void createEnforcementApplication(long caseReference) {
@@ -164,6 +168,8 @@ public class EnforcementApplicationService {
                 .process(enfEntity, enforcementOrder);
         enfEntity.setRank(nextRankForType(pcsCaseEntity, enfEntity));
 
+        recordLastSavedBy(enfEntity);
+
         DraftCaseDataEntity draftCaseData = enfEntity.getDraftCaseData();
         if (draftCaseData != null) {
             enfEntity.setDraftCaseData(null);
@@ -191,6 +197,35 @@ public class EnforcementApplicationService {
         DraftCaseDataEntity draftCaseDataEntity = enfEntity.getDraftCaseData();
         return draftCaseDataEntity == null
                 ? null : draftCaseDataService.parseCaseDataJson(draftCaseDataEntity.getCaseData());
+    }
+
+    /**
+     * Records who has just saved the case's draft enforcement application, so the draft reminder goes to them.
+     * The time until the draft is deleted is counted from the draft itself (HDPI-9684), so it is not changed here,
+     * and saving again as the same user writes nothing. Does nothing until the application has been created, when
+     * the enforcement type is chosen.
+     *
+     * <p>Runs in its own transaction, so a failure here cannot roll back work done by whatever called it.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordDraftSaved(long caseReference) {
+        enforcementOrderRepository
+            .findFirstByPcsCaseCaseReferenceAndState(caseReference, AWAITING_SUBMISSION_TO_HMCTS)
+            .ifPresent(enfEntity -> {
+                recordLastSavedBy(enfEntity);
+                enforcementOrderRepository.save(enfEntity);
+            });
+    }
+
+    private void recordLastSavedBy(EnforcementApplicationEntity enfEntity) {
+        UserInfo user = securityContextService.getCurrentUserDetails();
+        if (user == null) {
+            return;
+        }
+        enfEntity.setLastSavedByUserId(securityContextService.toUserId(user.getUid()));
+        enfEntity.setLastSavedByEmail(user.getSub());
+        enfEntity.setLastSavedByFirstName(user.getGivenName());
+        enfEntity.setLastSavedByLastName(user.getFamilyName());
     }
 
     private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {

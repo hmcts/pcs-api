@@ -5,9 +5,11 @@ import io.pebbletemplates.pebble.template.PebbleTemplate;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.exception.EmailServiceException;
+import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationResponse;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -48,23 +50,53 @@ public class EmailService {
                           TemplatePersonalisation templatePersonalisation,
                           NotificationClaimType notificationType) {
 
+        notificationService.sendEmail(
+            recipient,
+            EmailTemplate.GENERIC_PRE_RENDERED_CONTENT,
+            notificationType,
+            render(pebbleEmailTemplate, templateLanguage, templatePersonalisation)
+        );
+
+    }
+
+    /**
+     * As {@link #sendEmail(NotificationRecipient, PebbleEmailTemplate, EmailTemplateLanguage, TemplatePersonalisation,
+     * NotificationClaimType)}, also recording against the notification which Pebble template it was rendered from
+     * (for example {@code cy/enforcement/draft-reminder/warrant}) and the enforcement application it is about.
+     *
+     * @param enfApplication the enforcement application the email is about, or null
+     * @return the scheduled notification, or null if the email was not sent (for example, no recipient email)
+     */
+    public EmailNotificationResponse sendEmail(NotificationRecipient recipient,
+                                               PebbleEmailTemplate pebbleEmailTemplate,
+                                               EmailTemplateLanguage templateLanguage,
+                                               TemplatePersonalisation templatePersonalisation,
+                                               NotificationClaimType notificationType,
+                                               EnforcementApplicationEntity enfApplication) {
+
+        return notificationService.sendEmail(
+            recipient,
+            EmailTemplate.GENERIC_PRE_RENDERED_CONTENT,
+            notificationType,
+            render(pebbleEmailTemplate, templateLanguage, templatePersonalisation),
+            "%s/%s".formatted(templateLanguage.getFolderName(), pebbleEmailTemplate.getBodyTemplatePath()),
+            enfApplication
+        );
+    }
+
+    private PreRenderedPersonalisation render(PebbleEmailTemplate pebbleEmailTemplate,
+                                              EmailTemplateLanguage templateLanguage,
+                                              TemplatePersonalisation templatePersonalisation) {
+
         String fullTemplatePath = "notify/%s/%s"
             .formatted(templateLanguage.getFolderName(), pebbleEmailTemplate.getBodyTemplatePath());
 
         String emailContent = renderTemplate(fullTemplatePath, templatePersonalisation.toMap());
 
-        PreRenderedPersonalisation personalisation = PreRenderedPersonalisation.builder()
+        return PreRenderedPersonalisation.builder()
             .subject(getEmailSubject(pebbleEmailTemplate, templateLanguage))
             .emailContent(emailContent)
             .build();
-
-        notificationService.sendEmail(
-            recipient,
-            EmailTemplate.GENERIC_PRE_RENDERED_CONTENT,
-            notificationType,
-            personalisation
-        );
-
     }
 
     private String renderTemplate(String templateName, Map<String, Object> context) {
