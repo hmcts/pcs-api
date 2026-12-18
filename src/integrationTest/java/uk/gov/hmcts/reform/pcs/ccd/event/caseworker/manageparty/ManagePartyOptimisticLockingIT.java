@@ -315,7 +315,7 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
             }
 
             new ResourceDatabasePopulator(new ClassPathResource(
-                "db/migration/V069__party_optimistic_locking.sql")).execute(dataSource);
+                    "db/migration/V084__party_optimistic_locking.sql")).execute(dataSource);
 
             assertThat(stored(firstDefendant).getVersion()).isZero();
             assertThat(stored(secondDefendant).getVersion()).isEqualTo(7);
