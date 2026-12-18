@@ -1837,7 +1837,8 @@ private formatDisplayDate(entered: string): string {
     };
   }
 
-  // includeAddressLine2: pages that show every address line (e.g. Add bailiff note uses formatCaseTitleAddress).
+  // includeAddressLine2: pcs-frontend event pages whose case title uses formatCaseTitleAddress (every address line):
+  // Add bailiff note and Record warrant return (pcs-frontend 65c96077b, HDPI-7593).
   private async validateCaseDetails(payLoadInput: any, includeAddressLine2 = false) {
     const payLoad = payLoadInput as Record<string, any>;
     const addressLines = includeAddressLine2 && addressInfo.addressLine2
@@ -1996,7 +1997,7 @@ private formatDisplayDate(entered: string): string {
   private async confirmRecordWarrantOutcome(confirm: actionRecord): Promise<void> {
     await performValidation('mainHeader', `${confirmRecordWarrantOutcome.outcomeRecordedAsHeaderDynamic} ${confirm.returnName}`);
     await performValidation('text', { elementType: 'inlineText', text: confirmRecordWarrantOutcome.recordWarrantReturnCaption });
-    await this.validateCaseDetails(confirm.submitPayload);
+    await this.validateCaseDetails(confirm.submitPayload, true);
     await performValidation('text', { elementType: 'paragraph', text: `${confirmRecordWarrantOutcome.caseNumberParagraphDynamic} ${caseInfo.fid}` });
     await performAction('clickButton', confirmRecordWarrantOutcome.closeAndReturnToCaseSummaryButton);
   }
