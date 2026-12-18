@@ -31,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenRoleAccess;
@@ -52,9 +53,12 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.NotificationsTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RiskAssessmentClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RiskAssessmentInternalAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
+import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
@@ -68,10 +72,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.documentremoval.DocumentRemovalDetails
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
-import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageAction;
-import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageCategory;
-import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageRecipient;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.CitizenGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GeneralApplication;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
@@ -88,6 +88,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocumentUploadDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.maintenance.ReindexCasesDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageAction;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageRecipient;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
@@ -114,13 +117,13 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.ccd.sdk.type.FieldType.CasePaymentHistoryViewer;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Collection;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.FixedList;
+import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.MultiSelectList;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
-import static uk.gov.hmcts.ccd.sdk.type.FieldType.CasePaymentHistoryViewer;
-import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 
 /**
  * The main domain model representing a possessions case.
@@ -190,7 +193,7 @@ public class PCSCase {
     private VerticalYesNo multipleRepresentedParties;
 
     @CCD(
-        access = {DefendantAccess.class, InternalUserAccess.class}
+        access = {DefendantAccess.class, BailiffAccess.class, CaseworkerAccess.class, InternalUserAccess.class}
     )
     @External
     private AddressUK propertyAddress;
@@ -1189,6 +1192,17 @@ public class PCSCase {
     @CCD(searchable = false, access = {JudicialReadAccess.class})
     private String judicialNotesMarkdown;
 
+    @CCD(searchable = false, access = {RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class})
+    private String riskAssessmentMarkdown;
+
+    @CCD(
+        label = "${riskAssessmentMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class}
+    )
+    private String riskAssessmentMarkdownLabel;
+
     @CCD(
         label = "Draft order",
         hint = "Set out the order you want the judge to make, as the numbered paragraphs that follow "
@@ -1377,9 +1391,9 @@ public class PCSCase {
 
     @CCD(
         searchable = false,
-        access = {BailiffAccess.class}
+        access = {BailiffAccess.class, CaseworkerAccess.class}
     )
-    private EnforcementEventShowConditions enfShowConditions;
+    private EnforcementShowConditions enfShowConditions;
 
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
     private YesOrNo hasDraftResponse;

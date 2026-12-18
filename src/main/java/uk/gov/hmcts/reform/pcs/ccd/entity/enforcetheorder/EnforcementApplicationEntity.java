@@ -25,6 +25,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.BailiffNoteEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
@@ -107,6 +108,11 @@ public class EnforcementApplicationEntity {
     @JsonManagedReference
     private List<DocumentEntity> documents = new ArrayList<>();
 
+    @OneToMany(mappedBy = "enforcementApplication", fetch = LAZY, cascade = ALL)
+    @Builder.Default
+    @JsonManagedReference
+    private List<BailiffNoteEntity> bailiffNotes = new ArrayList<>();
+
     public void addDocuments(List<DocumentEntity> documents) {
         for (DocumentEntity document : documents) {
             document.setEnfApplication(this);
@@ -123,4 +129,10 @@ public class EnforcementApplicationEntity {
             this.selectedDefendants.add(selectedDefendant);
         }
     }
+
+    public void addBailiffNote(BailiffNoteEntity bailiffNote) {
+        bailiffNotes.add(bailiffNote);
+        bailiffNote.setEnforcementApplication(this);
+    }
+
 }
