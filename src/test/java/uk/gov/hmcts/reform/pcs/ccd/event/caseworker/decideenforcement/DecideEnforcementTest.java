@@ -334,7 +334,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder().build();
             WarrantEntity warrantEntity = WarrantEntity.builder().enfApplication(enforcementOrder).build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
 
@@ -376,7 +376,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder().build();
             WritEntity writEntity = WritEntity.builder().enfApplication(enforcementOrder).build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
 
@@ -413,7 +413,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder().build();
             WarrantEntity warrantEntity = WarrantEntity.builder().enfApplication(enforcementOrder).build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
 
@@ -449,7 +449,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder().build();
             WritEntity writEntity = WritEntity.builder().enfApplication(enforcementOrder).build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
 
