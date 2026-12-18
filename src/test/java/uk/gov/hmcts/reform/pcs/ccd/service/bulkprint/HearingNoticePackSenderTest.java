@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.when;
 class HearingNoticePackSenderTest {
 
     private static final UUID CASE_ID = UUID.randomUUID();
+    private static final long CASE_REFERENCE = 1234567890123456L;
 
     @Mock
     private PackRecipientResolver packRecipientResolver;
@@ -36,7 +38,7 @@ class HearingNoticePackSenderTest {
 
     private HearingNoticePackSender underTest;
 
-    private final PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(1234567890123456L).build();
+    private final PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
     private final PartyEntity recipient = PartyEntity.builder().id(UUID.randomUUID()).build();
     private final DocumentEntity gaForm = DocumentEntity.builder().id(UUID.randomUUID()).build();
     private final AddressUK address = AddressUK.builder().addressLine1("1 High Street").build();
@@ -86,5 +88,66 @@ class HearingNoticePackSenderTest {
         underTest.sendHearingNoticePacks(CASE_ID);
 
         verify(accessCodeActivityLogService).recordPackFailed(eq(pcsCase), eq(recipient), any(PackDetails.class));
+    }
+
+    @Nested
+    @DisplayName("HMC Hearing Notice Tests")
+    class HmcHearing {
+
+        private final DocumentEntity notice = DocumentEntity.builder().id(UUID.randomUUID()).build();
+        private final ResolvedRecipient resolved = new ResolvedRecipient(pcsCase, recipient,
+            LetterType.HEARING_NOTICE_PACK, List.of(notice), "Lisa Friend", address);
+
+        @Test
+        void shouldDoNothingWhenNoNoticeIsDueToBePosted() {
+            when(packRecipientResolver.resolveHmcHearingNoticeRecipients(CASE_ID)).thenReturn(List.of());
+            when(packRecipientResolver.resolveHmcHearingNoticeRecipients(CASE_REFERENCE)).thenReturn(List.of());
+
+            underTest.sendHmcHearingNoticePacks(CASE_ID);
+            underTest.sendHmcHearingNoticePacks(CASE_REFERENCE);
+
+            verifyNoInteractions(bulkPrintService, accessCodeActivityLogService);
+        }
+
+        @Test
+        void shouldPostEachRecipientFoundByCaseIdAndRecordTheSend() {
+            when(packRecipientResolver.resolveHmcHearingNoticeRecipients(CASE_ID)).thenReturn(List.of(resolved));
+            SentLetter sentLetter = new SentLetter(UUID.randomUUID(), "Lisa Friend", List.of("1 High Street"));
+            when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any())).thenReturn(sentLetter);
+
+            underTest.sendHmcHearingNoticePacks(CASE_ID);
+
+            verify(bulkPrintService).sendPack(pcsCase, recipient, LetterType.HEARING_NOTICE_PACK, "Lisa Friend",
+                address, List.of(notice));
+            verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class),
+                eq(sentLetter));
+        }
+
+        @Test
+        void shouldPostEachRecipientFoundByCaseReferenceAndRecordTheSend() {
+            when(packRecipientResolver.resolveHmcHearingNoticeRecipients(CASE_REFERENCE))
+                .thenReturn(List.of(resolved));
+            SentLetter sentLetter = new SentLetter(UUID.randomUUID(), "Lisa Friend", List.of("1 High Street"));
+            when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any())).thenReturn(sentLetter);
+
+            underTest.sendHmcHearingNoticePacks(CASE_REFERENCE);
+
+            verify(bulkPrintService).sendPack(pcsCase, recipient, LetterType.HEARING_NOTICE_PACK, "Lisa Friend",
+                address, List.of(notice));
+            verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class),
+                eq(sentLetter));
+        }
+
+        @Test
+        void shouldRecordAFailedSendWithoutThrowing() {
+            when(packRecipientResolver.resolveHmcHearingNoticeRecipients(CASE_REFERENCE))
+                .thenReturn(List.of(resolved));
+            when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new MissingPostalAddressException("no address"));
+
+            underTest.sendHmcHearingNoticePacks(CASE_REFERENCE);
+
+            verify(accessCodeActivityLogService).recordPackFailed(eq(pcsCase), eq(recipient), any(PackDetails.class));
+        }
     }
 }

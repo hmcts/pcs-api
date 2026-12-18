@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
@@ -26,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData.HearingDay;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.MissingHearingDataException;
@@ -51,8 +53,10 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -75,6 +79,8 @@ class HmcHearingNoticeTaskComponentTest {
     @Mock
     private ClaimActivityLogService claimActivityLogService;
     @Mock
+    private HearingNoticePackSender hearingNoticePackSender;
+    @Mock
     private FeatureToggleService featureToggleService;
     @Mock
     private ExecutionContext executionContext;
@@ -87,7 +93,7 @@ class HmcHearingNoticeTaskComponentTest {
 
     @BeforeEach
     void setUp() {
-        component = new HmcHearingNoticeTaskComponent(hmcHearingService, hearingNoticeService,
+        component = new HmcHearingNoticeTaskComponent(hmcHearingService, hearingNoticeService, hearingNoticePackSender,
                                                       claimActivityLogService, featureToggleService, MAX_RETRIES,
                                                       Duration.ofHours(1));
         lenient().when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
@@ -245,6 +251,43 @@ class HmcHearingNoticeTaskComponentTest {
     }
 
     @Test
+    void shouldPostTheNoticesOnceTheyAreAttached() {
+        // given
+        TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
+        givenRun(instance, 0);
+
+        // when
+        execute(instance);
+
+        // then
+        InOrder order = inOrder(hearingNoticeService, hearingNoticePackSender);
+        order.verify(hearingNoticeService).generateAndAttach(instance.getData());
+        order.verify(hearingNoticePackSender).sendHmcHearingNoticePacks(CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldStillRemoveTheTaskWhenPostingFails() {
+        // given
+        TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
+        givenRun(instance, 0);
+        doThrow(new IllegalStateException("send letter down")).when(hearingNoticePackSender)
+            .sendHmcHearingNoticePacks(CASE_REFERENCE);
+
+        // when
+        CompletionHandler<HmcHearingNoticeTaskData> result = execute(instance);
+
+        // then
+        assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+        verifyNoInteractions(claimActivityLogService);
+        ILoggingEvent error = logAppender.list.stream()
+            .filter(event -> event.getLevel() == Level.ERROR).findFirst().orElseThrow();
+        assertThat(error.getFormattedMessage())
+            .startsWith("Posting hearing notices for hearing " + HMC_HEARING_ID)
+            .contains(String.valueOf(CASE_REFERENCE), "failed");
+        assertThat(error.getThrowableProxy().getClassName()).isEqualTo(IllegalStateException.class.getName());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void shouldNotRunButTryAgainLaterWhenHmcIntegrationIsOff() {
         // given
@@ -296,6 +339,7 @@ class HmcHearingNoticeTaskComponentTest {
         // when
         // then
         assertThatThrownBy(() -> execute(instance)).isInstanceOf(MissingHearingDataException.class);
+        verify(hearingNoticePackSender, never()).sendHmcHearingNoticePacks(CASE_REFERENCE);
         assertThat(logAppender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice attempt 2 failed").contains("hearing venue"));
