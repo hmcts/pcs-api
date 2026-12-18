@@ -6,7 +6,7 @@ buildscript {
   ext {
     flywayVersion = '13.5.0'
     jackson3Version = '3.1.6'
-    serenityBddVersion = '5.4.2'
+    serenityBddVersion = '5.4.3'
     serenityPluginVersion = '5.4.2'
   }
   dependencies {
