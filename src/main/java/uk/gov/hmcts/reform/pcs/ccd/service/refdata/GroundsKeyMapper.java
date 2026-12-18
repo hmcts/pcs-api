@@ -3,10 +3,14 @@ package uk.gov.hmcts.reform.pcs.ccd.service.refdata;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static java.util.Map.entry;
 
@@ -153,6 +157,8 @@ public final class GroundsKeyMapper {
         "OTHER_ESTATE_MANAGEMENT_REASONS", "AAA3-sub-grounds-016"
     );
 
+    private static final Map<String, List<GroundRef>> GROUNDS_BY_TYPE_KEY = groundsByTypeKey();
+
     private GroundsKeyMapper() {
     }
 
@@ -225,5 +231,88 @@ public final class GroundsKeyMapper {
 
     private static Set<String> singleKey(String key) {
         return key == null ? Set.of() : Set.of(key);
+    }
+
+    /**
+     * A PCS ground as PCS saves it: its category and code.
+     */
+    public record GroundRef(ClaimGroundCategory category, String code) {
+    }
+
+    /**
+     * Reads a saved ground back from its MRD keys, the reverse of {@link #groundsTypeKey} and
+     * {@link #subGroundKeys}. Several PCS grounds can share a ground type key (the same ground on the legal rep
+     * and private landlord journeys, or the three Wales section 157 grounds under 051), so where the keys match
+     * more than one ground, only the ones in the saved ground's own category (its journey) count. Returns empty
+     * when the keys still don't point to exactly one ground, or there is no key, so the caller can fall back to
+     * the legacy category and code.
+     *
+     * @param typeKey       the saved {@code grounds_type_key}
+     * @param subGroundKeys the saved sub-ground keys; only read for a ground type whose rows are sub-grounds
+     * @param journey       the saved category, used only to choose between grounds that share a key
+     */
+    public static Optional<GroundRef> groundFor(String typeKey, Supplier<Set<String>> subGroundKeys,
+                                                ClaimGroundCategory journey) {
+        if (typeKey == null) {
+            return Optional.empty();
+        }
+        List<GroundRef> candidates = switch (typeKey) {
+            case ABSOLUTE_ANTISOCIAL_GROUND_TYPE, ESTATE_MANAGEMENT_GROUND_TYPE ->
+                groundsUnderParent(typeKey, subGroundKeys.get());
+            default -> GROUNDS_BY_TYPE_KEY.getOrDefault(typeKey, List.of());
+        };
+        List<GroundRef> matches = journey == null
+            ? candidates
+            : candidates.stream().filter(ground -> ground.category() == journey).toList();
+        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
+    }
+
+    /**
+     * Every ground that has a key of its own, for checking that each one reads back as itself.
+     */
+    static List<GroundRef> groundsWithKeys() {
+        List<GroundRef> grounds = new ArrayList<>();
+        GROUNDS_BY_TYPE_KEY.values().forEach(grounds::addAll);
+        ANTISOCIAL_CONDITION_SUB_GROUNDS.keySet()
+            .forEach(code -> grounds.add(new GroundRef(ClaimGroundCategory.SECURE_OR_FLEXIBLE_ANTISOCIAL, code)));
+        ESTATE_MANAGEMENT_SUB_GROUNDS.keySet().forEach(code -> {
+            grounds.add(new GroundRef(ClaimGroundCategory.WALES_SECURE_ESTATE_MANAGEMENT, code));
+            grounds.add(new GroundRef(ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT, code));
+        });
+        return grounds;
+    }
+
+    // A section 84A condition or estate management ground row carries its parent's type key, so its sub-ground
+    // says which one it is. An estate management row with no sub-ground is the section 160 ground itself.
+    private static List<GroundRef> groundsUnderParent(String typeKey, Set<String> subGroundKeys) {
+        Set<String> keys = subGroundKeys == null ? Set.of() : subGroundKeys;
+        if (keys.isEmpty()) {
+            return ESTATE_MANAGEMENT_GROUND_TYPE.equals(typeKey)
+                ? GROUNDS_BY_TYPE_KEY.getOrDefault(typeKey, List.of()) : List.of();
+        }
+        if (keys.size() > 1) {
+            return List.of();
+        }
+        String subGroundKey = keys.iterator().next();
+        boolean antisocial = ABSOLUTE_ANTISOCIAL_GROUND_TYPE.equals(typeKey);
+        Map<String, String> subGrounds = antisocial ? ANTISOCIAL_CONDITION_SUB_GROUNDS : ESTATE_MANAGEMENT_SUB_GROUNDS;
+        List<ClaimGroundCategory> categories = antisocial
+            ? List.of(ClaimGroundCategory.SECURE_OR_FLEXIBLE_ANTISOCIAL)
+            : List.of(ClaimGroundCategory.WALES_SECURE_ESTATE_MANAGEMENT,
+                      ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT);
+        return subGrounds.entrySet().stream()
+            .filter(entry -> entry.getValue().equals(subGroundKey))
+            .flatMap(entry -> categories.stream().map(category -> new GroundRef(category, entry.getKey())))
+            .toList();
+    }
+
+    private static Map<String, List<GroundRef>> groundsByTypeKey() {
+        Map<String, List<GroundRef>> byKey = new HashMap<>();
+        TYPE_KEYS.forEach((ground, key) -> {
+            String[] categoryAndCode = ground.split("\\|");
+            byKey.computeIfAbsent(key, k -> new ArrayList<>())
+                .add(new GroundRef(ClaimGroundCategory.valueOf(categoryAndCode[0]), categoryAndCode[1]));
+        });
+        return byKey;
     }
 }

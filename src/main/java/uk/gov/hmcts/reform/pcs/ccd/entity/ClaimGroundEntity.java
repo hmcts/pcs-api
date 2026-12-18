@@ -20,9 +20,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.UpdateTimestamp;
+import uk.gov.hmcts.reform.pcs.ccd.service.refdata.GroundsKeyMapper;
+import uk.gov.hmcts.reform.pcs.ccd.service.refdata.GroundsKeyMapper.GroundRef;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -68,6 +71,26 @@ public class ClaimGroundEntity {
     @UpdateTimestamp
     private LocalDateTime lastModified;
 
+    /**
+     * The ground's category, read from its MRD keys where they point to one PCS ground. Falls back to the legacy
+     * {@code category} column when there is no key (older claims not yet backfilled, grounds with no MRD key) or
+     * the key is shared by several grounds, such as the three Wales section 157 grounds.
+     */
+    public ClaimGroundCategory getCategory() {
+        return groundFromKeys().map(GroundRef::category).orElse(category);
+    }
+
+    /**
+     * The ground's code, read from its MRD keys where they point to one PCS ground. Falls back to the legacy
+     * {@code code} column in the same cases as {@link #getCategory()}.
+     */
+    public String getCode() {
+        return groundFromKeys().map(GroundRef::code).orElse(code);
+    }
+
+    private Optional<GroundRef> groundFromKeys() {
+        return GroundsKeyMapper.groundFor(groundsTypeKey, () -> groundsSubtypeKeys, category);
+    }
 }
 
 
