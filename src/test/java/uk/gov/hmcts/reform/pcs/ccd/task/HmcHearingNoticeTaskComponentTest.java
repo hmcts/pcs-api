@@ -49,7 +49,7 @@ class HmcHearingNoticeTaskComponentTest {
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String CASE_REF = String.valueOf(CASE_REFERENCE);
     private static final String HMC_HEARING_ID = "2000000123";
-    private static final String TASK_ID = HMC_HEARING_ID + "-v2";
+    private static final String TASK_ID = HMC_HEARING_ID;
     private static final LocalDateTime START = LocalDateTime.of(2027, 1, 11, 10, 0);
 
     @Mock
@@ -184,7 +184,7 @@ class HmcHearingNoticeTaskComponentTest {
     }
 
     @Test
-    void shouldRemoveTheTaskOnARetryWithoutANoticeWhenTheRequestHasANewerVersion() {
+    void shouldTakeTheNewerRequestVersionOnARetryAsTheFirstNotice() {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 1);
@@ -197,9 +197,9 @@ class HmcHearingNoticeTaskComponentTest {
         // then
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .startsWith("Hearing notice task " + TASK_ID + " removed without a notice")
-            .contains("request version 3, not 2"));
-        assertThat(logMessages()).noneMatch(message -> message.contains("notice data is ready"));
+            .startsWith("Hearing notice task " + TASK_ID + " ran")
+            .contains("request version 3", "notice data is ready"));
+        assertThat(logMessages()).noneMatch(message -> message.contains("removed without a notice"));
     }
 
     @Test

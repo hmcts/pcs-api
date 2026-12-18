@@ -102,17 +102,17 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         scheduler.schedule(hearing);
 
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
-        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003-v2");
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003");
         assertThat(dataOf(task)).isEqualTo(hearing);
     }
 
     @Test
-    @DisplayName("a request version gets one task, however often it is scheduled")
-    void sameVersionIsScheduledOnce() {
+    @DisplayName("a hearing gets one task, however often it is scheduled")
+    void sameHearingIsScheduledOnce() {
         scheduler.schedule(hearing("2000000004", 1, "Standard"));
         scheduler.schedule(hearing("2000000004", 1, "Standard"));
 
-        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004-v1");
+        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004");
     }
 
     @Test
@@ -149,18 +149,20 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
 
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
         assertThat(task.getExecutionTime()).isBetween(before.minusSeconds(1), Instant.now().plusSeconds(1));
-        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000007-v1");
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000007");
         assertThat(dataOf(task)).isEqualTo(relisted);
     }
 
     @Test
-    @DisplayName("a relisted hearing gets a task for its new request version")
-    void newVersionIsScheduledAgain() {
+    @DisplayName("an amended request updates the hearing's waiting task, and an older one does not")
+    void newVersionUpdatesTheWaitingTask() {
         scheduler.schedule(hearing("2000000005", 1, "Standard"));
         scheduler.schedule(hearing("2000000005", 2, "Standard"));
+        scheduler.schedule(hearing("2000000005", 1, "Urgent"));
 
-        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId())
-            .containsExactlyInAnyOrder("2000000005-v1", "2000000005-v2");
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000005");
+        assertThat(dataOf(task)).isEqualTo(hearing("2000000005", 2, "Standard"));
     }
 
     @Test
