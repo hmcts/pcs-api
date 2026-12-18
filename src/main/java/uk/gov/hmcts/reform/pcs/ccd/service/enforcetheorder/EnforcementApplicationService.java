@@ -5,9 +5,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
@@ -17,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
+import java.util.Comparator;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
@@ -37,23 +40,11 @@ public class EnforcementApplicationService {
     @Transactional
     public void createEnforcementApplication(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        Set<EnforcementApplicationEntity> enforcementApplications = pcsCaseEntity.getEnforcementApplications();
-        if (!CollectionUtils.isEmpty(enforcementApplications)) {
-            if (enforcementApplications.stream().anyMatch(order ->
+        Set<EnforcementApplicationEntity> enforcementOrders = pcsCaseEntity.getEnforcementApplications();
+        if (!CollectionUtils.isEmpty(enforcementOrders)
+                && enforcementOrders.stream().anyMatch(order ->
                     order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
-                return;
-            }
-
-            EnforcementApplicationEntity discardedApplication = enforcementApplications.stream()
-                    .filter(order -> order.getState() == DRAFT_DISCARDED
-                                    && order.getState() != REQUESTED_FOR_DELETION)
-                    .findFirst()
-                    .orElse(null);
-            if (discardedApplication != null) {
-                discardedApplication.setState(AWAITING_SUBMISSION_TO_HMCTS);
-                enforcementOrderRepository.save(discardedApplication);
-                return;
-            }
+            return;
         }
 
         EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
@@ -65,6 +56,7 @@ public class EnforcementApplicationService {
         enforcementOrderRepository.save(enforcementApplicationEntity);
     }
 
+    @Transactional(readOnly = true)
     public EnforcementOrder retrieveEnforcementOrder(long caseReference, SelectEnforcementType enforcementType) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         Set<EnforcementApplicationEntity> enforcementEntitySet = pcsCaseEntity.getEnforcementApplications();
@@ -112,6 +104,9 @@ public class EnforcementApplicationService {
         }
 
         for (EnforcementApplicationEntity application : applications) {
+            // The drafts were deleted above in SQL. An application already loaded in this transaction still
+            // holds its old link, which would be written back on save and break the foreign key.
+            application.setDraftCaseData(null);
             EnforcementState currentState = application.getState();
 
             if (currentState == EnforcementState.CASE_PROGRESSION) {
@@ -125,6 +120,34 @@ public class EnforcementApplicationService {
                 log.info("Updated enforcement state to REQUESTED_FOR_DELETION for case {}", caseReference);
             }
         }
+    }
+
+    /**
+     * The claimant deleted their draft. Only an application awaiting submission has a draft, so a submitted
+     * application on the same case is left alone. The newest is taken should there ever be more than one.
+     */
+    @Transactional
+    public void requestDraftDeletion(long caseReference) {
+        pcsCaseService.loadCase(caseReference).getEnforcementApplications().stream()
+                .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)
+                .max(Comparator.comparing(EnforcementApplicationEntity::getCreatedAt,
+                                          Comparator.nullsFirst(Comparator.naturalOrder())))
+                .ifPresent(order -> {
+                    order.setState(REQUESTED_FOR_DELETION);
+                    enforcementOrderRepository.save(order);
+                });
+    }
+
+    /** The case moved on before enforcement was issued: every unissued application on it is to be deleted. */
+    @Transactional
+    public void requestDeletionOfUnissuedApplications(long caseReference) {
+        pcsCaseService.loadCase(caseReference).getEnforcementApplications().stream()
+                .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS
+                        || order.getState() == PENDING_CASE_ISSUED)
+                .forEach(order -> {
+                    order.setState(REQUESTED_FOR_DELETION);
+                    enforcementOrderRepository.save(order);
+                });
     }
 
     @Transactional
@@ -141,17 +164,33 @@ public class EnforcementApplicationService {
                 .process(enfEntity, enforcementOrder);
         enfEntity.setRank(nextRankForType(pcsCaseEntity, enfEntity));
 
-        draftCaseDataService.deleteUnsubmittedCaseData(caseReference, EventId.enforceTheOrder);
+        DraftCaseDataEntity draftCaseData = enfEntity.getDraftCaseData();
+        if (draftCaseData != null) {
+            enfEntity.setDraftCaseData(null);
+            draftCaseData.setEnfApplication(null);
+        }
+        EnforcementApplicationEntity savedEnforcementOrder = enforcementOrderRepository.saveAndFlush(enfEntity);
+        if (draftCaseData != null) {
+            draftCaseDataService.deleteEnforcementDraft(draftCaseData);
+        }
 
-        return enforcementOrderRepository.save(enfEntity);
+        return savedEnforcementOrder;
     }
 
-    @Transactional
-    public void markEnforcementApplicationAsDraftDiscarded(long caseReference) {
+    @Transactional(readOnly = true)
+    public boolean hasDraftEnforcementOrder(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        return pcsCaseEntity.getEnforcementApplications().stream()
+                .anyMatch(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS);
+    }
+
+    @Transactional(readOnly = true)
+    public PCSCase findDraftCaseData(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         EnforcementApplicationEntity enfEntity = findDraftEnforcementApplicationEntity(pcsCaseEntity);
-        enfEntity.setState(DRAFT_DISCARDED);
-        enforcementOrderRepository.save(enfEntity);
+        DraftCaseDataEntity draftCaseDataEntity = enfEntity.getDraftCaseData();
+        return draftCaseDataEntity == null
+                ? null : draftCaseDataService.parseCaseDataJson(draftCaseDataEntity.getCaseData());
     }
 
     private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {

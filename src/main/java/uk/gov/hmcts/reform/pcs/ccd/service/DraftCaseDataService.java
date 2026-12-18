@@ -15,8 +15,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
@@ -33,6 +35,8 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
+
 @Service
 @Slf4j
 public class DraftCaseDataService {
@@ -43,6 +47,7 @@ public class DraftCaseDataService {
     private final DraftCaseJsonMerger draftCaseJsonMerger;
     private final SecurityContextService securityContextService;
     private final TransactionTemplate transactionTemplate;
+    private final EnforcementOrderRepository enforcementOrderRepository;
 
     private static final int LAST_WRITE_WINS_ATTEMPTS = 3;
 
@@ -51,13 +56,15 @@ public class DraftCaseDataService {
                                 @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper,
                                 DraftCaseJsonMerger draftCaseJsonMerger,
                                 SecurityContextService securityContextService,
-                                TransactionTemplate transactionTemplate) {
+                                TransactionTemplate transactionTemplate,
+                                EnforcementOrderRepository enforcementOrderRepository) {
         this.draftCaseDataRepository = draftCaseDataRepository;
         this.organisationService = organisationService;
         this.objectMapper = objectMapper;
         this.draftCaseJsonMerger = draftCaseJsonMerger;
         this.securityContextService = securityContextService;
         this.transactionTemplate = transactionTemplate;
+        this.enforcementOrderRepository = enforcementOrderRepository;
     }
 
     private String getCurrentUserId() {
@@ -515,6 +522,11 @@ public class DraftCaseDataService {
         }
     }
 
+    @Transactional
+    public void deleteEnforcementDraft(DraftCaseDataEntity draftCaseData) {
+        draftCaseDataRepository.delete(draftCaseData);
+    }
+
     private <T> String writeCaseDataJson(T caseData) {
         try {
             return objectMapper.writeValueAsString(caseData);
@@ -742,6 +754,10 @@ public class DraftCaseDataService {
                                Supplier<Optional<DraftCaseDataEntity>> findDraft,
                                Supplier<DraftCaseDataEntity> createDraft) {
 
+        if (draftCaseData.getEventId() == EventId.enforceTheOrder) {
+            return patchInternalEnforcementDraft(draftCaseData, patchEventDataJson, createDraft);
+        }
+
         DraftCaseDataEntity draftCaseDataEntity = findDraft.get()
             .map(existingDraft -> {
                 log.debug(
@@ -765,6 +781,36 @@ public class DraftCaseDataService {
                 return createDraft.get();
             });
         return draftCaseDataRepository.save(draftCaseDataEntity);
+    }
+
+    private DraftCaseDataEntity patchInternalEnforcementDraft(DraftCaseData draftCaseData,
+                                                              String patchEventDataJson,
+                                                              Supplier<DraftCaseDataEntity> createDraft) {
+
+        Optional<EnforcementApplicationEntity> enforcementOrderEntity =
+                enforcementOrderRepository.findFirstByPcsCaseCaseReferenceAndState(draftCaseData.getCaseReference(),
+                AWAITING_SUBMISSION_TO_HMCTS);
+        if (enforcementOrderEntity.isEmpty()) {
+            // The application is created once the first page is valid; until then there is nothing to save
+            // against, and a draft saved now would be left unlinked and never read.
+            log.debug("No enforcement application awaiting submission on case {}, draft not saved",
+                      draftCaseData.getCaseReference());
+            return null;
+        }
+
+        EnforcementApplicationEntity order = enforcementOrderEntity.get();
+        DraftCaseDataEntity draft = order.getDraftCaseData();
+        if (draft == null) {
+            draft = draftCaseDataRepository.save(createDraft.get());
+            order.setDraftCaseData(draft);
+            draft.setEnfApplication(order);
+            enforcementOrderRepository.saveAndFlush(order);
+            return draft;
+        } else {
+            draft.setCaseData(mergeCaseDataJson(draft.getCaseData(), patchEventDataJson));
+        }
+
+        return draftCaseDataRepository.save(draft);
     }
 
     // Writes that post no version keep last-write-wins: a concurrent write only bumps the JPA version, so the

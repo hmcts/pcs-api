@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CaseStateOption;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,8 +30,13 @@ class ChangeCaseStateTest extends BaseEventTest {
 
     @Mock
     private CamundaService camundaService;
+
+    @Mock
+    private EnforcementApplicationService enforcementOrderService;
+
     @Mock
     private ConfirmationPanelBuilder confirmationPanelBuilder;
+
     @InjectMocks
     private ChangeCaseState changeCaseState;
 
@@ -82,6 +88,12 @@ class ChangeCaseStateTest extends BaseEventTest {
             verify(camundaService).cancelTask(1234L, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
         } else {
             verify(camundaService, never()).cancelTask(1234L, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
+        }
+
+        if (targetState == State.CASE_PROGRESSION) {
+            verify(enforcementOrderService).requestDeletionOfUnissuedApplications(1234L);
+        } else {
+            verify(enforcementOrderService, never()).requestDeletionOfUnissuedApplications(1234L);
         }
     }
 

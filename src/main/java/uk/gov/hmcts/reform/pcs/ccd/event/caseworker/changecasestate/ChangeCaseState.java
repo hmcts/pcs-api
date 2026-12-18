@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.changecasestate.ChangeCaseStatePage;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
@@ -26,6 +27,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.changeCaseState;
 public class ChangeCaseState implements CCDConfig<PCSCase, State, UserRole> {
 
     private final CamundaService camundaService;
+    private final EnforcementApplicationService enforcementOrderService;
     private final ConfirmationPanelBuilder confirmationPanelBuilder;
 
     @Override
@@ -59,6 +61,11 @@ public class ChangeCaseState implements CCDConfig<PCSCase, State, UserRole> {
 
         if (targetState == State.CASE_STAYED) {
             camundaService.cancelTask(eventPayload.caseReference(), TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
+        }
+
+        if (targetState == State.CASE_PROGRESSION) {
+            long caseReference = eventPayload.caseReference();
+            enforcementOrderService.requestDeletionOfUnissuedApplications(caseReference);
         }
 
         return SubmitResponse.<State>builder()
