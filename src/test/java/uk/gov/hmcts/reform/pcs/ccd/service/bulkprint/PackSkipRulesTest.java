@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
@@ -471,6 +472,59 @@ class PackSkipRulesTest {
         assertThatThrownBy(() -> underTest.shouldSkipClaimPack(pcsCase, claim))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageStartingWith("No claimants found for claim");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RA0010", "RA0011", "RA0012", "RA0013", "RA0014", "RA0015", "RA0016"})
+    void shouldSkipTheHmcHearingNoticePackForAPartyNeedingAnAlternativeFormat(String flagCode) {
+        PartyEntity party = partyWithFlag(partyFlag("Active", flagCode, null));
+
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(caseWith(ClaimEntity.builder().build()), party))
+            .isTrue();
+    }
+
+    @Test
+    void shouldSkipTheHmcHearingNoticePackForAnOtherAlternativeFormatWithNoCodeOfItsOwn() {
+        PartyEntity party = partyWithFlag(partyFlag("Active", "OT0001",
+            "1:Reasonable adjustment_2:I need documents in an alternative format"));
+
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(caseWith(ClaimEntity.builder().build()), party))
+            .isTrue();
+    }
+
+    @Test
+    void shouldNotSkipTheHmcHearingNoticePackForAnAlternativeFormatFlagThatIsNotActive() {
+        PartyEntity requested = partyWithFlag(partyFlag("Requested", "RA0010", null));
+        PartyEntity inactive = partyWithFlag(partyFlag("Inactive", "RA0010", null));
+        PcsCaseEntity pcsCase = caseWith(ClaimEntity.builder().build());
+
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(pcsCase, requested)).isFalse();
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(pcsCase, inactive)).isFalse();
+    }
+
+    @Test
+    void shouldNotSkipTheHmcHearingNoticePackForOtherFlagsOrNoFlags() {
+        PartyEntity otherAdjustment = partyWithFlag(partyFlag("Active", "RA0042",
+            "1:Reasonable adjustment_2:I need help communicating and understanding"));
+        PartyEntity welsh = partyWithFlag(welshPartyFlag("Active"));
+        PartyEntity noRefData = partyWithFlag(partyFlag("Active", null, null));
+        PartyEntity noFlags = PartyEntity.builder().id(UUID.randomUUID()).build();
+        PcsCaseEntity pcsCase = caseWith(ClaimEntity.builder().build());
+
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(pcsCase, otherAdjustment)).isFalse();
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(pcsCase, welsh)).isFalse();
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(pcsCase, noRefData)).isFalse();
+        assertThat(underTest.shouldSkipHmcHearingNoticePack(pcsCase, noFlags)).isFalse();
+    }
+
+    private CasePartyFlagEntity partyFlag(String status, String flagCode, String paths) {
+        CasePartyFlagEntity flag = new CasePartyFlagEntity();
+        flag.setDefaultStatus(status);
+        flag.setPaths(paths);
+        if (flagCode != null) {
+            flag.setFlagRefData(FlagRefDataEntity.builder().flagCode(flagCode).build());
+        }
+        return flag;
     }
 
     private void enableRelease14() {

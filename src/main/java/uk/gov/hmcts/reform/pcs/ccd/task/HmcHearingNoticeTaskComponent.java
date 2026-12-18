@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcListingStatus;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -54,6 +55,7 @@ public class HmcHearingNoticeTaskComponent {
 
     private final HmcHearingService hmcHearingService;
     private final HearingNoticeService hearingNoticeService;
+    private final HearingNoticePackSender hearingNoticePackSender;
     private final ClaimActivityLogService claimActivityLogService;
     private final FeatureToggleService featureToggleService;
     private final int maxRetries;
@@ -62,6 +64,7 @@ public class HmcHearingNoticeTaskComponent {
     public HmcHearingNoticeTaskComponent(
         HmcHearingService hmcHearingService,
         HearingNoticeService hearingNoticeService,
+        HearingNoticePackSender hearingNoticePackSender,
         ClaimActivityLogService claimActivityLogService,
         FeatureToggleService featureToggleService,
         @Value("${hmc-hearing-notice.request.max-retries}") int maxRetries,
@@ -69,6 +72,7 @@ public class HmcHearingNoticeTaskComponent {
     ) {
         this.hmcHearingService = hmcHearingService;
         this.hearingNoticeService = hearingNoticeService;
+        this.hearingNoticePackSender = hearingNoticePackSender;
         this.claimActivityLogService = claimActivityLogService;
         this.featureToggleService = featureToggleService;
         this.maxRetries = maxRetries;
@@ -94,7 +98,7 @@ public class HmcHearingNoticeTaskComponent {
                                  data.getCaseReference(), retryDelay);
                         return (complete, operations) -> operations.reschedule(complete,
                             complete.getTimeDone().plus(retryDelay));
-                    }
+                    }                    
                     return run(taskInstance, executionContext);
                 } catch (Exception e) {
                     int attempt = executionContext.getExecution().consecutiveFailures + 1;
@@ -170,7 +174,18 @@ public class HmcHearingNoticeTaskComponent {
         log.info("Hearing notice task {} running for hearing {} request version {} on case {}", taskInstance.getId(),
                  data.getHmcHearingId(), data.getRequestVersion(), data.getCaseReference());
         hearingNoticeService.generateAndAttach(data);
+        postNotices(data);
         return new CompletionHandler.OnCompleteRemove<>();
+    }
+
+    // Posting is not retried with the task: the bulk print sweep sends anything this misses.
+    private void postNotices(HmcHearingNoticeTaskData data) {
+        try {
+            hearingNoticePackSender.sendHmcHearingNoticePacks(data.getCaseReference());
+        } catch (Exception e) {
+            log.error("Posting hearing notices for hearing {} on case {} failed", data.getHmcHearingId(),
+                      data.getCaseReference(), e);
+        }
     }
 
     private static void logRetriesExhausted(ExecutionComplete executionComplete) {

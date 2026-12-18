@@ -23,6 +23,14 @@ public class HearingNoticePackSender {
         packRecipientResolver.resolveHearingNoticeRecipients(caseId).forEach(this::post);
     }
 
+    public void sendHmcHearingNoticePacks(UUID caseId) {
+        packRecipientResolver.resolveHmcHearingNoticeRecipients(caseId).forEach(this::post);
+    }
+
+    public void sendHmcHearingNoticePacks(long caseReference) {
+        packRecipientResolver.resolveHmcHearingNoticeRecipients(caseReference).forEach(this::post);
+    }
+
     private void post(ResolvedRecipient resolved) {
         packSendRecorder.sendAndRecord(resolved.pcsCase(), resolved.recipient(), resolved.letterType(),
             resolved.documents(),

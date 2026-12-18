@@ -124,12 +124,14 @@ class HmcHearingNoticeDataServiceTest {
 
     @BeforeEach
     void setUp() {
+        RecipientAddressResolver recipientAddressResolver = new RecipientAddressResolver();
+        HmcHearingNoticeAddressResolver addressResolver = new HmcHearingNoticeAddressResolver(
+            claimPartyContactDetailsRepository, recipientAddressResolver, defenceCorrespondenceAddressResolver,
+            addressMapper);
         underTest = new HmcHearingNoticeDataService(pcsCaseRepository, hearingRepository,
-            claimPartyContactDetailsRepository, locationReferenceService,
-            documentImportService, documentNameService, claimActivityLogService, claimActivityLogRepository,
-            caseFlagService,
-            new CaseReferenceFormatter(), new RecipientAddressResolver(), defenceCorrespondenceAddressResolver,
-            addressMapper, new DurationFormatter(), UK_CLOCK);
+            locationReferenceService, documentImportService, documentNameService,
+            claimActivityLogService, claimActivityLogRepository, caseFlagService, new CaseReferenceFormatter(),
+            recipientAddressResolver, addressResolver, new DurationFormatter(), UK_CLOCK);
 
         claimParties.add(claimParty(claimant, PartyRole.CLAIMANT, 1));
         claimParties.add(claimParty(defendant1, PartyRole.DEFENDANT, 1));
