@@ -145,7 +145,7 @@ class HmcHearingNoticeSchedulerTest {
 
         // then
         assertThat(scheduled.getTaskName()).isEqualTo("hmc-hearing-notice-task");
-        assertThat(scheduled.getId()).isEqualTo(HMC_HEARING_ID + "-v2");
+        assertThat(scheduled.getId()).isEqualTo(HMC_HEARING_ID);
         assertThat(scheduled.getTaskInstance().getData()).isEqualTo(data);
     }
 
@@ -159,7 +159,7 @@ class HmcHearingNoticeSchedulerTest {
 
         // then
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .startsWith("Created hearing notice task " + HMC_HEARING_ID + "-v2")
+            .startsWith("Created hearing notice task " + HMC_HEARING_ID)
             .contains(HMC_HEARING_ID, "request version 2", String.valueOf(CASE_REFERENCE), "Standard",
                       "2027-01-11T15:00:00Z"));
     }
@@ -178,12 +178,12 @@ class HmcHearingNoticeSchedulerTest {
         // then
         ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
         verify(schedulerClient).reschedule(captor.capture());
-        assertThat(captor.getValue().getId()).isEqualTo(HMC_HEARING_ID + "-v2");
+        assertThat(captor.getValue().getId()).isEqualTo(HMC_HEARING_ID);
         assertThat(captor.getValue().getTaskInstance().getData()).isEqualTo(relisted);
         assertThat(captor.getValue().getNextExecutionTime(Instant.parse("2027-01-11T10:00:00Z")))
             .isEqualTo(Instant.parse("2027-01-11T15:00:00Z"));
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .startsWith("Updated hearing notice task " + HMC_HEARING_ID + "-v2")
+            .startsWith("Updated hearing notice task " + HMC_HEARING_ID)
             .contains("request version 2", String.valueOf(CASE_REFERENCE), "latest listing", "Standard",
                       "2027-01-11T15:00:00Z"));
         assertThat(logMessages()).noneMatch(message -> message.startsWith("Created hearing notice task"));
@@ -203,8 +203,43 @@ class HmcHearingNoticeSchedulerTest {
         // then
         verify(schedulerClient, never()).reschedule(any(SchedulableInstance.class));
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .startsWith("Hearing notice task " + HMC_HEARING_ID + "-v2")
-            .contains(String.valueOf(CASE_REFERENCE), "already waiting for this listing"));
+            .startsWith("Hearing notice task " + HMC_HEARING_ID)
+            .contains(String.valueOf(CASE_REFERENCE), "already has this or a later listing"));
+    }
+
+    @Test
+    void shouldGiveAWaitingTaskAnAmendedRequestAsTheFirstNotice() {
+        // given
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(schedulerClient.scheduleIfNotExists(any(SchedulableInstance.class))).thenReturn(false);
+        givenWaitingTask(taskData("Standard", FIRST_LISTING));
+        HmcHearingNoticeTaskData amended = taskData("Urgent", FIRST_LISTING.minusDays(1), 3);
+
+        // when
+        scheduler(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME).schedule(amended);
+
+        // then
+        ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
+        verify(schedulerClient).reschedule(captor.capture());
+        assertThat(captor.getValue().getTaskInstance().getData()).isEqualTo(amended);
+        assertThat(captor.getValue().getNextExecutionTime(Instant.parse("2027-01-11T10:00:00Z")))
+            .isEqualTo(Instant.parse("2027-01-11T10:00:00Z"));
+    }
+
+    @Test
+    void shouldLeaveAWaitingTaskAloneForAMessageOlderThanItsListing() {
+        // given
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(schedulerClient.scheduleIfNotExists(any(SchedulableInstance.class))).thenReturn(false);
+        givenWaitingTask(taskData("Standard", RELISTING));
+        HmcHearingNoticeScheduler underTest = scheduler(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME);
+
+        // when
+        underTest.schedule(taskData("Urgent", FIRST_LISTING));
+        underTest.schedule(taskData("Urgent", RELISTING.plusDays(1), 1));
+
+        // then
+        verify(schedulerClient, never()).reschedule(any(SchedulableInstance.class));
     }
 
     @Test
@@ -237,7 +272,7 @@ class HmcHearingNoticeSchedulerTest {
         when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
         when(schedulerClient.scheduleIfNotExists(any(SchedulableInstance.class))).thenReturn(false);
         when(schedulerClient.reschedule(any(SchedulableInstance.class)))
-            .thenThrow(new TaskInstanceCurrentlyExecutingException("hmc-hearing-notice-task", HMC_HEARING_ID + "-v2"));
+            .thenThrow(new TaskInstanceCurrentlyExecutingException("hmc-hearing-notice-task", HMC_HEARING_ID));
         givenWaitingTask(taskData("Urgent", FIRST_LISTING));
         HmcHearingNoticeScheduler underTest = scheduler(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME);
         HmcHearingNoticeTaskData relisted = taskData("Urgent", RELISTING);
@@ -286,7 +321,7 @@ class HmcHearingNoticeSchedulerTest {
     private void givenWaitingTask(HmcHearingNoticeTaskData waiting) {
         ScheduledExecution<Object> execution = mock(ScheduledExecution.class);
         when(execution.getRawData()).thenReturn(new JacksonSerializer(OBJECT_MAPPER).serialize(waiting));
-        TaskInstanceId id = TaskInstanceId.of("hmc-hearing-notice-task", HMC_HEARING_ID + "-v2");
+        TaskInstanceId id = TaskInstanceId.of("hmc-hearing-notice-task", HMC_HEARING_ID);
         when(schedulerClient.getScheduledExecution(id)).thenReturn(Optional.of(execution));
     }
 
@@ -299,10 +334,15 @@ class HmcHearingNoticeSchedulerTest {
     }
 
     private static HmcHearingNoticeTaskData taskData(String priority, LocalDateTime receivedDateTime) {
+        return taskData(priority, receivedDateTime, 2);
+    }
+
+    private static HmcHearingNoticeTaskData taskData(String priority, LocalDateTime receivedDateTime,
+                                                     int requestVersion) {
         return HmcHearingNoticeTaskData.builder()
             .caseReference(CASE_REFERENCE)
             .hmcHearingId(HMC_HEARING_ID)
-            .requestVersion(2)
+            .requestVersion(requestVersion)
             .receivedDateTime(receivedDateTime)
             .hearingPriority(priority)
             .hearingChannelKeys(List.of())

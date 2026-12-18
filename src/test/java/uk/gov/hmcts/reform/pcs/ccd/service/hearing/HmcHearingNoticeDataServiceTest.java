@@ -587,9 +587,8 @@ class HmcHearingNoticeDataServiceTest {
     }
 
     @Test
-    void shouldBuildNoNoticeWhenTheNoticeForThisListingWasAlreadyIssued() {
-        when(claimActivityLogRepository.existsHearingNoticeIssued(CASE_ID, HMC_HEARING_ID, REQUEST_VERSION, RECEIVED))
-            .thenReturn(true);
+    void shouldBuildNoNoticeWhenTheHearingsFirstNoticeWasAlreadyIssued() {
+        when(claimActivityLogRepository.existsHearingNoticeIssued(CASE_ID, HMC_HEARING_ID)).thenReturn(true);
         task = taskWithDays();
 
         assertThat(underTest.buildNoticeContexts(task)).isEmpty();

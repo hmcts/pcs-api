@@ -169,7 +169,7 @@ class HearingNoticeServiceTest {
         }
 
         @Test
-        void shouldAttachUnderAKeyForTheListing() {
+        void shouldAttachUnderAKeyForTheHearing() {
             stubHmcContexts();
             when(documentGenerator.generate(any(HmcHearingNoticeRenderContext.class))).thenReturn("url");
 
@@ -178,12 +178,12 @@ class HearingNoticeServiceTest {
             verify(systemEventExecutor).execute(eq(HMC_CASE_REFERENCE),
                 eq(HearingNoticeService.idempotencyKey(HMC_TASK)),
                 any());
-            // An amended request has a new request version, and a relisting on the same version a new received
-            // time: each must get its own notices.
+            // Only a hearing's first notice is issued here: an amended request or a relisting adds no more.
             assertThat(HearingNoticeService.idempotencyKey(HMC_TASK))
-                .isEqualTo(HearingNoticeService.idempotencyKey(hmcTask(2)))
-                .isNotEqualTo(HearingNoticeService.idempotencyKey(hmcTask(3)))
-                .isNotEqualTo(HearingNoticeService.idempotencyKey(hmcTask(2, HMC_RECEIVED.plusHours(1))));
+                .isEqualTo(HearingNoticeService.idempotencyKey(hmcTask(3)))
+                .isEqualTo(HearingNoticeService.idempotencyKey(hmcTask(2, HMC_RECEIVED.plusHours(1))))
+                .isNotEqualTo(HearingNoticeService.idempotencyKey(HmcHearingNoticeTaskData.builder()
+                    .caseReference(HMC_CASE_REFERENCE).hmcHearingId("2000000999").requestVersion(2).build()));
         }
 
         @Test
