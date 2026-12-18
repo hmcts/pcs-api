@@ -375,6 +375,40 @@ ordering guarantee, `values.ccd-am.preview.template.yaml` could merge before
 AAT defaults. Making `values.ccd-am.preview.template.yaml` fully self-contained (its own copy of the
 CCD stack, not a diff against it) avoids the issue.
 
+## Changing CCD fields safely
+
+**Never rename or remove a CCD field, or change its type, in a single PR.**
+
+The master pipeline imports the new CCD definition into AAT, and then prod, *before* the new
+pcs-api pods are serving traffic. For that window CCD has the new definition but is still talking to
+the old pods. CCD validates every callback and case data response against its definition, so if an
+old pod returns a field the new definition no longer has, CCD rejects it with a 422
+`CaseValidationException` ("Case data validation failed: The following list of fields are in an
+invalid state: [...]"). Users see an error when they start or submit an event.
+
+The effect of a breaking change:
+
+- AAT breaks as soon as the definition is imported, the AAT e2e stage fails, and every master build
+  stays red until the pods catch up.
+- Prod breaks between the definition import and the pod rollout, typically a few minutes.
+- Nothing catches it earlier: a preview environment and a local CCD deploy the definition and
+  the code together, so they never have the mismatch.
+
+Breaking changes include renaming or deleting any field pcs-api sends to CCD (including fields
+nested in complex types such as `FeatureFlags`), changing a field's type, and removing a `FixedList` value the old code can still send.
+
+Adding fields is safe. To rename or remove, split it across two releases:
+
+1. **Expand:** add the new field and stop using the old one, but keep the old field in the domain
+   class so it stays in the definition. Add a comment saying why it is kept. Do not mark it
+   `@Deprecated`: Sonar flags it and fails the master quality gate.
+2. Wait until that release is running in prod and every other environment (AAT, demo, perftest,
+   ithc).
+3. **Contract:** delete the old field in a later PR.
+
+Retiring a feature flag that has a field in `FeatureFlags` follows the same rule. Its CCD field must
+outlive the flag by one release.
+
 ## Feature flags
 
 We use [LaunchDarkly](https://launchdarkly.com) for feature flags, so behaviour can be turned on or
@@ -382,15 +416,17 @@ off per environment without a redeploy. Flags live in the `FeatureFlag` enum and
 `FeatureToggleService`:
 
 ```java
-if (featureToggle.isEnabled(FeatureFlag.BULK_PRINT)) {
+if (featureToggle.isEnabled(FeatureFlag.SDP_EXPORT)) {
     // ...
 }
 ```
 
 Each flag has a key matching the LaunchDarkly dashboard and a default served when LaunchDarkly can't
-be reached. The first flag is `bulk-print-enabled`. To add one, add a constant
+be reached. To add one, add a constant
 (`MY_FEATURE("my-feature-enabled", false)`) and create the matching flag in LaunchDarkly; to retire
-one, delete the constant and the compiler points you at every use.
+one, delete the constant and the compiler points you at every use. If the flag has a field in
+`FeatureFlags`, keep that field for one more release (see
+[Changing CCD fields safely](#changing-ccd-fields-safely)).
 
 The SDK key comes from the key vault (`LAUNCHDARKLY_SDK_KEY`) and `LAUNCHDARKLY_ENV` sets the
 environment used for targeting.
@@ -413,7 +449,7 @@ To override a flag when running locally, set the corresponding **Gradle** proper
 for example:
 
 ```
-./gradlew bootWithCcd -Pfeature.bulk-print-enabled=true
+./gradlew bootWithCcd -Pfeature.sdp-export-enabled=true
 ```
 
 To override a flag in CftLib tests only, set the **system** property for that task type, for example:
@@ -422,7 +458,7 @@ To override a flag in CftLib tests only, set the **system** property for that ta
     ...
 
     // Override feature flags for tests
-    systemProperty 'feature.bulk-print-enabled', 'true'
+    systemProperty 'feature.sdp-export-enabled', 'true'
 
   }
 ```

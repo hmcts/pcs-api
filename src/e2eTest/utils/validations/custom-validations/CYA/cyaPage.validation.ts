@@ -55,6 +55,16 @@ export class CYAStore {
       this.qaObjects.push({ question, answer: newAnswer });
     }
   }
+  /**
+   * Keeps only `newAnswer` for `question`, for when the user changes an answer they already gave (Change link or
+   * Previous on a Check your answers page): select/inputText capture appends, so the old answer would linger.
+   */
+  public replaceCapturedAnswer(question: string, newAnswer: string): void {
+    const normalizedTarget = this.normalizeText(this.getMappedQuestion(question));
+    this.qaObjects = this.qaObjects.filter(qa => this.normalizeText(qa.question) !== normalizedTarget);
+    this.qaObjects.push({ question: this.getMappedQuestion(question), answer: newAnswer });
+  }
+
     public clearStore(): void {
       this.qaObjects = [];
       this.validationFailed = false;
@@ -98,6 +108,8 @@ export class CYAStore {
           qaObject = { question: 'Selected options', answer: fieldName };
         } else if (typeof fieldName === 'string') {
           qaObject = { question: this.getMappedQuestion(fieldName), answer: 'Checked' };
+        } else if (fieldName?.question) {
+          qaObject = { question: this.getMappedQuestion(fieldName.question), answer: fieldName.option };
         }
         break;
       case 'select':
@@ -139,7 +151,7 @@ export class CYAStore {
 
     }
 
-    if (qaObject) {
+    if (qaObject?.question) {
       const normalizedQuestion = this.normalizeText(qaObject.question);
       const shouldSkipNormalization = skipNormalization.has(qaObject.question);
 
@@ -381,11 +393,36 @@ export class CYAPageValidation {
       }
     }
 
+    // pcs-frontend pages render answers in a GOV.UK summary list instead of CCD tables.
+    const summaryRows = page.locator('.govuk-summary-list__row:visible');
+    const summaryRowCount = await summaryRows.count();
+
+    for (let i = 0; i < summaryRowCount; i++) {
+      const row = summaryRows.nth(i);
+      const questionCell = row.locator('dt.govuk-summary-list__key').first();
+      const answerCell = row.locator('dd.govuk-summary-list__value').first();
+
+      if (await questionCell.isVisible() && await answerCell.isVisible()) {
+        const question = (await questionCell.textContent())?.trim() || '';
+        if (question && !this.isStructuralElement(question)) {
+          const answer = await this.extractCleanAnswer(answerCell);
+          if (answer) qaObjects.push({ question, answer });
+        }
+      }
+    }
+
     return qaObjects;
   }
 
   private async extractCleanAnswer(answerCell: any): Promise<string> {
     try {
+      // Multi-select answers render as a nested table with one row per selected option
+      const multiSelectCells = answerCell.locator('table tbody td');
+      if (await multiSelectCells.count() > 0) {
+        const values = (await multiSelectCells.allTextContents()).map((v: string) => v.trim()).filter(Boolean);
+        if (values.length > 0) return values.join(', ');
+      }
+
       const answerElement = answerCell.locator('span.text-16, .text-16, button, a').first();
       if (await answerElement.isVisible()) {
         const text = await answerElement.textContent();
@@ -451,7 +488,7 @@ export class CYAPageValidation {
         return;
       }
 
-      const { pageAnswer, extractedQuestion } = this.findAnswerInExtractedQA(saved.question, extractedQA, saved.answer as string);
+      const { pageAnswer, extractedQuestion } = this.findAnswerInExtractedQA(saved.question, extractedQA, saved.answer);
 
       if (extractedQuestion) {
         validatedExtractedQuestions.add(this.normalizeText(extractedQuestion));
@@ -547,7 +584,7 @@ export class CYAPageValidation {
     return { pageAnswer: '', extractedQuestion: '' };
   }
  
-  private findAnswerInExtractedQA(question: string, extractedQA: QAObject[], answer?: string): {
+  private findAnswerInExtractedQA(question: string, extractedQA: QAObject[], answer?: string | string[]): {
     pageAnswer: string;
     extractedQuestion: string;
   } {
@@ -572,21 +609,25 @@ export class CYAPageValidation {
       );
     });
 
-    if (matches.length > 0) {
+    // Prefer exact question matches, so "Return name" is not answered from a "Return" row that it contains.
+    const exactMatches = matches.filter(qa => this.normalizeText(qa.question) === cleanQuestion);
+    const candidates = exactMatches.length > 0 ? exactMatches : matches;
+
+    if (candidates.length > 0) {
       const occurrence = this.questionOccurrences.get(cleanQuestion) ?? 0;
-      if (occurrence < matches.length) {
+      if (occurrence < candidates.length) {
         this.questionOccurrences.set(cleanQuestion, occurrence + 1);
 
         return {
-          pageAnswer: matches[occurrence].answer as string,
-          extractedQuestion: matches[occurrence].question,
+          pageAnswer: candidates[occurrence].answer as string,
+          extractedQuestion: candidates[occurrence].question,
         };
       }
     }
 
     if (ignoreAnswerInQuestions.includes(cleanQuestion.toLowerCase())) {
       return {
-        pageAnswer: answer as string,
+        pageAnswer: answer === undefined ? '' : this.answerToString(answer),
         extractedQuestion: cleanQuestion,
       };
     }
@@ -679,6 +720,7 @@ export class CYAPageValidation {
   }
 
   private normalizeText(text: string): string {
+    
     if (skipNormalization.has(text)) {
       return text;
     }

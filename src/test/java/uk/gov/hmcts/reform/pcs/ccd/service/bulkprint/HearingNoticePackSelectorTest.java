@@ -4,11 +4,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -27,12 +28,10 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -69,8 +68,6 @@ class HearingNoticePackSelectorTest {
         lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(activityLog);
         underTest = new HearingNoticePackSelector(claimActivityLogRepository,
             new SentPackDocuments(new ObjectMapper()),
-            new PackSkipRules(featureToggleService, new CaseFlagService(null, null, null, null, null),
-                Clock.fixed(NOW, ZoneId.of("UTC")), Duration.ofHours(24)),
             Clock.fixed(NOW, ZoneId.of("Europe/London")));
 
         claim = ClaimEntity.builder().claimParties(new ArrayList<>(List.of(
@@ -82,52 +79,20 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
-    void postsEachPartyTheirOwnNoticeAsASeparateLetter() {
+    void postsEachDefendantTheirOwnNoticeAsASeparateLetter() {
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
-        DocumentEntity claimantNotice = notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
         DocumentEntity defendantNotice = notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        DocumentEntity coDefendantNotice = notice(hearing, coDefendant, "Notice of hearing 1 - Defendant 2.pdf", 1);
 
         List<HearingNoticePackCandidate> candidates = underTest.findHearingNoticePackCandidates(pcsCase);
 
         assertThat(candidates).extracting(HearingNoticePackCandidate::recipient)
-            .containsExactlyInAnyOrder(claimant, defendant);
+            .containsExactlyInAnyOrder(defendant, coDefendant);
+        assertThat(candidates).allSatisfy(candidate -> assertThat(candidate.role()).isEqualTo(PartyRole.DEFENDANT));
         assertThat(candidates).filteredOn(candidate -> candidate.recipient() == defendant).singleElement()
-            .satisfies(candidate -> {
-                assertThat(candidate.role()).isEqualTo(PartyRole.DEFENDANT);
-                assertThat(candidate.documents()).containsExactly(defendantNotice);
-            });
-        assertThat(candidates).filteredOn(candidate -> candidate.recipient() == claimant).singleElement()
-            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(claimantNotice));
-    }
-
-    @Test
-    void postsAFirmActingForClientsOnePackNotOnePerCoOwner() {
-        PartyEntity coOwner = party();
-        claim.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-        claim.getClaimParties().add(
-            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
-        HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
-        DocumentEntity claimantNotice = notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
-        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
-
-        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
-            .satisfies(candidate -> {
-                assertThat(candidate.recipient()).isSameAs(claimant);
-                assertThat(candidate.documents()).containsExactly(claimantNotice);
-            });
-    }
-
-    @Test
-    void postsEachCoOwnerTheirOwnNoticeWhenTheyAreNotRepresentedByAFirm() {
-        PartyEntity coOwner = party();
-        claim.getClaimParties().add(
-            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
-        HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
-        notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
-        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
-
-        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).extracting(HearingNoticePackCandidate::recipient)
-            .containsExactlyInAnyOrder(claimant, coOwner);
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(defendantNotice));
+        assertThat(candidates).filteredOn(candidate -> candidate.recipient() == coDefendant).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(coDefendantNotice));
     }
 
     @Test
@@ -238,11 +203,16 @@ class HearingNoticePackSelectorTest {
             .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(postable));
     }
 
-    @Test
-    void leavesOutClaimantsWhenTheyAreExcludedFromEveryPack() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+    @ParameterizedTest(name = "release 1.4 on: {0}")
+    @ValueSource(booleans = {true, false})
+    void neverPostsClaimantsANotice(boolean release14) {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(release14);
+        PartyEntity coOwner = party();
+        claim.getClaimParties().add(
+            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
         notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
+        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
         notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
 
         assertThat(underTest.findHearingNoticePackCandidates(pcsCase))
@@ -250,11 +220,12 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
-    void holdsBackNoticesThatNeedTranslation() {
+    void postsNoticesOnWelshCases() {
         claim.setLanguageUsed(LanguageUsed.WELSH);
-        notice(hearing(1, NEXT_MONTH, 1), defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        notice(hearing(1, NEXT_MONTH, 1), defendant, "Notice of hearing 1 Welsh - Defendant 1.pdf", 1);
 
-        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase))
+            .extracting(HearingNoticePackCandidate::recipient).containsExactly(defendant);
     }
 
     @Test
@@ -265,6 +236,16 @@ class HearingNoticePackSelectorTest {
 
         assertThat(underTest.findHearingNoticePackCandidates(
             PcsCaseEntity.builder().id(CASE_ID).claims(List.of()).build())).isEmpty();
+    }
+
+    @Test
+    void ignoresDocumentsWithoutATypeAndStillPostsTheCaseNotices() {
+        DocumentEntity untyped = notice(hearing(1, NEXT_MONTH, 1), defendant, "Notice of hearing 1.pdf", 1);
+        untyped.setType(null);
+        DocumentEntity current = notice(hearing(2, NEXT_MONTH, 1), defendant, "Notice of hearing 1.pdf", 2);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase))
+            .flatExtracting(HearingNoticePackCandidate::documents).containsExactly(current);
     }
 
     private PartyEntity addDefendant(int rank) {

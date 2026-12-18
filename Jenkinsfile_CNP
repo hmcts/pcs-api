@@ -1,6 +1,6 @@
 #!groovy
 
-@Library("Infrastructure@2.17.1")
+@Library("Infrastructure@2.19.1")
 
 import uk.gov.hmcts.contino.AppPipelineConfig
 import uk.gov.hmcts.contino.AppPipelineDsl
@@ -124,6 +124,15 @@ withPipeline(type, product, component) {
     }
     else if (hasLabel(githubApi, "enable_e2e_NOC_test")) {
       env.E2E_SUITE = "noticeOfChange"
+    }
+    else if (hasLabel(githubApi, "enable_e2e_HO_test")) {
+      env.E2E_SUITE = "hearingsAndOrders"
+    }
+    else if (hasLabel(githubApi, "enable_e2e_SR_test")) {
+      env.E2E_SUITE = "sendAndReply"
+    }
+    else if (hasLabel(githubApi, "enable_e2e_BM_test")) {
+      env.E2E_SUITE = "bailiffManagement"
     }
   }
 
