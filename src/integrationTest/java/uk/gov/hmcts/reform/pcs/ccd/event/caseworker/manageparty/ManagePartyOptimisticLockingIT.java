@@ -184,7 +184,7 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
                 .filter(party -> candidates.contains(party.getId()))
                 .forEach(party -> {
                     party.setIdamId(UUID.randomUUID().toString());
-                    accessCodes.save(PartyAccessCodeEntity.builder().pcsCase(pcsCase).partyId(party.getId())
+                    accessCodes.save(PartyAccessCodeEntity.builder().pcsCase(pcsCase).party(party)
                         .role(PartyRole.DEFENDANT).code("CODE_" + party.getId()).build());
                 }));
         }
