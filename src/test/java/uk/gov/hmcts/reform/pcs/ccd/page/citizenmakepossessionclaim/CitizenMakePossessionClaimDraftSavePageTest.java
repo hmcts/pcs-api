@@ -20,7 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCa
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.ClaimCreatorAccess;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
-import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.notify.service.PrivateLandlordClaimEmailService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.Set;
@@ -49,7 +49,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
     @Mock
     private CitizenPossessionClaimCaseService caseService;
     @Mock
-    private NotificationService notificationService;
+    private PrivateLandlordClaimEmailService emailService;
     @Mock
     private SecurityContextService securityContextService;
 
@@ -58,7 +58,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
     @BeforeEach
     void setUp() {
         setPageUnderTest(
-            new CitizenMakePossessionClaimDraftSavePage(caseService, notificationService, securityContextService));
+            new CitizenMakePossessionClaimDraftSavePage(caseService, emailService, securityContextService));
     }
 
     @Test
@@ -155,7 +155,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         assertThat(response.getErrors()).isNullOrEmpty();
-        verify(notificationService).sendCitizenClaimSavedForLaterEmailNotification(
+        verify(emailService).sendClaimSavedForLater(
             eq(pcsCaseEntity), argThat(claim -> claimant.equals(claim.getClaimant())), eq(user));
         assertThat(response.getData().getCitizenPossessionClaim().getSaveForLater()).isNull();
     }
@@ -167,7 +167,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData());
 
         assertThat(response.getErrors()).isNullOrEmpty();
-        verify(notificationService, never()).sendCitizenClaimSavedForLaterEmailNotification(any(), any(), any());
+        verify(emailService, never()).sendClaimSavedForLater(any(), any(), any());
     }
 
     @Test
@@ -180,7 +180,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
 
         callMidEventHandler(caseData);
 
-        verify(notificationService, never()).sendCitizenClaimSavedForLaterEmailNotification(any(), any(), any());
+        verify(emailService, never()).sendClaimSavedForLater(any(), any(), any());
     }
 
     @Test
@@ -189,8 +189,8 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         PCSCase caseData = caseData();
         caseData.getCitizenPossessionClaim().setSaveForLater(VerticalYesNo.YES);
         when(caseService.saveDraft(eq(TEST_CASE_REFERENCE), any())).thenReturn(4L);
-        doThrow(new IllegalStateException("notify down")).when(notificationService)
-            .sendCitizenClaimSavedForLaterEmailNotification(any(), any(), any());
+        doThrow(new IllegalStateException("notify down")).when(emailService)
+            .sendClaimSavedForLater(any(), any(), any());
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
