@@ -816,9 +816,13 @@ public class NotificationService {
             throw new PartyNotFoundException("No claimant party found for claim: " + claim.getId());
         }
 
+        return claimantRecipient(claim, claimant);
+    }
+
+    NotificationRecipient claimantRecipient(ClaimEntity claim, PartyEntity claimantParty) {
         return new NotificationRecipient(
-            claimant.getEmailAddress(),
-            claimant,
+            claimantParty.getEmailAddress(),
+            claimantParty,
             claim.getPcsCase(),
             claim,
             PartyRole.CLAIMANT

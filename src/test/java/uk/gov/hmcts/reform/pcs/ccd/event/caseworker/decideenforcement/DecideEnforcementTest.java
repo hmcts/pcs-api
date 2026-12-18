@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
+import uk.gov.hmcts.reform.pcs.notify.service.EnforcementDecisionNotificationService;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class DecideEnforcementTest extends BaseEventTest {
@@ -61,6 +63,8 @@ class DecideEnforcementTest extends BaseEventTest {
     private AcceptOrRejectPage acceptOrRejectPage;
     @Mock
     private PcsCaseEntity pcsCaseEntity;
+    @Mock
+    private EnforcementDecisionNotificationService enforcementDecisionNotificationService;
 
     @BeforeEach
     void setUp() {
@@ -70,7 +74,8 @@ class DecideEnforcementTest extends BaseEventTest {
             enforcementOrderMediator,
             warrantRepository,
             writRepository,
-            acceptOrRejectPage
+            acceptOrRejectPage,
+            enforcementDecisionNotificationService
         );
 
         setEventUnderTest(underTest);
@@ -289,6 +294,29 @@ class DecideEnforcementTest extends BaseEventTest {
                 .contains("Warrant or writ approved")
                 .contains("If a warrant was approved, it will be sent to the bailiff.")
                 .contains("If a writ was approved, it will be sent to the applicant.");
+        }
+
+        @Test
+        void shouldSendDecisionEmailWhenWarrantAccepted() {
+            // Given
+            int warrantId = 2001;
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(EnforcementDecision.builder()
+                                         .warrantId(warrantId)
+                                         .acceptReject(AcceptReject.ACCEPT)
+                                         .build())
+                .build();
+
+            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
+            when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+            // When
+            callSubmitHandler(caseData);
+
+            // Then
+            verify(enforcementDecisionNotificationService)
+                .sendWarrantDecisionEmail(pcsCaseEntity, warrantEntity.getEnforcementApplicationDecision());
         }
 
         @Test
