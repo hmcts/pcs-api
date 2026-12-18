@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAuthTokenException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidPartyForAccessCodeException;
+import uk.gov.hmcts.reform.pcs.exception.TooManyAccessCodeAttemptsException;
 
 @Slf4j
 @ControllerAdvice
@@ -86,6 +87,14 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Error> handleAccessCodeAlreadyUsed(AccessCodeAlreadyUsedException ex) {
         log.error("Access code already used", ex);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new Error("Access code already used"));
+    }
+
+    @ExceptionHandler(TooManyAccessCodeAttemptsException.class)
+    public ResponseEntity<Error> handleTooManyAccessCodeAttempts(TooManyAccessCodeAttemptsException ex) {
+        return ResponseEntity
+            .status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+            .body(new Error("Too many access code attempts"));
     }
 
     @ExceptionHandler(CaseAssignmentException.class)

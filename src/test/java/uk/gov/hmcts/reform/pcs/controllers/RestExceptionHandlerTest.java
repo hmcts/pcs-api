@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAuthTokenException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidPartyForAccessCodeException;
+import uk.gov.hmcts.reform.pcs.exception.TooManyAccessCodeAttemptsException;
 
 
 import java.util.List;
@@ -203,6 +204,22 @@ class RestExceptionHandlerTest {
         assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(responseEntity.getBody()).isNotNull();
         assertThat(responseEntity.getBody().message()).isEqualTo("Conflict state detected");
+    }
+
+    @Test
+    void shouldHandleTooManyAccessCodeAttemptsException() {
+        // Given
+        TooManyAccessCodeAttemptsException exception = new TooManyAccessCodeAttemptsException(600);
+
+        // When
+        ResponseEntity<RestExceptionHandler.Error> responseEntity
+            = underTest.handleTooManyAccessCodeAttempts(exception);
+
+        // Then
+        assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(responseEntity.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("600");
+        assertThat(responseEntity.getBody()).isNotNull();
+        assertThat(responseEntity.getBody().message()).isEqualTo("Too many access code attempts");
     }
 
     @Test
