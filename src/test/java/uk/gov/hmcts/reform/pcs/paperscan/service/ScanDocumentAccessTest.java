@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,20 +31,53 @@ class ScanDocumentAccessTest {
     @Mock
     private SecurityContextService securityContextService;
 
+    private void signedInAs(String userId) {
+        when(securityContextService.getCurrentUserAuthToken()).thenReturn("Bearer user");
+        lenient().when(securityContextService.getCurrentUserId()).thenReturn(userId.toLowerCase(java.util.Locale.ROOT));
+        when(authTokenGenerator.generate()).thenReturn("s2s");
+    }
+
+    private static Document documentCreatedBy(String creator) {
+        Document document = new Document();
+        document.createdBy = creator;
+        return document;
+    }
+
     private ScanDocumentAccess underTest() {
         return new ScanDocumentAccess(caseDocumentClientApi, authTokenGenerator, securityContextService);
     }
 
     @Test
-    void shouldAllowADocumentCdamShowsTheCaseworkerWithTheirOwnToken() {
+    void shouldAllowADocumentTheCaseworkerUploaded() {
         // Given
-        when(securityContextService.getCurrentUserAuthToken()).thenReturn("Bearer user");
-        when(authTokenGenerator.generate()).thenReturn("s2s");
+        signedInAs("Caseworker-1");
         when(caseDocumentClientApi.getMetadataForDocument("Bearer user", "s2s", DOCUMENT_ID))
-            .thenReturn(mock(Document.class));
+            .thenReturn(documentCreatedBy("caseworker-1"));
 
         // When / Then
         assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isTrue();
+    }
+
+    @Test
+    void shouldRefuseAnotherCaseworkersFreshUpload() {
+        // Given
+        signedInAs("caseworker-b");
+        when(caseDocumentClientApi.getMetadataForDocument("Bearer user", "s2s", DOCUMENT_ID))
+            .thenReturn(documentCreatedBy("caseworker-a"));
+
+        // When / Then
+        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isFalse();
+    }
+
+    @Test
+    void shouldRefuseADocumentWithNoCreator() {
+        // Given
+        signedInAs("caseworker-1");
+        when(caseDocumentClientApi.getMetadataForDocument("Bearer user", "s2s", DOCUMENT_ID))
+            .thenReturn(documentCreatedBy(null));
+
+        // When / Then
+        assertThat(underTest().currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).isFalse();
     }
 
     @Test

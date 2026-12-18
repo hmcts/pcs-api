@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -263,9 +264,15 @@ public class ServiceHearingValuesMapper {
 
     private static String partyType(PartyEntity party) {
         // party.type is not set on model and is null in the database
-        return party.isClaimCreator() && party.getOrganisationId() != null
+        return party.isClaimCreator() && (party.getOrganisationId() != null || isNamedByASingleName(party))
             ? PARTY_TYPE_ORGANISATION
             : PARTY_TYPE_INDIVIDUAL;
+    }
+
+    // A claimant made from a paper claim is known by one name that is not split into first and last names.
+    private static boolean isNamedByASingleName(PartyEntity party) {
+        return party.getNameKnown() == VerticalYesNo.YES && StringUtils.isNotBlank(party.getOrgName())
+            && StringUtils.isBlank(party.getFirstName()) && StringUtils.isBlank(party.getLastName());
     }
 
     private static boolean isUnderlesseeOrMortgagee(PartyEntity party) {

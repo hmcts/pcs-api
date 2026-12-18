@@ -125,7 +125,8 @@ public class PaperScanController {
         });
     }
 
-    @GetMapping(value = "/{scanId}/document", produces = MediaType.APPLICATION_PDF_VALUE)
+    // No produces: a refusal has no body, as a JSON one could not be written to a client that asked for a PDF.
+    @GetMapping("/{scanId}/document")
     @Operation(summary = "The scanned PDF", security = {
         @SecurityRequirement(name = "AuthorizationToken"), @SecurityRequirement(name = "ServiceAuthorization")})
     public ResponseEntity<?> document(
@@ -133,19 +134,23 @@ public class PaperScanController {
         @RequestHeader("ServiceAuthorization") String s2sToken,
         @PathVariable UUID scanId) {
 
-        return owned(authorization, scanId, scan -> {
-            if (scan.documentId() == null) {
-                return ResponseEntity.notFound().build();
-            }
-            try {
-                return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_PDF)
-                    .header("Content-Disposition", "inline")
-                    .body(documentFetcher.fetchBytes(scan.documentId()));
-            } catch (FeignException.NotFound | FeignException.Forbidden e) {
-                return ResponseEntity.notFound().build();
-            }
-        });
+        Optional<String> userId = caseworkerId();
+        if (userId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        PaperScanSnapshot scan = paperScanService.findOwnedBy(scanId, userId.get())
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
+        if (scan.documentId() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", "inline")
+                .body(documentFetcher.fetchBytes(scan.documentId()));
+        } catch (FeignException.NotFound | FeignException.Forbidden e) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @PutMapping(value = "/{scanId}/answers", consumes = MediaType.APPLICATION_JSON_VALUE,

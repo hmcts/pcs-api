@@ -149,6 +149,53 @@ class PaperScanControllerSecurityTest {
     }
 
     @Test
+    void shouldRefuseTheDocumentToAUserWithNoHearingCentreRoleWithoutABody() throws Exception {
+        // Given
+        when(idamUserInfoApi.getUserInfo("Bearer citizen-token"))
+            .thenReturn(UserInfo.builder().uid("citizen-user").roles(List.of("citizen")).build());
+        when(roleAssignmentApi.getRoles("pcs-s2s", "Bearer citizen-token", "citizen-user"))
+            .thenReturn(assignments("citizen"));
+
+        // When / Then
+        mockMvc.perform(get(URL + "/document").accept(MediaType.APPLICATION_PDF)
+                            .header("Authorization", "Bearer citizen-token").header("ServiceAuthorization", "s2s"))
+            .andExpect(status().isForbidden())
+            .andExpect(content().string(""));
+    }
+
+    @Test
+    void shouldAnswerNotFoundToTheDocumentOfAScanSomeoneElseUploaded() throws Exception {
+        // Given
+        when(idamUserInfoApi.getUserInfo("Bearer second-token"))
+            .thenReturn(UserInfo.builder().uid("second-caseworker").roles(List.of("caseworker")).build());
+        when(roleAssignmentApi.getRoles("pcs-s2s", "Bearer second-token", "second-caseworker"))
+            .thenReturn(assignments("hearing-centre-admin"));
+        when(paperScanService.findOwnedBy(SCAN_ID, "second-caseworker")).thenReturn(Optional.empty());
+
+        // When / Then
+        mockMvc.perform(get(URL + "/document").accept(MediaType.APPLICATION_PDF)
+                            .header("Authorization", "Bearer second-token").header("ServiceAuthorization", "s2s"))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldStreamTheDocumentAsAPdfToItsUploader() throws Exception {
+        // Given
+        when(idamUserInfoApi.getUserInfo("Bearer user-token"))
+            .thenReturn(UserInfo.builder().uid(USER_ID).roles(List.of("caseworker")).build());
+        when(roleAssignmentApi.getRoles("pcs-s2s", "Bearer user-token", USER_ID))
+            .thenReturn(assignments("hearing-centre-admin"));
+        when(documentFetcher.fetchBytes(PaperScanFixtures.DOCUMENT_ID)).thenReturn(new byte[] {'%', 'P', 'D', 'F'});
+
+        // When / Then
+        mockMvc.perform(get(URL + "/document").accept(MediaType.APPLICATION_PDF)
+                            .header("Authorization", "Bearer user-token").header("ServiceAuthorization", "s2s"))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+            .andExpect(content().bytes(new byte[] {'%', 'P', 'D', 'F'}));
+    }
+
+    @Test
     void shouldRefuseATokenIdamDoesNotAccept() throws Exception {
         // Given
         when(idamUserInfoApi.getUserInfo(any())).thenThrow(mock(FeignException.Unauthorized.class));

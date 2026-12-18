@@ -549,6 +549,43 @@ class ServiceHearingValuesMapperTest {
     }
 
     @Test
+    void shouldSendAClaimantKnownByASingleNameAsAnOrganisationWithThatName() {
+        PartyEntity claimant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(true)
+            .nameKnown(VerticalYesNo.YES)
+            .orgName("Priya Raman and Dev Raman")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("ORG");
+            assertThat(party.getIndividualDetails()).isNull();
+            assertThat(party.getOrganisationDetails().getName()).isEqualTo("Priya Raman and Dev Raman");
+        });
+    }
+
+    @Test
+    void shouldKeepAClaimantWithFirstAndLastNamesAnIndividualEvenWithAnOrgName() {
+        PartyEntity claimant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(true)
+            .nameKnown(VerticalYesNo.YES)
+            .firstName("Priya")
+            .lastName("Raman")
+            .orgName("Raman Lettings")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .satisfies(party -> assertThat(party.getPartyType()).isEqualTo("IND"));
+    }
+
+    @Test
     void shouldTreatPartyThatIsNotClaimCreatorAsIndividualEvenWithOrganisationId() {
         PartyEntity defendant = PartyEntity.builder()
             .id(UUID.randomUUID())
