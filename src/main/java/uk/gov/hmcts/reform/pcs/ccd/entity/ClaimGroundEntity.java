@@ -52,8 +52,6 @@ public class ClaimGroundEntity {
 
     private String groundsTypeKey;
 
-    private String groundsSubtypeKey;
-
     @UpdateTimestamp
     private LocalDateTime lastModified;
 
