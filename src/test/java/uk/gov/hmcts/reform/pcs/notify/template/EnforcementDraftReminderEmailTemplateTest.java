@@ -63,7 +63,9 @@ class EnforcementDraftReminderEmailTemplateTest {
         assertThat(email)
             .startsWith("Dear Sam Saver")
             .contains("Case number: 1234-5678-9012-3456")
-            .contains("Case name: JANE SMITH VS JOHN DOE")
+            .contains("Case name: Jane Smith vs John Doe")
+            .contains("HM Courts and Tribunals Service\nTelephone: 0300 123 7050")
+            .contains("[Find out about call charges](https://www.gov.uk/call-charges)")
             .contains("Your application has been saved as a draft and will be deleted on 5 January 2026.")
             .contains("To continue your application, sign in to your account at: "
                           + "https://manage-case.example/cases/case-details/PCS/PCS/1234567890123456")
@@ -81,6 +83,9 @@ class EnforcementDraftReminderEmailTemplateTest {
             .contains("will be deleted on 5 January 2026.")
             .contains("Annwyl Sam Saver")
             .contains("Rhif yr achos: 1234-5678-9012-3456")
+            .contains("Enw'r achos: Jane Smith vs John Doe")
+            .contains("Gwasanaeth Llysoedd a Thribiwnlysoedd EF\nFfôn: 0300 123 7050")
+            .contains("[Gwybodaeth am gostau galwadau](https://www.gov.uk/call-charges)")
             .contains("Mae eich cais wedi'i gadw fel drafft a bydd yn cael ei ddileu ar 5 Ionawr 2026.")
             .doesNotContain("{{", "}}");
         assertThat(email.indexOf("Dear Sam Saver")).isLessThan(email.indexOf("Annwyl Sam Saver"));
