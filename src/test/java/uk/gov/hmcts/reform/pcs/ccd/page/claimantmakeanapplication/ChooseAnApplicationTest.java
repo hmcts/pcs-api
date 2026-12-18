@@ -9,6 +9,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.ClaimantGenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,7 +26,11 @@ class ChooseAnApplicationTest extends BasePageTest {
         // Given
         PCSCase caseData = PCSCase.builder()
             .xuiGenAppRequest(XuiGenAppRequest.builder()
-                                  .claimantGenAppType(ClaimantGenAppType.SET_ASIDE)
+                                  .genAppTypeOptions(DynamicStringList.builder()
+                                                          .value(DynamicStringListElement.builder()
+                                                                     .code(ClaimantGenAppType.SET_ASIDE.name())
+                                                                     .build())
+                                                          .build())
                                   .build())
             .build();
 

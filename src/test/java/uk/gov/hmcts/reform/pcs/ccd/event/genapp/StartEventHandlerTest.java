@@ -16,8 +16,10 @@ import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.ClaimantGenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.DraftOrderWordingAccess;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.FeeApplier;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
@@ -225,6 +227,51 @@ class StartEventHandlerTest {
 
         // Then
         assertThat(caseData.getXuiGenAppRequest().getShowHwfScreens()).isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
+    void shouldOfferTransferToHighCourtWhenEnforcementIsEnabled() {
+
+        when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)).thenReturn(true);
+        when(legalRepresentativeService.getRepresentedPartiesDynamicList(null, TEST_CASE_REFERENCE))
+            .thenReturn(DynamicList.builder().listItems(List.of()).build());
+        PCSCase caseData = PCSCase.builder()
+            .xuiGenAppRequest(XuiGenAppRequest.builder().build())
+            .build();
+
+        underTest.start(eventPayload(caseData));
+
+        assertThat(caseData.getXuiGenAppRequest().getGenAppTypeOptions().getListItems())
+            .extracting(DynamicStringListElement::getCode)
+            .containsExactly(
+                ClaimantGenAppType.ADJOURN.name(),
+                ClaimantGenAppType.SET_ASIDE.name(),
+                ClaimantGenAppType.TRANSFER_TO_HIGH_COURT.name(),
+                ClaimantGenAppType.SOMETHING_ELSE.name()
+            );
+    }
+
+    @Test
+    void shouldNotOfferTransferToHighCourtWhenEnforcementIsDisabled() {
+
+        when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)).thenReturn(false);
+        when(legalRepresentativeService.getRepresentedPartiesDynamicList(null, TEST_CASE_REFERENCE))
+            .thenReturn(DynamicList.builder().listItems(List.of()).build());
+        PCSCase caseData = PCSCase.builder()
+            .xuiGenAppRequest(XuiGenAppRequest.builder().build())
+            .build();
+
+        underTest.start(eventPayload(caseData));
+
+        assertThat(caseData.getXuiGenAppRequest().getGenAppTypeOptions().getListItems())
+            .extracting(DynamicStringListElement::getCode)
+            .containsExactly(
+                ClaimantGenAppType.ADJOURN.name(),
+                ClaimantGenAppType.SET_ASIDE.name(),
+                ClaimantGenAppType.SOMETHING_ELSE.name()
+            );
     }
 
     private static EventPayload<PCSCase, State> eventPayload(PCSCase caseData) {

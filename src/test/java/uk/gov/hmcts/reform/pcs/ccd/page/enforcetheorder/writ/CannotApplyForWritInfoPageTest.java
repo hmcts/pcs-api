@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -19,6 +20,18 @@ class CannotApplyForWritInfoPageTest extends BasePageTest {
     @BeforeEach
     void setUp() {
         setPageUnderTest(new CannotApplyForWritInfoPage());
+    }
+
+    @Test
+    @DisplayName("Should link to the claimant's Transfer to the High Court event in a new tab")
+    void shouldLinkToClaimantTransferToHighCourtInNewTab() {
+        assertThat(event.getFields().getFields()).map(Field.FieldBuilder::build)
+            .filteredOn(field -> "cannotApplyForWritInfo-text".equals(field.getId()))
+            .singleElement()
+            .extracting(Field::getLabel)
+            .asString()
+            .contains("href=\"/cases/case-details/${[CASE_REFERENCE]}/trigger/claimantTransferToHighCourt\"")
+            .contains("target=\"_blank\" rel=\"noopener noreferrer\"");
     }
 
     @Nested

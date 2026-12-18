@@ -15,6 +15,9 @@ public enum ClaimantGenAppType implements HasLabel {
                   + "the court to set aside its order if you have a good reason. "
                   + "For example, if you were unable to attend the court hearing because you were ill"),
 
+    TRANSFER_TO_HIGH_COURT("Transfer enforcement of the possession order to the High Court - For example, "
+                               + "to apply for a writ of possession"),
+
     SOMETHING_ELSE("Something else - Make an application for something that is not listed above");
 
     private final String label;

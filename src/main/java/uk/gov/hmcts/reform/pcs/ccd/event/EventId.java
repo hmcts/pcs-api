@@ -13,6 +13,7 @@ public enum EventId {
     submitDefendantResponse,
     makeAnApplication,
     claimantMakeAnApplication,
+    claimantTransferToHighCourt,
     createTestCase,
     createCaseLink,
     maintainCaseLink,

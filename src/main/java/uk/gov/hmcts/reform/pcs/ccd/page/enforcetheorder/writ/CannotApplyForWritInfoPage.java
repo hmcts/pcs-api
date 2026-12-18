@@ -8,6 +8,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.ShowConditionsEnforcementType;
 
+import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.claimantTransferToHighCourt;
+
 public class CannotApplyForWritInfoPage implements CcdPageConfiguration {
 
     static final String ERROR_MESSAGE =
@@ -24,10 +26,12 @@ public class CannotApplyForWritInfoPage implements CcdPageConfiguration {
             <p class="govuk-body govuk-!-font-weight-bold">How to transfer your claim to
             the High Court</p>
             <p class="govuk-body">You must make an application if you want to transfer your claim to the High Court.</p>
-            <p><a id="cannotApplyForWritInfo-link" class="govuk-link">
+            <p><a id="cannotApplyForWritInfo-link" class="govuk-link"
+            href="/cases/case-details/${[CASE_REFERENCE]}/trigger/%s"
+            target="_blank" rel="noopener noreferrer">
             Transfer your claim from the County Court to the High Court</a>
             (make an application)</p>
-            """;
+            """.formatted(claimantTransferToHighCourt.name());
 
     @Override
     public void addTo(PageBuilder pageBuilder) {

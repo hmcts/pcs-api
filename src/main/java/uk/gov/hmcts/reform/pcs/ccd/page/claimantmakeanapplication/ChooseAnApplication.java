@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.ClaimantGenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
@@ -49,7 +50,7 @@ public class ChooseAnApplication implements CcdPageConfiguration {
             .readonly(XuiGenAppRequest::getStandardFee, NEVER_SHOW, true)
             .readonly(XuiGenAppRequest::getMaxFee, NEVER_SHOW, true)
             .readonly(XuiGenAppRequest::getApplicationType, NEVER_SHOW, true)
-            .mandatory(XuiGenAppRequest::getClaimantGenAppType)
+            .mandatory(XuiGenAppRequest::getGenAppTypeOptions)
             .done();
     }
 
@@ -59,7 +60,8 @@ public class ChooseAnApplication implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
         XuiGenAppRequest xuiGenAppRequest = caseData.getXuiGenAppRequest();
 
-        xuiGenAppRequest.setApplicationType(xuiGenAppRequest.getClaimantGenAppType().toGenAppType());
+        String selectedType = xuiGenAppRequest.getGenAppTypeOptions().getValueCode();
+        xuiGenAppRequest.setApplicationType(ClaimantGenAppType.valueOf(selectedType).toGenAppType());
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
