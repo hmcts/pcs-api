@@ -83,9 +83,9 @@ public class CaseCreationHelper {
 
     String createPartyAccessCode(PcsCaseEntity caseEntity, UUID partyId) {
         PartyAccessCodeEntity pac = PartyAccessCodeEntity.builder()
-            .party(PartyEntity.builder()
-                    .id(partyId)
-                    .build())
+            .party(caseEntity.getParties().stream()
+                .filter(party -> partyId.equals(party.getId()))
+                .findFirst().orElseThrow())
             .pcsCase(caseEntity)
             .code(hashingService.encodeForStorage(ACCESS_CODE))
             .role(PartyRole.DEFENDANT)

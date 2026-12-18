@@ -63,9 +63,7 @@ class PartyAccessCodeConstraintIT extends AbstractPostgresContainerIT {
 
     private PartyAccessCodeEntity accessCode(PcsCaseEntity pcsCase, PartyEntity defendant, String code) {
         return PartyAccessCodeEntity.builder()
-            .party(PartyEntity.builder()
-                    .id(defendant.getId())
-                    .build())
+            .party(defendant)
             .pcsCase(pcsCase)
             .code(code)
             .role(PartyRole.DEFENDANT)

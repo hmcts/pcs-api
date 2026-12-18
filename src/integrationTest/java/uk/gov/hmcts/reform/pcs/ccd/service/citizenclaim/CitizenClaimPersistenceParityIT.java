@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Version;
 import org.hibernate.Hibernate;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -707,8 +708,8 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
     /**
      * The persisted values of an entity and everything it owns, as indented text. Generated ids, row
-     * timestamps and references back up the graph are left out; collections are sorted so the text does not
-     * depend on load order.
+     * timestamps, optimistic locking versions and references back up the graph are left out; collections
+     * are sorted so the text does not depend on load order.
      */
     private static final class EntityDump {
 
@@ -770,7 +771,8 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
                 return true;
             }
             if (field.isAnnotationPresent(CreationTimestamp.class)
-                || field.isAnnotationPresent(UpdateTimestamp.class)) {
+                || field.isAnnotationPresent(UpdateTimestamp.class)
+                || field.isAnnotationPresent(Version.class)) {
                 return true;
             }
             if (value instanceof Temporal && !(value instanceof LocalDate) && VOLATILE_TIME.matcher(name).matches()) {
