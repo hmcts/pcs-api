@@ -82,6 +82,17 @@ public abstract class OrderEventIT extends AbstractPostgresContainerIT {
             taskId);
     }
 
+    /** The judge sends an order returned to them for review again, answering its query, with any reply. */
+    protected static MakeOrderRequest answering(Order order, String notes, String answer, String reply,
+                                                String taskId) {
+        Map<String, Object> formData = new java.util.LinkedHashMap<>(Map.of("notes", notes, "query-answer", answer));
+        if (reply != null) {
+            formData.put("query-reply", reply);
+        }
+        return new MakeOrderRequest(MakeOrderRequest.Action.SUBMIT_FOR_REVIEW, new OrderChange(
+            order.id(), order.version(), order.orderType(), formData, order.docweaveSnapshot()), taskId);
+    }
+
     /** The orders row an event changed: where the order now is. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     protected record OrderRow(UUID id, OrderState state) {

@@ -123,7 +123,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             .orElseThrow(() -> ExternalRejection.because("Open the order to review from its task"));
         OrderEntity order = orderAwaitingReview(orderId, start.caseReference());
         return ExternalStartResponse.started(new OrderStart(
-            OrderStart.Order.submitted(order, orderSteps.latest(order)),
+            OrderStart.Order.submitted(order, orderSteps.latest(order), messageService.lastQuery(order).orElse(null)),
             orderCaseContext.of(order.getPcsCase()), OrderStart.Hearing.ofOrder(order), List.of(), null,
             OrderStart.judge(order.getAuthorName()),
             OrderStart.bankHolidays(bankHolidays)));
@@ -148,7 +148,8 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             order, RETURNED_TO_JUDGE, IdamUserIds.normalise(caseworker.getUid()),
             OrderStepEntity.builder()
                 .orderType(submitted.getOrderType())
-                .formData(submitted.getFormData())
+                // The judge answers each query afresh, so the order goes back without their last answer.
+                .formData(MakeOrder.withoutQueryAnswer(submitted.getFormData()))
                 .docweaveSnapshot(submitted.getDocweaveSnapshot())
                 .messageEntry(messageService.recordOrderQuery(order, submitted.getCreatedAt(),
                     IdamUserIds.normalise(caseworker.getUid()), orderTasks.currentUserName("Court staff"), query)));
