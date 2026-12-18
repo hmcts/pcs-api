@@ -52,6 +52,8 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.NotificationsTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RiskAssessmentClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RiskAssessmentInternalAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
@@ -1208,6 +1210,17 @@ public class PCSCase {
     )
     private String judicialNotesMarkdownLabel;
 
+    @CCD(searchable = false, access = {RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class})
+    private String riskAssessmentMarkdown;
+
+    @CCD(
+        label = "${riskAssessmentMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class}
+    )
+    private String riskAssessmentMarkdownLabel;
+
     @CCD(searchable = false, access = {InternalTabAccess.class})
     private String caseReviewDatesMarkdown;
 
@@ -1375,12 +1388,6 @@ public class PCSCase {
     )
     private WarrantReturn warrantReturn;
 
-    @CCD(
-        searchable = false,
-        access = {BailiffAccess.class}
-    )
-    private EnforcementEventShowConditions enfShowConditions;
-
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
     private YesOrNo hasDraftResponse;
     @CCD(
@@ -1397,6 +1404,12 @@ public class PCSCase {
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
+
+    @CCD(
+        searchable = false,
+        access = {BailiffAccess.class, RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class}
+    )
+    private EnforcementShowConditions enfShowConditions;
 
     @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
             + "the details in the future.")

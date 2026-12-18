@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -84,7 +86,7 @@ class GeneratedDefinitionTest {
             .distinct()
             .toList()));
 
-        assertThat(roleByTab).hasSize(20);
+        assertThat(roleByTab).hasSize(21);
         roleByTab.forEach((tabId, roles) -> {
             if (tabId.startsWith("support")) {
                 assertThat(roles).as(tabId).hasSize(1);
@@ -226,6 +228,117 @@ class GeneratedDefinitionTest {
                 .contains("featureFlags.hearingAndNotificationTabsEnabled=\"YES\""));
         assertThat(readers.get("hearingListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(staffProfiles);
         assertThat(readers.get("hearingListMarkdown")).containsExactlyInAnyOrderElementsOf(staffProfiles);
+    }
+
+    @Test
+    void bailiffAdminHasRegisteredAmMappingAndCaseTypePermissions() {
+        assertThat(rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json")))
+            .filteredOn(row -> "bailiff-admin".equals(row.path("RoleName").asText()))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("AccessProfiles").asText()).isEqualTo("bailiff-admin");
+                assertThat(row.path("Disabled").asText()).isEqualTo("N");
+            });
+        assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseType.json")))
+            .filteredOn(row -> "bailiff-admin".equals(row.path("UserRole").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("CRU"));
+    }
+
+    @Test
+    void riskAssessmentPreservesBailiffAdminEventPermissions() {
+        assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
+            .filteredOn(row -> "bailiff-admin".equals(row.path("UserRole").asText()))
+            .extracting(row -> row.path("CaseEventID").asText())
+            .containsExactly("ext:recordWarrantReturn");
+    }
+
+    @Test
+    void riskAssessmentSharedFieldsAreReadableOnlyByConfirmedPersonas() {
+        Set<String> internal = union(INTERNAL_PROFILES, Set.of(
+            "bailiff-admin",
+            "hearing-centre-team-leader", "ctsc-team-leader", "wlu-team-leader"
+        ));
+        Set<String> profiles = union(internal, Set.of("claimant", "claimant-solicitor", "[CLAIMANTSOLICITOR]"));
+        for (String field : List.of("riskAssessmentMarkdown", "riskAssessmentMarkdownLabel")) {
+            assertThat(readers.get(field)).containsExactlyInAnyOrderElementsOf(profiles);
+        }
+        assertThat(rows(DEFINITION_DIR.resolve("CaseField.json")))
+            .noneMatch(row -> row.path("ID").asText().startsWith("riskAssessmentInternal")
+                || row.path("ID").asText().startsWith("riskAssessmentClaimant"));
+        assertThat(tabs.get("riskAssessment"))
+            .filteredOn(row -> row.has("TabShowCondition"))
+            .extracting(row -> row.get("TabShowCondition").asText())
+            .containsExactly("enfShowConditions.canViewRiskAssessment=\"Yes\"");
+    }
+
+    @Test
+    void riskAssessmentTabConditionFieldIsRegisteredOnAHiddenTabForCcdImport() {
+        String visibilityField = "enfShowConditions";
+        assertThat(rows(DEFINITION_DIR.resolve("CaseField.json")))
+            .filteredOn(row -> visibilityField.equals(row.path("ID").asText()))
+            .singleElement().satisfies(row ->
+                assertThat(row.path("FieldType").asText()).isEqualTo("EnforcementShowConditions"));
+        assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes")))
+            .filteredOn(row -> "EnforcementShowConditions".equals(row.path("ID").asText()))
+            .extracting(row -> row.path("ListElementCode").asText())
+            .containsExactlyInAnyOrder("recordWarrantReturn", "canViewRiskAssessment");
+        assertThat(rows(DEFINITION_DIR.resolve("CaseField.json")))
+            .noneMatch(row -> row.path("ID").asText().startsWith("enfShowConditions_"));
+        assertThat(tabs.get("hidden"))
+            .filteredOn(row -> visibilityField.equals(row.path("CaseFieldID").asText()))
+            .singleElement().satisfies(row ->
+                assertThat(row.path("FieldShowCondition").asText()).isEqualTo(ShowConditions.NEVER_SHOW));
+        assertThat(tabs.get("hidden"))
+            .filteredOn(row -> row.has("TabShowCondition"))
+            .extracting(row -> row.path("TabShowCondition").asText())
+            .containsExactly(ShowConditions.NEVER_SHOW);
+    }
+
+    @Test
+    void riskAssessmentMarkdownLabelsHaveNoAdditionalShowConditions() {
+        assertThat(tabs.get("riskAssessment"))
+            .filteredOn(row -> row.path("CaseFieldID").asText().endsWith("MarkdownLabel"))
+            .hasSize(1)
+            .allSatisfy(row -> assertThat(row.path("FieldShowCondition").asText()).isEmpty());
+    }
+
+    @Test
+    void deferredBailiffRolesAreNotIncludedInTheDefinition() {
+        Set<String> deferredRoles = Set.of("bailiff", "bailiff-manager");
+        assertThat(rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json")))
+            .noneMatch(row -> deferredRoles.contains(row.path("RoleName").asText()));
+        for (String file : List.of("AuthorisationCaseType.json", "AuthorisationCaseField")) {
+            assertThat(rows(DEFINITION_DIR.resolve(file)))
+                .noneMatch(row -> deferredRoles.contains(row.path("UserRole").asText()));
+        }
+    }
+
+    @Test
+    void riskAssessmentShowConditionIsReadableByTheSameUsersAsTheTab() {
+        Set<String> profiles = union(readers.get("riskAssessmentMarkdownLabel"),
+                                     Set.of("claimant", "claimant-solicitor", "[CLAIMANTSOLICITOR]"));
+        assertThat(readers.get("enfShowConditions"))
+            .containsExactlyInAnyOrderElementsOf(profiles);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"claimant", "claimant-solicitor", "[CLAIMANTSOLICITOR]"})
+    void claimantSideProfilesHaveOnlyReadAccessToTheirAssessment(String profile) {
+        assertThat(visible(tabs.get("riskAssessment"), Set.of(profile))).isTrue();
+        List<JsonNode> permissions = rows(DEFINITION_DIR.resolve("AuthorisationCaseField"));
+        for (String field : List.of("riskAssessmentMarkdown", "riskAssessmentMarkdownLabel",
+                                    "enfShowConditions")) {
+            assertThat(permissions).filteredOn(row -> field.equals(row.path("CaseFieldID").asText())
+                && profile.equals(row.path("UserRole").asText()))
+                .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("R"));
+        }
+        assertThat(readers.get("enfShowConditions")).contains(profile);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"citizen", "caseworker-pcs-solicitor", "[DEFENDANT]", "defendant-solicitor",
+        "[DEFENDANTSOLICITOR]", "duty-advisor-request", "caseworker-caa"})
+    void genericAndDefendantProfilesCannotSeeTheRiskAssessmentTab(String profile) {
+        assertThat(visible(tabs.get("riskAssessment"), Set.of(profile))).isFalse();
     }
 
     @Test
