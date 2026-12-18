@@ -27,6 +27,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 
 class ShowConditionsTest {
 
@@ -42,6 +43,7 @@ class ShowConditionsTest {
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
         Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
+        Map.entry(RELEASE_PACK, "featureFlags.releasePackEnabled"),
         Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, "featureFlags.lrPrivateLandlordMakeAClaimEnabled")
     );
 

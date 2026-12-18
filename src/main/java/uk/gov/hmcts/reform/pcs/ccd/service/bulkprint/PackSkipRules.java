@@ -107,8 +107,18 @@ public class PackSkipRules {
             return true;
         }
         // If the claimant has not issued a gen app within the 24-hour hold, the claim pack is released
-        return LocalDateTime.now(utcClock).isBefore(claim.getClaimIssuedDate().plus(genAppExpectedHold))
+        return LocalDateTime.now(utcClock).isBefore(genAppHoldDeadline(claim))
             || hasIssuedClaimantGenApp(pcsCase, claim);
+    }
+
+    public boolean isMadeWithinGenAppExpectedHold(ClaimEntity claim, GenAppEntity genApp) {
+        return claim.getGenAppExpected() == VerticalYesNo.YES
+            && genApp.getApplicationSubmittedDate() != null
+            && genApp.getApplicationSubmittedDate().isBefore(genAppHoldDeadline(claim));
+    }
+
+    private LocalDateTime genAppHoldDeadline(ClaimEntity claim) {
+        return claim.getClaimIssuedDate().plus(genAppExpectedHold);
     }
 
     private boolean hasIssuedClaimantGenApp(PcsCaseEntity pcsCase, ClaimEntity claim) {
@@ -117,7 +127,7 @@ public class PackSkipRules {
             throw new IllegalStateException("No claimants found for claim " + claim.getId());
         }
         UUID claimantId = claimants.getFirst().getId();
-        LocalDateTime holdDeadline = claim.getClaimIssuedDate().plus(genAppExpectedHold);
+        LocalDateTime holdDeadline = genAppHoldDeadline(claim);
         return pcsCase.getGenApps().stream()
             .filter(genApp -> GenAppState.isIssued(genApp.getState()))
             .filter(genApp -> genApp.getParty().getId().equals(claimantId))

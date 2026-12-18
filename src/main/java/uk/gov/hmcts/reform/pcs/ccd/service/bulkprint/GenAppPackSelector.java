@@ -100,7 +100,7 @@ public class GenAppPackSelector {
             .toList();
     }
 
-    private boolean isDefendantSelfServeWithNoticeAndDocument(GenAppEntity genApp, Set<UUID> defendantIds) {
+    boolean isDefendantSelfServeWithNoticeAndDocument(GenAppEntity genApp, Set<UUID> defendantIds) {
         return isIssuedWithNoticeAndDocument(genApp) && isDefendantSelfServeGenApp(genApp, defendantIds);
     }
 

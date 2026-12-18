@@ -1392,6 +1392,15 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo hasUnsubmittedEnforcementData;
 
+    @CCD(searchable = false)
+    private YesOrNo hasHeldPacks;
+
+    @CCD(
+        searchable = false,
+        typeOverride = FieldType.DynamicMultiSelectList
+    )
+    private DynamicMultiSelectStringList releasePackSelection;
+
     @JsonProperty("TTL")
     @CCD(
         typeOverride = FieldType.TTL

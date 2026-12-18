@@ -462,6 +462,42 @@ class PackSkipRulesTest {
     }
 
     @Test
+    @DisplayName("A gen app made within 24 hours of issue on a claim expecting one is within the hold")
+    void shouldTreatGenAppMadeWithinHoldAsExpected() {
+        ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(48));
+        GenAppEntity genApp = GenAppEntity.builder().applicationSubmittedDate(NOW.minusHours(25)).build();
+
+        assertThat(underTest.isMadeWithinGenAppExpectedHold(claim, genApp)).isTrue();
+    }
+
+    @Test
+    @DisplayName("A gen app made 24 hours or more after issue is outside the hold")
+    void shouldNotTreatGenAppMadeAfterHoldAsExpected() {
+        ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(48));
+        GenAppEntity genApp = GenAppEntity.builder().applicationSubmittedDate(NOW.minusHours(24)).build();
+
+        assertThat(underTest.isMadeWithinGenAppExpectedHold(claim, genApp)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A gen app is never within the hold when the claim did not expect one")
+    void shouldNotTreatGenAppAsExpectedWhenClaimDidNotExpectOne() {
+        ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(48));
+        claim.setGenAppExpected(VerticalYesNo.NO);
+        GenAppEntity genApp = GenAppEntity.builder().applicationSubmittedDate(NOW.minusHours(47)).build();
+
+        assertThat(underTest.isMadeWithinGenAppExpectedHold(claim, genApp)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A gen app with no submitted date is not within the hold")
+    void shouldNotTreatGenAppWithoutSubmittedDateAsExpected() {
+        ClaimEntity claim = englishClaimExpectingGenApp(NOW.minusHours(48));
+
+        assertThat(underTest.isMadeWithinGenAppExpectedHold(claim, GenAppEntity.builder().build())).isFalse();
+    }
+
+    @Test
     @DisplayName("Throws IllegalStateException when checking the gen app hold for a claim with no claimants")
     void shouldThrowExceptionWhenClaimHasNoClaimants() {
         enableRelease14();

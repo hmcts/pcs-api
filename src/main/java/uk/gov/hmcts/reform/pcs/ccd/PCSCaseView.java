@@ -43,6 +43,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementOrderView;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.ccd.view.GenAppsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.HearingView;
+import uk.gov.hmcts.reform.pcs.ccd.view.HeldPacksView;
 import uk.gov.hmcts.reform.pcs.ccd.view.JudicialNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.MessagesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NotificationsView;
@@ -115,6 +116,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final NotificationsView notificationsView;
     private final JudicialNoteView judicialNoteView;
     private final EnforcementOrderView enforcementOrderView;
+    private final HeldPacksView heldPacksView;
     private final ClaimFeeView claimFeeView;
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
     private final EnforcementEventShowConditionsView enforcementEventShowConditionsView;
@@ -215,6 +217,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         caseListView.setCaseFields(pcsCase);
         defendantResponseView.setCaseFields(pcsCase, pcsCaseEntity);
         featureFlagView.setCaseFields(pcsCase);
+        heldPacksView.setCaseFields(pcsCase, pcsCaseEntity);
         hearingView.setCaseFields(pcsCase, pcsCaseEntity);
         messagesView.setCaseFields(pcsCase, pcsCaseEntity);
         notificationsView.setCaseFields(pcsCase, pcsCaseEntity);

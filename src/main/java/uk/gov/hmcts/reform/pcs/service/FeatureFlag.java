@@ -30,6 +30,8 @@ public enum FeatureFlag {
     // Gives chosen users the updated Manage hearing before case management release 2, which gives it to all court
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
+    // Gives court staff the Release Pack event for packs the bulk print sweep holds back (HDPI-9012).
+    RELEASE_PACK("release-pack-enabled", false),
     // Sends notices of hearing, and hearing change notices when they adjourn a hearing, for hearings chosen staff add
     // or change in Manage hearing, before case management release 2 sends them for all court staff.
     HEARING_NOTICES("hearing-notices-enabled", false, true),

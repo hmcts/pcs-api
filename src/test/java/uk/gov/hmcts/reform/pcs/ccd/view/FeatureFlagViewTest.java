@@ -38,6 +38,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
@@ -56,6 +57,7 @@ class FeatureFlagViewTest {
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
         Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled),
+        Map.entry(RELEASE_PACK, FeatureFlags::getReleasePackEnabled),
         Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled)
     );
 
