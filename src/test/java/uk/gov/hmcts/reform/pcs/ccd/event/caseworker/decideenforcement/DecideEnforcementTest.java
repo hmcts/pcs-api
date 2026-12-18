@@ -239,8 +239,14 @@ class DecideEnforcementTest extends BaseEventTest {
         void shouldThrowExceptionIfNoWarrantOrWritIdSet() {
             // Given
             PCSCase caseData = PCSCase.builder()
-                .enforcementDecision(EnforcementDecision.builder().build())
+                .enforcementDecision(EnforcementDecision.builder()
+                                         .enforcementApplicationId(UUID.randomUUID().toString())
+                                         .build())
                 .build();
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             Throwable throwable = catchThrowable(() -> callSubmitHandler(caseData));
@@ -257,10 +263,14 @@ class DecideEnforcementTest extends BaseEventTest {
             int warrantId = 2001;
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder()
+                                         .enforcementApplicationId(UUID.randomUUID().toString())
                                          .warrantId(warrantId)
                                          .build())
                 .build();
 
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.empty());
 
             // When
@@ -278,10 +288,14 @@ class DecideEnforcementTest extends BaseEventTest {
             int writId = 2002;
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder()
+                                         .enforcementApplicationId(UUID.randomUUID().toString())
                                          .writId(writId)
                                          .build())
                 .build();
 
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
             when(writRepository.findById(writId)).thenReturn(Optional.empty());
 
             // When
@@ -310,7 +324,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .build();
 
             WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             callSubmitHandler(caseData);
@@ -337,7 +354,10 @@ class DecideEnforcementTest extends BaseEventTest {
             WarrantEntity warrantEntity = WarrantEntity.builder()
                 .warrantNumber(expectedWarrantNumber)
                 .build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
             when(warrantRepository.findById(anyInt())).thenReturn(Optional.of(warrantEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -365,7 +385,10 @@ class DecideEnforcementTest extends BaseEventTest {
             WritEntity writEntity = WritEntity.builder()
                 .writNumber(expectedWritNumber)
                 .build();
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
             when(writRepository.findById(anyInt())).thenReturn(Optional.of(writEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -396,10 +419,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .build();
 
             EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
-            WarrantEntity warrantEntity = WarrantEntity.builder()
-                .enfApplication(enforcementApplicationEntity)
-                .build();
+            WarrantEntity warrantEntity = WarrantEntity.builder().build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -440,10 +463,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .build();
 
             EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
-            WritEntity writEntity = WritEntity.builder()
-                .enfApplication(enforcementApplicationEntity)
-                .build();
+            WritEntity writEntity = WritEntity.builder().build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -477,10 +500,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .build();
 
             EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
-            WarrantEntity warrantEntity = WarrantEntity.builder()
-                .enfApplication(enforcementApplicationEntity)
-                .build();
+            WarrantEntity warrantEntity = WarrantEntity.builder().build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -515,8 +538,10 @@ class DecideEnforcementTest extends BaseEventTest {
                 .build();
 
             EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder().build();
-            WritEntity writEntity = WritEntity.builder().enfApplication(enforcementApplicationEntity).build();
+            WritEntity writEntity = WritEntity.builder().build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
+            when(enforcementApplicationService.loadEnforcementApplication(any()))
+                .thenReturn(enforcementApplicationEntity);
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
@@ -542,6 +567,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Change in party circumstances",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.CHANGE_IN_PARTY_CIRCUMSTANCES)
                         .changeInPartyCircumstancesDetails("details of change in party circumstances")
@@ -554,6 +580,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Applying to enforce out of time",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.APPLYING_OUT_OF_TIME)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -566,6 +593,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Order not enforceable",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.ORDER_NOT_ENFORCEABLE)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -578,6 +606,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Possession order set aside or suspended",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.ORDER_SET_ASIDE_OR_SUSPENDED)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -590,6 +619,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Applying to enforce before the possession date",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.APPLYING_BEFORE_POSSESSION_DATE)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -602,6 +632,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Case not transferred to the High Court",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.CASE_NOT_TRANSFERRED_TO_HIGH_COURT)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -614,6 +645,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Another possession enforcement journey ongoing",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.ANOTHER_ENFORCEMENT_ONGOING)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -626,6 +658,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Defendant(s) in breathing space",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.DEFENDANTS_IN_BREATHING_SPACE)
                         .changeInPartyCircumstancesDetails("should be ignored")
@@ -638,6 +671,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 argumentSet(
                     "Other rejection reason",
                     EnforcementDecision.builder()
+                        .enforcementApplicationId(UUID.randomUUID().toString())
                         .acceptReject(AcceptReject.REJECT)
                         .rejectionReason(RejectionReason.OTHER)
                         .changeInPartyCircumstancesDetails("should be ignored")

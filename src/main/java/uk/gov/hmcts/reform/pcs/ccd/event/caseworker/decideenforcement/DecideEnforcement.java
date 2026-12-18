@@ -103,10 +103,12 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
-        EnforcementApplicationEntity enforcementApplicationEntity;
+
+        UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
+        EnforcementApplicationEntity enforcementApplicationEntity =
+            enforcementApplicationService.loadEnforcementApplication(enforcementApplicationId);
 
         if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
-            UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
             enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
         }
 
@@ -117,14 +119,11 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             eventSummary = createWarrantDecisionSummary(enforcementDecision, warrantEntity);
-            enforcementApplicationEntity = warrantEntity.getEnfApplication();
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
             eventSummary = createWritDecisionSummary(enforcementDecision, writEntity);
-
-            enforcementApplicationEntity = writEntity.getEnfApplication();
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
         }

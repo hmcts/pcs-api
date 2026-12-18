@@ -176,6 +176,11 @@ public class EnforcementApplicationService {
         }
     }
 
+    public EnforcementApplicationEntity loadEnforcementApplication(UUID enforcementApplicationId) {
+        return enforcementOrderRepository.findById(enforcementApplicationId)
+            .orElseThrow(() -> new EnforcementApplicationNotFoundException(enforcementApplicationId));
+    }
+
     private Optional<String> assignWarrantNumber(EnforcementApplicationEntity enforcementApplication) {
         int warrantId = enforcementApplication.getWarrantDetails().getId();
         int rowsChanged = warrantRepository.assignWarrantNumber(
@@ -209,11 +214,6 @@ public class EnforcementApplicationService {
                 .orElseThrow(() -> new EnforcementApplicationNotFoundException(
                         "No enforcement order found for case reference " + pcsCaseEntity.getCaseReference()
                                 + " with state " + AWAITING_SUBMISSION_TO_HMCTS));
-    }
-
-    private EnforcementApplicationEntity loadEnforcementApplication(UUID enforcementApplicationId) {
-        return enforcementOrderRepository.findById(enforcementApplicationId)
-            .orElseThrow(() -> new EnforcementApplicationNotFoundException(enforcementApplicationId));
     }
 
     /**
