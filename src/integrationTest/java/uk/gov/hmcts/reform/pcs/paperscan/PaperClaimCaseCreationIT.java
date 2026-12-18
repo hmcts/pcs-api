@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
@@ -22,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 
 import java.util.List;
@@ -53,6 +55,8 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     private PaperClaimReviewService reviewService;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @BeforeEach
     void courtHasARegion() {
@@ -74,7 +78,7 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
                                FieldOutcome.EXTRACTED,
                                List.of(new ScanRegion(10, List.of(0.1, 0.2, 0.3, 0.2, 0.3, 0.25, 0.1, 0.25))))),
             List.of(new ScanPage(10, Form.N119, 8.2639, 11.6806, "inch")));
-        assertThat(paperScanService.saveAnswers(scanId, answers())).isTrue();
+        assertThat(paperScanService.saveAnswers(scanId, answers())).isEqualTo(AnswersOutcome.SAVED);
 
         // When
         List<String> errors = reviewService.createCase(CASE_REFERENCE, scanId, USER_ID);
@@ -117,6 +121,55 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("answers a scan that does not exist with the reason, without failing the surrounding transaction")
+    void shouldRefuseAScanThatDoesNotExistWithoutRollingBackTheSurroundingTransaction() {
+        // When
+        List<String> errors = transactionTemplate.execute(
+            status -> reviewService.createCase(CASE_REFERENCE + 3, UUID.randomUUID(), USER_ID));
+
+        // Then
+        assertThat(errors).containsExactly("The paper scan could not be found");
+    }
+
+    @Test
+    @DisplayName("answers someone else's scan with the not found reason")
+    void shouldRefuseAScanTheCaseworkerDidNotUpload() {
+        // Given
+        UUID scanId = paperScanService.create("someone-else", "http://dm-store/documents/" + UUID.randomUUID(),
+                                              "http://dm-store/documents/" + UUID.randomUUID() + "/binary",
+                                              "claim.pdf", "hash");
+
+        // When
+        List<String> errors = transactionTemplate.execute(
+            status -> reviewService.createCase(CASE_REFERENCE + 4, scanId, USER_ID));
+
+        // Then
+        assertThat(errors).containsExactly("The paper scan could not be found");
+    }
+
+    @Test
+    @DisplayName("stores a scan and schedules its reading in one transaction")
+    void shouldStoreTheScanAndItsTaskTogether() {
+        // When
+        UUID kept = paperScanService.create(USER_ID, "http://dm-store/documents/" + UUID.randomUUID(),
+                                            "http://dm-store/documents/" + UUID.randomUUID() + "/binary",
+                                            "claim.pdf", "hash");
+        UUID[] rolledBack = new UUID[1];
+        transactionTemplate.execute(status -> {
+            rolledBack[0] = paperScanService.create(USER_ID, "http://dm-store/documents/" + UUID.randomUUID(),
+                                                    "http://dm-store/documents/" + UUID.randomUUID() + "/binary",
+                                                    "claim.pdf", "hash");
+            status.setRollbackOnly();
+            return null;
+        });
+
+        // Then
+        assertThat(scheduledReadings(kept)).isEqualTo(1);
+        assertThat(paperScanService.find(rolledBack[0])).isEmpty();
+        assertThat(scheduledReadings(rolledBack[0])).isZero();
+    }
+
+    @Test
     @DisplayName("refuses a second case from the same scan")
     void shouldNotMakeASecondCaseFromTheSameScan() {
         // Given
@@ -133,6 +186,13 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         assertThat(errors).containsExactly("A case has already been created from this scan");
         assertThat(jdbcTemplate.queryForObject(
             "SELECT count(*) FROM pcs_case WHERE case_reference = ?", Integer.class, CASE_REFERENCE + 2)).isZero();
+    }
+
+    private int scheduledReadings(UUID scanId) {
+        return jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM scheduled_tasks "
+                + "WHERE task_name = 'paper-scan-extraction-task' AND task_instance = ?",
+            Integer.class, scanId.toString());
     }
 
     private static PaperClaimReviewRequest answers() {

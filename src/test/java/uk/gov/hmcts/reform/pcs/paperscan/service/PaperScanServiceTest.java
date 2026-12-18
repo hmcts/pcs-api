@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
+import uk.gov.hmcts.reform.pcs.paperscan.task.ScanExtractionScheduler;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -45,12 +47,15 @@ class PaperScanServiceTest {
 
     @Mock
     private PaperScanRepository paperScanRepository;
+    @Mock
+    private ScanExtractionScheduler extractionScheduler;
 
     private PaperScanService underTest;
 
     @BeforeEach
     void setUp() {
-        underTest = new PaperScanService(paperScanRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+        underTest = new PaperScanService(paperScanRepository, extractionScheduler,
+                                         Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -75,6 +80,7 @@ class PaperScanServiceTest {
         assertThat(saved.getValue().getStatus()).isEqualTo(PaperScanStatus.AWAITING_EXTRACTION);
         assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
         assertThat(saved.getValue().getPcsCase()).isNull();
+        verify(extractionScheduler).schedule(SCAN_ID);
     }
 
     @Test
@@ -169,10 +175,10 @@ class PaperScanServiceTest {
                                                                       null);
 
         // When
-        boolean saved = underTest.saveAnswers(SCAN_ID, answers);
+        AnswersOutcome outcome = underTest.saveAnswers(SCAN_ID, answers);
 
         // Then
-        assertThat(saved).isTrue();
+        assertThat(outcome).isEqualTo(AnswersOutcome.SAVED);
         assertThat(scan.getAnswers()).isSameAs(answers);
         assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.ANSWERS_SAVED);
     }
@@ -186,8 +192,8 @@ class PaperScanServiceTest {
             .thenReturn(Optional.of(reading)).thenReturn(Optional.of(created));
 
         // When / Then
-        assertThat(underTest.saveAnswers(SCAN_ID, null)).isFalse();
-        assertThat(underTest.saveAnswers(SCAN_ID, null)).isFalse();
+        assertThat(underTest.saveAnswers(SCAN_ID, null)).isEqualTo(AnswersOutcome.STILL_BEING_READ);
+        assertThat(underTest.saveAnswers(SCAN_ID, null)).isEqualTo(AnswersOutcome.ALREADY_CREATED);
         assertThat(created.getStatus()).isEqualTo(PaperScanStatus.CASE_CREATED);
     }
 
@@ -231,7 +237,8 @@ class PaperScanServiceTest {
             .thenReturn(Optional.of(scan(PaperScanStatus.ANSWERS_SAVED)));
 
         // When / Then
-        assertThat(underTest.lockForCaseCreation(SCAN_ID).status()).isEqualTo(PaperScanStatus.ANSWERS_SAVED);
+        assertThat(underTest.lockForCaseCreation(SCAN_ID).orElseThrow().status())
+            .isEqualTo(PaperScanStatus.ANSWERS_SAVED);
     }
 
     @Test
@@ -243,7 +250,7 @@ class PaperScanServiceTest {
         // When / Then
         assertThatThrownBy(() -> underTest.recordSubmitted(SCAN_ID, "x", "y"))
             .isInstanceOf(ScanNotFoundException.class);
-        assertThatThrownBy(() -> underTest.lockForCaseCreation(SCAN_ID)).isInstanceOf(ScanNotFoundException.class);
+        assertThat(underTest.lockForCaseCreation(SCAN_ID)).isEmpty();
     }
 
     @Test

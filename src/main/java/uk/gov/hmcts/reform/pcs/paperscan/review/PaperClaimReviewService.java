@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
-import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
@@ -23,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -34,6 +34,7 @@ import java.util.UUID;
 public class PaperClaimReviewService {
 
     public static final String STILL_BEING_READ = "The scan is still being read. Try again in a minute.";
+    public static final String SCAN_NOT_FOUND = "The paper scan could not be found";
     public static final String ALREADY_CREATED = "A case has already been created from this scan";
     public static final String ANSWERS_NOT_SAVED = "Check the claim details before creating the case";
 
@@ -100,25 +101,28 @@ public class PaperClaimReviewService {
         if (!errors.isEmpty()) {
             return errors;
         }
-        if (!paperScanService.saveAnswers(scan.id(), request)) {
-            throw new PaperScanConflictException(
-                scan.status() == PaperScanStatus.CASE_CREATED ? ALREADY_CREATED : STILL_BEING_READ);
-        }
-        return List.of();
+        return switch (paperScanService.saveAnswers(scan.id(), request)) {
+            case SAVED -> List.of();
+            case ALREADY_CREATED -> throw new PaperScanConflictException(ALREADY_CREATED);
+            case STILL_BEING_READ -> throw new PaperScanConflictException(STILL_BEING_READ);
+        };
     }
 
     /**
      * Makes the case from the answers saved on the scan, once it has been checked again, under the lock that stops
-     * the scan making two cases.
+     * the scan making two cases. Nothing is thrown for a scan that is missing or someone else's, as that would mark the
+     * surrounding transaction rollback-only: the reasons are returned.
      *
      * @return the reasons the case was refused, which are empty once it is created
      */
     @Transactional
     public List<String> createCase(long caseReference, UUID scanId, String userId) {
-        PaperScanSnapshot scan = paperScanService.lockForCaseCreation(scanId);
-        if (!scan.createdBy().equals(userId)) {
-            throw new ScanNotFoundException(scanId);
+        Optional<PaperScanSnapshot> locked = paperScanService.lockForCaseCreation(scanId)
+            .filter(found -> found.createdBy().equals(userId));
+        if (locked.isEmpty()) {
+            return List.of(SCAN_NOT_FOUND);
         }
+        PaperScanSnapshot scan = locked.get();
         if (scan.status() == PaperScanStatus.CASE_CREATED) {
             return List.of(ALREADY_CREATED);
         }

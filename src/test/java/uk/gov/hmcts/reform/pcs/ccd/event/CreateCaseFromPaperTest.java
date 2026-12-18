@@ -10,7 +10,6 @@ import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -75,20 +74,6 @@ class CreateCaseFromPaperTest extends BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).containsExactly("A case has already been created from this scan");
-    }
-
-    @Test
-    void shouldRefuseAScanThatIsNotTheCaseworkers() {
-        // Given
-        when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
-        when(reviewService.createCase(TEST_CASE_REFERENCE, SCAN_ID, USER_ID))
-            .thenThrow(new ScanNotFoundException(SCAN_ID));
-
-        // When
-        SubmitResponse<State> response = callSubmitHandler(PCSCase.builder().paperScanId(SCAN_ID.toString()).build());
-
-        // Then
-        assertThat(response.getErrors()).containsExactly("The paper scan could not be found");
     }
 
     @Test

@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
@@ -13,7 +12,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -29,14 +27,11 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUD
  * the answers saved on the scan, which the creation checks again, and goes to
  * {@link State#PENDING_CASE_ISSUED}, where a claim made through the service waits once it is submitted.
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CreateCaseFromPaper implements CCDConfig<PCSCase, State, UserRole> {
 
     public static final String EVENT_ID = "ext:createCaseFromPaper";
-
-    static final String UNKNOWN_SCAN = "The paper scan could not be found";
 
     private final PaperClaimReviewService reviewService;
     private final SecurityContextService securityContextService;
@@ -63,20 +58,15 @@ public class CreateCaseFromPaper implements CCDConfig<PCSCase, State, UserRole> 
     private List<String> createCase(EventPayload<PCSCase, State> eventPayload) {
         String paperScanId = eventPayload.caseData().getPaperScanId();
         if (paperScanId == null) {
-            return List.of(UNKNOWN_SCAN);
+            return List.of(PaperClaimReviewService.SCAN_NOT_FOUND);
         }
         UUID scanId;
         try {
             scanId = UUID.fromString(paperScanId);
         } catch (IllegalArgumentException e) {
-            return List.of(UNKNOWN_SCAN);
+            return List.of(PaperClaimReviewService.SCAN_NOT_FOUND);
         }
-        try {
-            return reviewService.createCase(eventPayload.caseReference(), scanId,
-                                            securityContextService.getCurrentUserId());
-        } catch (ScanNotFoundException e) {
-            log.warn("Paper scan {} not found for the case being created", scanId);
-            return List.of(UNKNOWN_SCAN);
-        }
+        return reviewService.createCase(eventPayload.caseReference(), scanId,
+                                        securityContextService.getCurrentUserId());
     }
 }

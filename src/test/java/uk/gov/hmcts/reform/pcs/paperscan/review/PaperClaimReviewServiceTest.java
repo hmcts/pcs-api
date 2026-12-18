@@ -11,7 +11,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
-import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
@@ -20,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
@@ -32,6 +32,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -165,7 +166,7 @@ class PaperClaimReviewServiceTest {
         // Given
         PaperClaimReviewRequest request = validRequest();
         when(validator.validate(request)).thenReturn(List.of());
-        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(true);
+        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(AnswersOutcome.SAVED);
 
         // When / Then
         assertThat(underTest.saveAnswers(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build(), request))
@@ -177,7 +178,7 @@ class PaperClaimReviewServiceTest {
         // Given
         PaperClaimReviewRequest request = validRequest();
         when(validator.validate(request)).thenReturn(List.of());
-        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(false);
+        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(AnswersOutcome.STILL_BEING_READ);
 
         // When / Then
         assertThatThrownBy(() -> underTest.saveAnswers(
@@ -187,11 +188,25 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
+    void shouldSayACaseWasCreatedWhenTheScanHadOneByTheTimeItWasLocked() {
+        // Given
+        PaperClaimReviewRequest request = validRequest();
+        when(validator.validate(request)).thenReturn(List.of());
+        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(AnswersOutcome.ALREADY_CREATED);
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.saveAnswers(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build(), request))
+            .isInstanceOf(PaperScanConflictException.class)
+            .hasMessage("A case has already been created from this scan");
+    }
+
+    @Test
     void shouldCreateTheCaseFromTheSavedAnswersAfterCheckingThemAgain() {
         // Given
         PaperClaimReviewRequest answers = validRequest();
         PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build();
-        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(scan);
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(Optional.of(scan));
         when(validator.validate(answers)).thenReturn(List.of());
 
         // When
@@ -207,7 +222,7 @@ class PaperClaimReviewServiceTest {
         // Given
         PaperClaimReviewRequest answers = validRequest();
         when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
-            PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build());
+            Optional.of(PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build()));
         when(validator.validate(answers)).thenReturn(List.of("This postcode is in Wales."));
 
         // When / Then
@@ -220,7 +235,7 @@ class PaperClaimReviewServiceTest {
     void shouldRefuseToCreateTheCaseBeforeAnswersWereSaved() {
         // Given
         when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
-            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build());
+            Optional.of(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build()));
 
         // When / Then
         assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
@@ -231,7 +246,7 @@ class PaperClaimReviewServiceTest {
     void shouldRefuseToCreateASecondCaseFromTheSameScan() {
         // Given
         when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
-            PaperScanFixtures.snapshot(PaperScanStatus.CASE_CREATED).answers(validRequest()).build());
+            Optional.of(PaperScanFixtures.snapshot(PaperScanStatus.CASE_CREATED).answers(validRequest()).build()));
 
         // When / Then
         assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
@@ -240,14 +255,25 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
-    void shouldNotRevealAScanToSomeoneWhoDidNotUploadIt() {
+    void shouldGiveTheNotFoundReasonForAScanSomeoneElseUploaded() {
         // Given
-        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
-            PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(validRequest()).build());
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(Optional.of(
+            PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(validRequest()).build()));
 
         // When / Then
-        assertThatThrownBy(() -> underTest.createCase(CASE_REFERENCE, SCAN_ID, "someone-else"))
-            .isInstanceOf(ScanNotFoundException.class);
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, "someone-else"))
+            .containsExactly("The paper scan could not be found");
+        verify(scanReviewService, never()).createClaim(any(Long.class), any(), any(PCSCase.class));
+    }
+
+    @Test
+    void shouldGiveTheNotFoundReasonForAScanThatNoLongerExists() {
+        // Given
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("The paper scan could not be found");
     }
 
     static PaperClaimReviewRequest validRequest() {

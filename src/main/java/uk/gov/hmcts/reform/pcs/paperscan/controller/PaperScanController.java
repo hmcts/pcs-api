@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
-import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
@@ -31,8 +31,8 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
-import uk.gov.hmcts.reform.pcs.paperscan.task.ScanExtractionScheduler;
 
 import java.util.Arrays;
 import java.util.List;
@@ -51,10 +51,12 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 @Tag(name = "Paper scans", description = "Paper claims being read and reviewed before a case is created")
 public class PaperScanController {
 
+    static final String REQUEST_NOT_READABLE = "The request could not be read.";
+
     private final UserRoleService userRoleService;
     private final PaperScanService paperScanService;
     private final PaperClaimReviewService reviewService;
-    private final ScanExtractionScheduler extractionScheduler;
+    private final ScanDocumentAccess documentAccess;
     private final LetterDocumentFetcher documentFetcher;
 
     public record NewScan(DocumentReference document) {
@@ -87,13 +89,12 @@ public class PaperScanController {
         }
         DocumentReference document = request == null ? null : request.document();
         if (document == null || StringUtils.isBlank(document.url()) || StringUtils.isBlank(document.binaryUrl())
-            || DocumentEntity.dmStoreDocumentId(document.url()).isEmpty()) {
+            || !documentAccess.currentUserCanRead(document.url(), document.binaryUrl())) {
             return ResponseEntity.badRequest().body(new Errors(List.of("Upload the scanned claim again.")));
         }
 
         UUID scanId = paperScanService.create(userId.get(), document.url(), document.binaryUrl(), document.filename(),
                                               document.hashToken());
-        extractionScheduler.schedule(scanId);
         return ResponseEntity.status(HttpStatus.CREATED).body(new ScanCreated(scanId.toString()));
     }
 
@@ -155,13 +156,18 @@ public class PaperScanController {
         @RequestHeader("Authorization") String authorization,
         @RequestHeader("ServiceAuthorization") String s2sToken,
         @PathVariable UUID scanId,
-        @RequestBody PaperClaimReviewRequest request) {
+        @RequestBody(required = false) PaperClaimReviewRequest request) {
 
         return owned(authorization, scanId, scan -> {
             List<String> errors = reviewService.saveAnswers(scan, request);
             return errors.isEmpty() ? ResponseEntity.ok().body(java.util.Map.of())
                 : ResponseEntity.badRequest().body(new Errors(errors));
         });
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Errors> handleUnreadableBody() {
+        return ResponseEntity.badRequest().body(new Errors(List.of(REQUEST_NOT_READABLE)));
     }
 
     @ExceptionHandler(ScanNotFoundException.class)

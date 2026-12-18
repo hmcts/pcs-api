@@ -34,7 +34,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
-import uk.gov.hmcts.reform.pcs.paperscan.task.ScanExtractionScheduler;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.Arrays;
@@ -107,7 +107,7 @@ class PaperScanControllerSecurityTest {
     @MockitoBean
     private PaperClaimReviewService reviewService;
     @MockitoBean
-    private ScanExtractionScheduler extractionScheduler;
+    private ScanDocumentAccess documentAccess;
     @MockitoBean
     private LetterDocumentFetcher documentFetcher;
 

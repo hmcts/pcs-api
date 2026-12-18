@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
+import uk.gov.hmcts.reform.pcs.paperscan.task.ScanExtractionScheduler;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -30,14 +31,16 @@ import java.util.UUID;
 public class PaperScanService {
 
     private final PaperScanRepository paperScanRepository;
+    private final ScanExtractionScheduler extractionScheduler;
     private final Clock utcClock;
 
     /**
-     * Stores a scan that has been uploaded to CDAM and is waiting to be read.
+     * Stores a scan that has been uploaded to CDAM and schedules its reading, in one transaction so that a scan is
+     * never left waiting for a task that was not scheduled.
      */
     @Transactional
     public UUID create(String createdBy, String url, String binaryUrl, String fileName, String hashToken) {
-        return paperScanRepository.save(PaperScanEntity.builder()
+        UUID scanId = paperScanRepository.save(PaperScanEntity.builder()
             .createdBy(createdBy)
             .documentUrl(url)
             .documentBinaryUrl(binaryUrl)
@@ -46,6 +49,8 @@ public class PaperScanService {
             .status(PaperScanStatus.AWAITING_EXTRACTION)
             .createdAt(Instant.now(utcClock))
             .build()).getId();
+        extractionScheduler.schedule(scanId);
+        return scanId;
     }
 
     @Transactional(readOnly = true)
@@ -108,21 +113,25 @@ public class PaperScanService {
         scan.setExtractedAt(Instant.now(utcClock));
     }
 
+    public enum AnswersOutcome { SAVED, STILL_BEING_READ, ALREADY_CREATED }
+
     /**
-     * Saves the answers a caseworker confirmed, for the case to be made from.
-     *
-     * @return whether they were saved, which they are not while the scan is being read or once it has a case
+     * Saves the answers a caseworker confirmed, for the case to be made from, unless the scan is still being read or
+     * already has a case, as it is under the lock.
      */
     @Transactional
-    public boolean saveAnswers(UUID scanId, PaperClaimReviewRequest answers) {
+    public AnswersOutcome saveAnswers(UUID scanId, PaperClaimReviewRequest answers) {
         PaperScanEntity scan = paperScanRepository.findWithLockById(scanId)
             .orElseThrow(() -> new ScanNotFoundException(scanId));
-        if (!scan.getStatus().isExtractionFinished() || scan.getStatus() == PaperScanStatus.CASE_CREATED) {
-            return false;
+        if (scan.getStatus() == PaperScanStatus.CASE_CREATED) {
+            return AnswersOutcome.ALREADY_CREATED;
+        }
+        if (!scan.getStatus().isExtractionFinished()) {
+            return AnswersOutcome.STILL_BEING_READ;
         }
         scan.setAnswers(answers);
         scan.setStatus(PaperScanStatus.ANSWERS_SAVED);
-        return true;
+        return AnswersOutcome.SAVED;
     }
 
     /**
@@ -130,10 +139,8 @@ public class PaperScanService {
      * case from it.
      */
     @Transactional
-    public PaperScanSnapshot lockForCaseCreation(UUID scanId) {
-        return paperScanRepository.findWithLockById(scanId)
-            .map(PaperScanService::toSnapshot)
-            .orElseThrow(() -> new ScanNotFoundException(scanId));
+    public Optional<PaperScanSnapshot> lockForCaseCreation(UUID scanId) {
+        return paperScanRepository.findWithLockById(scanId).map(PaperScanService::toSnapshot);
     }
 
     @Transactional

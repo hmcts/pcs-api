@@ -26,7 +26,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
-import uk.gov.hmcts.reform.pcs.paperscan.task.ScanExtractionScheduler;
+import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 
 import java.util.List;
 import java.util.Map;
@@ -34,10 +34,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.DOCUMENT_ID;
@@ -58,7 +55,7 @@ class PaperScanControllerTest {
     @Mock
     private PaperClaimReviewService reviewService;
     @Mock
-    private ScanExtractionScheduler extractionScheduler;
+    private ScanDocumentAccess documentAccess;
     @Mock
     private LetterDocumentFetcher documentFetcher;
 
@@ -66,14 +63,15 @@ class PaperScanControllerTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new PaperScanController(userRoleService, paperScanService, reviewService, extractionScheduler,
+        underTest = new PaperScanController(userRoleService, paperScanService, reviewService, documentAccess,
                                             documentFetcher);
     }
 
     @Test
-    void shouldStoreTheUploadedScanForTheCaseworkerAndScheduleItsReading() {
+    void shouldStoreTheUploadedScanForTheCaseworker() {
         // Given
         signedInAs("hearing-centre-admin");
+        when(documentAccess.currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).thenReturn(true);
         when(paperScanService.create(USER_ID, DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash"))
             .thenReturn(SCAN_ID);
 
@@ -84,7 +82,6 @@ class PaperScanControllerTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getBody()).isEqualTo(new ScanCreated(SCAN_ID.toString()));
-        verify(extractionScheduler).schedule(SCAN_ID);
     }
 
     @Test
@@ -98,11 +95,50 @@ class PaperScanControllerTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isInstanceOf(Errors.class);
-        verifyNoInteractions(paperScanService, extractionScheduler);
+        verifyNoInteractions(paperScanService);
     }
 
     @Test
-    void shouldRefuseAnUploadWhoseDocumentHasNoDmStoreId() {
+    void shouldRefuseAnUploadOfADocumentTheCaseworkerCannotRead() {
+        // Given
+        signedInAs("hearing-centre-admin");
+        when(documentAccess.currentUserCanRead(DOCUMENT_URL, DOCUMENT_URL + "/binary")).thenReturn(false);
+
+        // When
+        ResponseEntity<?> response = underTest.create(AUTH, S2S, new NewScan(
+            new DocumentReference(DOCUMENT_URL, DOCUMENT_URL + "/binary", "claim.pdf", "hash")));
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isEqualTo(new Errors(List.of("Upload the scanned claim again.")));
+        verifyNoInteractions(paperScanService);
+    }
+
+    @Test
+    void shouldAnswerBadRequestWhenTheBodyCannotBeRead() {
+        assertThat(underTest.handleUnreadableBody().getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(underTest.handleUnreadableBody().getBody().errors())
+            .containsExactly("The request could not be read.");
+    }
+
+    @Test
+    void shouldAnswerBadRequestWhenTheAnswersAreMissing() {
+        // Given
+        signedInAs("hearing-centre-admin");
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build();
+        owned(scan);
+        when(reviewService.saveAnswers(scan, null)).thenReturn(List.of("Enter the claim details."));
+
+        // When
+        ResponseEntity<?> response = underTest.saveAnswers(AUTH, S2S, SCAN_ID, null);
+
+        // Then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isEqualTo(new Errors(List.of("Enter the claim details.")));
+    }
+
+    @Test
+    void shouldRefuseAnUploadWhoseDocumentCdamDoesNotShowTheCaseworker() {
         // Given
         signedInAs("hearing-centre-admin");
 
@@ -112,7 +148,7 @@ class PaperScanControllerTest {
 
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        verifyNoInteractions(paperScanService, extractionScheduler);
+        verifyNoInteractions(paperScanService);
     }
 
     @Test
@@ -240,7 +276,6 @@ class PaperScanControllerTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isEqualTo(new Errors(List.of("Enter the claimant's name.")));
-        verify(extractionScheduler, never()).schedule(any());
     }
 
     private void signedInAs(String role) {

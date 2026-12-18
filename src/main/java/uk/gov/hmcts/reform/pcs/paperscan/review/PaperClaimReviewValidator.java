@@ -52,6 +52,9 @@ public class PaperClaimReviewValidator {
     private final EligibilityService eligibilityService;
 
     public List<String> validate(PaperClaimReviewRequest request) {
+        if (request == null) {
+            return List.of("Enter the claim details.");
+        }
         List<String> errors = new ArrayList<>();
         Optional<LegislativeCountry> country = property(request, errors);
         claimant(request, country.orElse(null), errors);
