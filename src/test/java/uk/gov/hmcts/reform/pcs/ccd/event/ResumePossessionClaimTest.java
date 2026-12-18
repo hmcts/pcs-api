@@ -229,7 +229,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @Test
         void shouldBeAvailableToLegalRepresentativesOnly() {
             assertThat(configuredEvent.getGrants().asMap().keySet())
-                .containsExactly(UserRole.PCS_SOLICITOR);
+                .containsExactlyInAnyOrder(UserRole.PCS_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR);
         }
 
         @Test

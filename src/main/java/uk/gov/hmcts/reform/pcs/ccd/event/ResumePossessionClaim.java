@@ -112,7 +112,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                         "If you start again, all the answers you have given so far will be deleted. "
                             + "You cannot undo this.",
                         "Do you want to delete your answers and start again?", "Continue")
-                    .startAgainRoles(UserRole.PCS_SOLICITOR)
+                    .startAgainRoles(UserRole.PCS_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR)
                     .intro("Provide more details about your claim",
                         "Your answers will be saved from this point so you can return to your draft later.",
                         "Resume claim", "You've already answered some questions about this claim.")
