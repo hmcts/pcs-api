@@ -45,5 +45,5 @@ export default {
   'decideEnforcementacceptOrReject' : 'decideEnforcement',
   'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
   'decideEnforcement/confirm': 'confirmEnforcementDecision'
-  
+
 };

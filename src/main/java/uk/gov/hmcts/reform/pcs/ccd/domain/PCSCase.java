@@ -1377,7 +1377,7 @@ public class PCSCase {
 
     @CCD(
         searchable = false,
-        access = {BailiffAccess.class}
+        access = {BailiffAccess.class, InternalUserAccess.class}
     )
     private EnforcementEventShowConditions enfShowConditions;
 

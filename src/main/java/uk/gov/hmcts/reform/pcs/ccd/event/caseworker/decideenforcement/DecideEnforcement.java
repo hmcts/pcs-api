@@ -8,13 +8,13 @@ import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
-import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
@@ -27,15 +27,17 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
+
+import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.decideEnforcement;
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 
 @Component
 @RequiredArgsConstructor
@@ -47,15 +49,17 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     private final WarrantRepository warrantRepository;
     private final WritRepository writRepository;
     private final AcceptOrRejectPage acceptOrRejectPage;
+    private final EnforcementEventShowConditionsView enforcementEventShowConditionsView;
+
+    private static final String EVENT_NOT_AVAILABLE = "Decide enforcement is not available for this case";
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         Event.EventBuilder<PCSCase, UserRole, State> eventBuilder = configBuilder
             .decentralisedEvent(decideEnforcement.name(), this::submit, this::start)
-            // TODO: Review states as part of HDPI-10102
             .forAllStates()
             .name("Decide enforcement")
-            .showCondition(ShowConditions.featureFlagsEnabled(BAILIFF_MANAGEMENT))
+            .showCondition("enfShowConditions.decideEnforcement=\"Yes\"")
             .grant(Permission.CRU, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
             .endButtonLabel("Submit")
@@ -67,6 +71,10 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
+        if (isEventUnavailable(caseReference)) {
+            throw new IllegalStateException(EVENT_NOT_AVAILABLE);
+        }
+
         PCSCase caseData = eventPayload.caseData();
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
@@ -91,33 +99,45 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
+        long caseReference = eventPayload.caseReference();
+        if (isEventUnavailable(caseReference)) {
+            return SubmitResponse.<State>builder()
+                .errors(List.of(EVENT_NOT_AVAILABLE))
+                .build();
+        }
+
         PCSCase caseData = eventPayload.caseData();
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
-
         if (enforcementDecision.getWarrantId() != null) {
             Integer warrantId = enforcementDecision.getWarrantId();
             WarrantEntity warrantEntity = warrantRepository.findById(warrantId)
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             warrantEntity.setEnforcementApplicationDecision(decisionEntity);
+            EnforcementApplicationEntity application = warrantEntity.getEnfApplication();
+            applyEnforcementState(
+                application,
+                enforcementDecision.getAcceptReject(),
+                EnforcementState.AWAITING_BAILIFF_ALLOCATION
+            );
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
 
             writEntity.setEnforcementApplicationDecision(decisionEntity);
+            EnforcementApplicationEntity application = writEntity.getEnfApplication();
+            applyEnforcementState(application, enforcementDecision.getAcceptReject(), EnforcementState.WRIT_ISSUED);
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
         }
 
-        // TODO: Update enforcement state (HDPI-10102)
-
         return SubmitResponse.<State>builder()
             .confirmationBody(buildConfirmationMarkdown(
                 caseData,
-                eventPayload.caseReference(),
+                caseReference,
                 caseData.getCaseNameHmctsInternal(),
                 enforcementDecision.getAcceptReject()
             ))
@@ -172,6 +192,14 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
             """.formatted(title, caseReference, address, caseName, whatNextDescription);
     }
 
+    private void applyEnforcementState(
+        EnforcementApplicationEntity enforcementOrder,
+        AcceptReject acceptReject,
+        EnforcementState acceptedState
+    ) {
+        enforcementOrder.setState(acceptReject.equals(AcceptReject.ACCEPT) ? acceptedState : EnforcementState.CLOSED);
+    }
+
     private static String getConfirmationTitle(AcceptReject decision) {
         return decision == AcceptReject.ACCEPT ? "Warrant or writ approved" : "Warrant or writ rejected";
     }
@@ -194,6 +222,13 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 """;
 
         }
+    }
+
+    private boolean isEventUnavailable(Long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        PCSCase pcsCase = PCSCase.builder().build();
+        enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
+        return !pcsCase.getEnfShowConditions().getDecideEnforcement().toBoolean();
     }
 
 }

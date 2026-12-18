@@ -15,4 +15,8 @@ public class EnforcementEventShowConditions {
 
     @CCD
     private YesOrNo recordWarrantReturn;
+
+    @CCD
+    private YesOrNo decideEnforcement;
+
 }
