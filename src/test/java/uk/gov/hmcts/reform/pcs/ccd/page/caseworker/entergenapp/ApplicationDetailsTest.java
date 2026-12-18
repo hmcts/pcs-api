@@ -49,7 +49,7 @@ class ApplicationDetailsTest extends BasePageTest {
 
     @ParameterizedTest
     @MethodSource("dateReceivedScenarios")
-    void shouldValidateDateReceivedIsInThePast(LocalDate dateReceived, boolean isValid) {
+    void shouldValidateDateReceivedIsTodayOrInThePast(LocalDate dateReceived, boolean isValid) {
         // Given
         PCSCase caseData = PCSCase.builder()
             .enterGenAppRequest(EnterGenAppRequest.builder()
@@ -73,7 +73,7 @@ class ApplicationDetailsTest extends BasePageTest {
     private static Stream<Arguments> dateReceivedScenarios() {
         return Stream.of(
             arguments(FIXED_CURRENT_DATE.plusDays(1), false),
-            arguments(FIXED_CURRENT_DATE, false),
+            arguments(FIXED_CURRENT_DATE, true),
             arguments(FIXED_CURRENT_DATE.minusDays(1), true),
             arguments(FIXED_CURRENT_DATE.minusYears(5), true)
         );

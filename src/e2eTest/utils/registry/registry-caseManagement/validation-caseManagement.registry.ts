@@ -30,6 +30,7 @@ export class ValidationRegistry {
     ['validateRadioButtonValues', new ValidatePrePopulatedValues()],
     ['validateInputTextValues', new ValidatePrePopulatedValues()],
     ['validateCheckBoxSelection', new ValidatePrePopulatedValues()],
+    ['validateLabelledFieldValue', new ValidatePrePopulatedValues()],
   ]);
 
   static getValidation(validationType: string): IValidation {

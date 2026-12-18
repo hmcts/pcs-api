@@ -84,7 +84,7 @@ public class HearingNoticePackSelector {
         LocalDateTime now = LocalDateTime.now(ukClock);
         Map<String, DocumentEntity> latest = new HashMap<>();
         pcsCase.getDocuments().stream()
-            .filter(document -> NOTICE_TYPES.contains(document.getType()))
+            .filter(document -> document.getType() != null && NOTICE_TYPES.contains(document.getType()))
             .filter(document -> document.getParty() != null && document.getHearing() != null)
             .filter(document -> isCurrentNotice(document, now))
             .forEach(document -> latest.merge(document.getHearing().getId() + ":" + document.getParty().getId(),
