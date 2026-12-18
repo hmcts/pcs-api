@@ -15,6 +15,8 @@ java:
     LAUNCHDARKLY_ENV: "staging"
     SDP_EXPORT_ENABLED: true
     SDP_EXPORT_UPLOAD_ENABLED: true
+    # Staging now exports its own claims, into the same container as AAT, so its files need their own names
+    SDP_EXPORT_FILENAME_PREFIX: claim_snapshot_staging_
     BULK_PRINT_SCHEDULE: "FIXED_DELAY|900s"
     BULK_PRINT_LOOKBACK_HOURS: "1"
     LETTER_STATUS_SYNC_SCHEDULE: "FIXED_DELAY|900s"
