@@ -339,7 +339,7 @@ class HmcHearingNoticeTaskComponentTest {
         // when
         // then
         assertThatThrownBy(() -> execute(instance)).isInstanceOf(MissingHearingDataException.class);
-        verify(hearingNoticePackSender, never()).sendHmcHearingNoticePacks(CASE_REF);
+        verify(hearingNoticePackSender, never()).sendHmcHearingNoticePacks(CASE_REFERENCE);
         assertThat(logAppender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice attempt 2 failed").contains("hearing venue"));

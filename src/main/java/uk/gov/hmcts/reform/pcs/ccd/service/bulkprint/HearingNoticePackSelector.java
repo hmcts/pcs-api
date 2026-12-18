@@ -1,9 +1,15 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.HearingNoticeIssuedDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -17,14 +23,13 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersistenceService.noticeNumberOf;
@@ -37,27 +42,27 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersisten
  * Claimants are never posted a notice. A party who needs Welsh was sent a Welsh notice, so notices are posted on
  * Welsh cases too. A posted notice is never posted again.
  */
+@Slf4j
 @Service
 public class HearingNoticePackSelector {
 
     private static final Set<DocumentType> NOTICE_TYPES =
         Set.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE);
-    private static final String HMC_LISTED_STATUS = "LISTED";
-    private static final String HMC_FIXED_LISTING_STATUS = "FIXED";
-    private static final Pattern HMC_NOTICE_NUMBER = Pattern.compile("^Hearing Notice (\\d+)(?:[ .].*)?$");
-
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final SentPackDocuments sentPackDocuments;
+    private final ObjectMapper objectMapper;
     private final Clock ukClock;
     private final PackSkipRules packSkipRules;
 
     public HearingNoticePackSelector(ClaimActivityLogRepository claimActivityLogRepository,
                                      SentPackDocuments sentPackDocuments,
+                                     ObjectMapper objectMapper,
                                      @Qualifier("ukClock") Clock ukClock,
                                      PackSkipRules packSkipRules) {
         this.claimActivityLogRepository = claimActivityLogRepository;
         this.sentPackDocuments = sentPackDocuments;
+        this.objectMapper = objectMapper;
         this.ukClock = ukClock;
         this.packSkipRules = packSkipRules;
     }
@@ -73,13 +78,16 @@ public class HearingNoticePackSelector {
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party -> roleByPartyId.put(party.getId(),
             PartyRole.DEFENDANT));
 
-        List<DocumentEntity> currentNotices = currentNotices(pcsCase);
+        List<ClaimActivityLogEntity> activityLog = claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId());
+        Set<String> hmcNotices = hmcNoticeKeys(activityLog);
+        List<DocumentEntity> currentNotices = currentNotices(pcsCase).stream()
+            .filter(notice -> !isHmcNotice(notice, hmcNotices))
+            .toList();
         if (currentNotices.isEmpty()) {
             return List.of();
         }
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentPackDocuments.sentDocumentKeys(activityLog);
         return currentNotices.stream()
             .filter(notice -> isPostable(notice.getParty(), roleByPartyId.get(notice.getParty().getId())))
             .filter(notice -> !sent.contains(SentPackDocuments.key(notice.getParty().getId(), notice.getId())))
@@ -101,13 +109,13 @@ public class HearingNoticePackSelector {
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party -> roleByPartyId.put(party.getId(),
             PartyRole.DEFENDANT));
 
-        List<DocumentEntity> currentNotices = currentHmcNotices(pcsCase);
+        List<ClaimActivityLogEntity> activityLog = claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId());
+        List<DocumentEntity> currentNotices = currentHmcNotices(pcsCase, hmcNoticeKeys(activityLog));
         if (currentNotices.isEmpty()) {
             return List.of();
         }
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentPackDocuments.sentDocumentKeys(activityLog);
         return currentNotices.stream()
             .filter(notice -> isPostableForHmcNotice(notice.getParty(), roleByPartyId.get(notice.getParty().getId())))
             .filter(notice -> !packSkipRules.shouldSkipHmcHearingNoticePack(pcsCase, notice.getParty()))
@@ -145,32 +153,46 @@ public class HearingNoticePackSelector {
             && Objects.equals(hearing.getNoticeNumber(), noticeNumber.getAsInt());
     }
 
-    private List<DocumentEntity> currentHmcNotices(PcsCaseEntity pcsCase) {
-        Map<String, DocumentEntity> latest = new HashMap<>();
-        pcsCase.getDocuments().stream()
+    // Only a hearing's first notice is generated through HMC, so every HMC notice not yet posted to its party is
+    // posted, oldest first.
+    private List<DocumentEntity> currentHmcNotices(PcsCaseEntity pcsCase, Set<String> hmcNotices) {
+        return pcsCase.getDocuments().stream()
             .filter(document -> document.getType() == DocumentType.NOTICE_OF_HEARING)
-            .filter(document -> document.getParty() != null)
-            .filter(document -> document.getHearing() != null && document.getHearing().getHmcHearingId() != null)
-            .filter(this::isCurrentHmcNotice)
-            .forEach(document -> latest.merge(document.getHearing().getId() + ":" + document.getParty().getId(),
-                document, HearingNoticePackSelector::later));
-        return latest.values().stream()
-            .sorted(Comparator.comparing((DocumentEntity notice) -> notice.getHearing().getHmcHearingId())
+            .filter(document -> isHmcNotice(document, hmcNotices))
+            .sorted(Comparator.comparing(DocumentEntity::getSubmittedDate,
+                                         Comparator.nullsFirst(Comparator.<Instant>naturalOrder()))
                 .thenComparing(notice -> notice.getParty().getId()))
             .toList();
     }
 
-    private boolean isCurrentHmcNotice(DocumentEntity notice) {
-        HearingEntity hearing = notice.getHearing();
-        Matcher matcher = HMC_NOTICE_NUMBER.matcher(notice.getFileName() == null ? "" : notice.getFileName());
-        if (!matcher.matches()
-            || !Objects.equals(hearing.getNoticeNumber(), Integer.parseInt(matcher.group(1)))
-            || !HMC_LISTED_STATUS.equals(hearing.getHmcHearingStatus())) {
-            return false;
-        }
-        return plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing)
-            .map(planned -> FIXED_LISTING_STATUS.equals(planned.getListingStatusKey()))
-            .orElse(false);
+    // A notice generated for a hearing listed through HMC has an audit row (HearingNoticeIssuedDetails) naming the
+    // party it was issued to and its document. Neither path posts a document the other one owns.
+    private static boolean isHmcNotice(DocumentEntity document, Set<String> hmcNotices) {
+        return document.getParty() != null && document.getDocumentId() != null
+            && hmcNotices.contains(SentPackDocuments.key(document.getParty().getId(), document.getDocumentId()));
+    }
+
+    private Set<String> hmcNoticeKeys(List<ClaimActivityLogEntity> activityLog) {
+        Set<String> keys = new HashSet<>();
+        activityLog.stream()
+            .filter(entry -> entry.getActivityType() == ClaimActivityType.DOCUMENTS_CREATED)
+            .filter(entry -> entry.getStatus() == ClaimActivityStatus.SUCCESS)
+            .filter(entry -> entry.getParty() != null && entry.getDetails() != null)
+            .filter(entry -> entry.getDetails().contains("\"hmcHearingId\""))
+            .forEach(entry -> {
+                try {
+                    HearingNoticeIssuedDetails issued =
+                        objectMapper.readValue(entry.getDetails(), HearingNoticeIssuedDetails.class);
+                    if (issued.hmcHearingId() != null && issued.documentId() != null) {
+                        keys.add(SentPackDocuments.key(entry.getParty().getId(), issued.documentId()));
+                    }
+                } catch (Exception e) {
+                    // The notice can't be told from an upload, so it isn't posted: an error is logged to say why.
+                    log.error("Unreadable hearing notice audit details on activity row {}: its notice is not posted",
+                              entry.getId(), e);
+                }
+            });
+        return keys;
     }
 
 
@@ -187,7 +209,7 @@ public class HearingNoticePackSelector {
         return role != PartyRole.DEFENDANT || !PostalPreferences.isRepresented(party);
     }
 
-     private static boolean isPostableForHmcNotice(PartyEntity party, PartyRole role) {
+    private static boolean isPostableForHmcNotice(PartyEntity party, PartyRole role) {
         if (role == null || party.isRemoved() || !PostalPreferences.wantsPost(party)) {
             return false;
         }
@@ -195,5 +217,5 @@ public class HearingNoticePackSelector {
         // legal representative is served through them.
         return !PostalPreferences.isRepresented(party);
     }
-    
+
 }

@@ -30,12 +30,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.HearingNoticeIssuedDetails;
+import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.PlannedHearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 
 import java.time.Clock;
@@ -46,17 +46,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.time.Duration;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class HearingNoticePackSelectorTest {
@@ -82,9 +74,11 @@ class HearingNoticePackSelectorTest {
     void setUp() {
         lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
         lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(activityLog);
+        Clock clock = Clock.fixed(NOW, ZoneId.of("Europe/London"));
         underTest = new HearingNoticePackSelector(claimActivityLogRepository,
-            new SentPackDocuments(new ObjectMapper()),
-            Clock.fixed(NOW, ZoneId.of("Europe/London")));
+            new SentPackDocuments(new ObjectMapper()), new JacksonConfiguration().getMapper(), clock,
+            new PackSkipRules(featureToggleService, new CaseFlagService(null, null, null, null, null),
+                clock, Duration.ofHours(24)));
 
         claim = ClaimEntity.builder().claimParties(new ArrayList<>(List.of(
             ClaimPartyEntity.builder().party(claimant).role(PartyRole.CLAIMANT).rank(1).build(),
@@ -200,10 +194,8 @@ class HearingNoticePackSelectorTest {
 
     @Test
     void leavesHmcHearingNoticesToTheHmcSelector() {
-        HearingEntity hmcHearing = hearing(1, NEXT_MONTH, 1);
-        hmcHearing.setHmcHearingId("2000000001");
-        // Named like a PCS notice, so only the HMC hearing ID keeps it out
-        notice(hmcHearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        // A notice generated through HMC is attached for its party with no hearing row
+        notice(null, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
         DocumentEntity pcsNotice = notice(hearing(2, NEXT_MONTH, 1), coDefendant,
             "Notice of hearing 1 - Defendant 2.pdf", 1);
 
@@ -317,16 +309,14 @@ class HearingNoticePackSelectorTest {
     class HmcHearings {
         private static final UUID CASE_ID = UUID.randomUUID();
         private static final Instant NOW = Instant.parse("2026-12-07T12:00:00Z");
+        private static final ObjectMapper APP_MAPPER = new JacksonConfiguration().getMapper();
 
         @Mock
         private ClaimActivityLogRepository claimActivityLogRepository;
         @Mock
-        private PlannedHearingRepository plannedHearingRepository;
-        @Mock
         private FeatureToggleService featureToggleService;
 
         private final List<ClaimActivityLogEntity> activityLog = new ArrayList<>();
-        private final Map<HearingEntity, PlannedHearingEntity> plannedHearings = new IdentityHashMap<>();
         private final PartyEntity claimant = party();
         private final PartyEntity defendant = party();
         private final PartyEntity coDefendant = party();
@@ -338,13 +328,11 @@ class HearingNoticePackSelectorTest {
         void setUp() {
             lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
             lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(activityLog);
-            lenient().when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(
-                any(HearingEntity.class)))
-                .thenAnswer(call -> Optional.ofNullable(plannedHearings.get(call.getArgument(0))));
-            underTest = new HearingNoticePackSelector(claimActivityLogRepository, plannedHearingRepository,
-                new SentPackDocuments(new ObjectMapper()),
+            Clock clock = Clock.fixed(NOW, ZoneId.of("UTC"));
+            underTest = new HearingNoticePackSelector(claimActivityLogRepository,
+                new SentPackDocuments(new ObjectMapper()), APP_MAPPER, clock,
                 new PackSkipRules(featureToggleService, new CaseFlagService(null, null, null, null, null),
-                    Clock.fixed(NOW, ZoneId.of("UTC")), Duration.ofHours(24)));
+                    clock, Duration.ofHours(24)));
 
             claim = ClaimEntity.builder().claimParties(new ArrayList<>(List.of(
                 ClaimPartyEntity.builder().party(claimant).role(PartyRole.CLAIMANT).rank(1).build(),
@@ -356,9 +344,8 @@ class HearingNoticePackSelectorTest {
 
         @Test
         void shouldPostEachPartyTheirOwnNoticeAsASeparateLetter() {
-            HearingEntity hearing = hmcHearing(1, 1);
-            DocumentEntity claimantNotice = notice(hearing, claimant, "Hearing Notice 1 - Claimant.pdf", 1);
-            DocumentEntity defendantNotice = notice(hearing, defendant, "Hearing Notice 1 Welsh - Defendant 1.pdf", 1);
+            DocumentEntity claimantNotice = notice(claimant, "Hearing Notice 1 - Claimant 1.pdf", 1);
+            DocumentEntity defendantNotice = notice(defendant, "Hearing Notice 1 Welsh - Defendant 1.pdf", 1);
 
             List<HearingNoticePackCandidate> candidates = underTest.findHmcHearingNoticePackCandidates(pcsCase);
 
@@ -377,105 +364,82 @@ class HearingNoticePackSelectorTest {
         }
 
         @Test
-        void shouldPostOnlyTheNoticesOfAWithoutNoticeHearingsSelectedParties() {
-            // Generation makes notices only for the parties a without-notice hearing names; the others get none
-            HearingEntity hearing = hmcHearing(1, 1);
-            hearing.setIsWithoutNotice(VerticalYesNo.YES);
-            DocumentEntity selectedNotice = notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+        void shouldPostOnlyThePartiesThatHaveANotice() {
+            DocumentEntity notice = notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
                 .satisfies(candidate -> {
                     assertThat(candidate.recipient()).isEqualTo(defendant);
-                    assertThat(candidate.documents()).containsExactly(selectedNotice);
+                    assertThat(candidate.documents()).containsExactly(notice);
                 });
         }
 
         @Test
         void shouldNeverPostTheSameNoticeTwice() {
-            DocumentEntity posted = notice(hmcHearing(1, 1), defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+            DocumentEntity posted = notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
             activityLog.add(sent(defendant, posted));
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).isEmpty();
         }
 
         @Test
-        void shouldPostOnlyTheNoticeForTheHearingsCurrentNoticeNumber() {
-            HearingEntity hearing = hmcHearing(1, 2);
-            notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+        void shouldPostEveryNoticeNotYetPostedOldestFirst() {
+            // Each hearing on the case has its own first notice
+            DocumentEntity posted = notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+            activityLog.add(sent(defendant, posted));
+            DocumentEntity third = notice(defendant, "Hearing Notice 3 - Defendant 1.pdf", 3);
+            DocumentEntity second = notice(defendant, "Hearing Notice 2 - Defendant 1.pdf", 2);
+
+            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase))
+                .extracting(candidate -> candidate.documents().getFirst())
+                .containsExactly(second, third);
+        }
+
+        @Test
+        void shouldPostNothingWithoutAHearingNoticeAuditRowForItsPartyAndDocument() {
+            // An uploaded notice of hearing can name a party, and even be named like a generated one
+            upload(defendant, "Hearing Notice 1 - Defendant 1.pdf");
+            DocumentEntity issuedToAnother = upload(defendant, "Hearing Notice 1 - Defendant 1.pdf");
+            activityLog.add(issued(coDefendant, issuedToAnother));
+            DocumentEntity notHmc = upload(coDefendant, "Hearing Notice 1 - Defendant 2.pdf");
+            ClaimActivityLogEntity notHmcRow = issued(coDefendant, notHmc);
+            notHmcRow.setDetails("{\"documentId\":\"" + notHmc.getDocumentId() + "\"}");
+            activityLog.add(notHmcRow);
+            DocumentEntity failed = upload(claimant, "Hearing Notice 1 - Claimant 1.pdf");
+            ClaimActivityLogEntity failedRow = issued(claimant, failed);
+            failedRow.setStatus(ClaimActivityStatus.FAILURE);
+            activityLog.add(failedRow);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).isEmpty();
+        }
 
-            DocumentEntity replacement = notice(hearing, defendant, "Hearing Notice 2 - Defendant 1.pdf", 2);
+        @Test
+        void shouldPostNothingThatIsNotANoticeOfHearingOrHasNoParty() {
+            notice(claimant, "Hearing Notice 1 - Claimant 1.pdf", 1).setType(DocumentType.HEARING_CHANGE_NOTICE);
+            notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1).setParty(null);
+
+            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).isEmpty();
+        }
+
+        @Test
+        void shouldPostAnHmcNoticeOnlyThroughThisPathWhateverItIsLinkedTo() {
+            DocumentEntity notice = notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+            notice.setHearing(HearingEntity.builder().id(1).issueNotice(VerticalYesNo.YES).noticeNumber(1)
+                .hearingDate(LocalDateTime.of(2027, 1, 11, 10, 0)).build());
+            notice.setFileName("Notice of hearing 1 - Defendant 1.pdf");
+
+            assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
-                .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(replacement));
-        }
-
-        @Test
-        void shouldPostTheLatestNoticeWhenANoticeNumberWasGeneratedMoreThanOnce() {
-            HearingEntity hearing = hmcHearing(1, 1);
-            notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-            DocumentEntity regenerated = notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 2);
-
-            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
-                .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(regenerated));
-        }
-
-        @Test
-        void shouldPostTheLatestNoticeWhicheverOrderTheNoticesAreFoundIn() {
-            HearingEntity hearing = hmcHearing(1, 1);
-            DocumentEntity regenerated = notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 2);
-            notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-
-            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
-                .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(regenerated));
-        }
-
-        @Test
-        void shouldPostNothingForAHearingThatIsNoLongerListedOrFixed() {
-            HearingEntity cancelled = hmcHearing(1, 1);
-            cancelled.setHmcHearingStatus("CANCELLED");
-            notice(cancelled, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-            HearingEntity draft = hmcHearing(2, 1);
-            plannedHearings.get(draft).setListingStatusKey("DRAFT");
-            notice(draft, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-            HearingEntity noPlannedVersion = hmcHearing(3, 1);
-            plannedHearings.remove(noPlannedVersion);
-            notice(noPlannedVersion, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-
-            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).isEmpty();
-        }
-
-        @Test
-        void shouldLeavePcsHearingNoticesToThePcsSelector() {
-            HearingEntity pcsHearing = hmcHearing(1, 1);
-            pcsHearing.setHmcHearingId(null);
-            notice(pcsHearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-
-            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).isEmpty();
-        }
-
-        @Test
-        void shouldPostNothingWhoseNoticeNumberCannotBeReadOrThatIsNotANoticeOfHearing() {
-            HearingEntity hearing = hmcHearing(1, 1);
-            notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
-            notice(hearing, coDefendant, null, 1);
-            notice(hearing, claimant, "Hearing Notice 1 - Claimant.pdf", 1).setType(DocumentType.HEARING_CHANGE_NOTICE);
-            DocumentEntity noParty = notice(hearing, defendant, "Hearing Notice 1.pdf", 1);
-            noParty.setParty(null);
-            DocumentEntity noHearing = notice(hearing, defendant, "Hearing Notice 1.pdf", 1);
-            noHearing.setHearing(null);
-
-            assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).isEmpty();
+                .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(notice));
         }
 
         @Test
         void shouldLeaveOutAnyPartyWithALegalRepresentativeClaimantOrDefendant() {
-            HearingEntity hearing = hmcHearing(1, 1);
             represent(claimant);
             represent(defendant);
-            notice(hearing, claimant, "Hearing Notice 1 - Claimant.pdf", 1);
-            notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-            DocumentEntity postable = notice(hearing, coDefendant, "Hearing Notice 1 - Defendant 2.pdf", 1);
+            notice(claimant, "Hearing Notice 1 - Claimant 1.pdf", 1);
+            notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+            DocumentEntity postable = notice(coDefendant, "Hearing Notice 1 - Defendant 2.pdf", 1);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
                 .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(postable));
@@ -483,16 +447,15 @@ class HearingNoticePackSelectorTest {
 
         @Test
         void shouldLeaveOutPartiesWhoDoNotWantPostOrAreNoLongerOnTheClaim() {
-            HearingEntity hearing = hmcHearing(1, 1);
             PartyEntity noPost = addDefendant(3);
             noPost.setContactPreferences(ContactPreferencesEntity.builder().contactByPost(VerticalYesNo.NO).build());
             PartyEntity removed = addDefendant(4);
             removed.setRemoved(true);
             PartyEntity stranger = party();
-            notice(hearing, noPost, "Hearing Notice 1 - Defendant 3.pdf", 1);
-            notice(hearing, removed, "Hearing Notice 1 - Defendant 4.pdf", 1);
-            notice(hearing, stranger, "Hearing Notice 1 - Someone.pdf", 1);
-            DocumentEntity postable = notice(hearing, coDefendant, "Hearing Notice 1 - Defendant 2.pdf", 1);
+            notice(noPost, "Hearing Notice 1 - Defendant 3.pdf", 1);
+            notice(removed, "Hearing Notice 1 - Defendant 4.pdf", 1);
+            notice(stranger, "Hearing Notice 1 - Someone.pdf", 1);
+            DocumentEntity postable = notice(coDefendant, "Hearing Notice 1 - Defendant 2.pdf", 1);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
                 .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(postable));
@@ -500,13 +463,12 @@ class HearingNoticePackSelectorTest {
 
         @Test
         void shouldLeaveOutAPartyWhoNeedsDocumentsInAnAlternativeFormat() {
-            final HearingEntity hearing = hmcHearing(1, 1);
             CasePartyFlagEntity largePrint = new CasePartyFlagEntity();
             largePrint.setDefaultStatus("Active");
             largePrint.setFlagRefData(FlagRefDataEntity.builder().flagCode("RA0010").build());
             defendant.getDefendantFlags().add(largePrint);
-            notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
-            DocumentEntity postable = notice(hearing, coDefendant, "Hearing Notice 1 - Defendant 2.pdf", 1);
+            notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+            DocumentEntity postable = notice(coDefendant, "Hearing Notice 1 - Defendant 2.pdf", 1);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
                 .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(postable));
@@ -515,9 +477,8 @@ class HearingNoticePackSelectorTest {
         @Test
         void shouldLeaveOutClaimantsWhenTheyAreExcludedFromEveryPack() {
             lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
-            HearingEntity hearing = hmcHearing(1, 1);
-            notice(hearing, claimant, "Hearing Notice 1 - Claimant.pdf", 1);
-            notice(hearing, defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
+            notice(claimant, "Hearing Notice 1 - Claimant 1.pdf", 1);
+            notice(defendant, "Hearing Notice 1 - Defendant 1.pdf", 1);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase))
                 .extracting(HearingNoticePackCandidate::recipient).containsExactly(defendant);
@@ -525,7 +486,7 @@ class HearingNoticePackSelectorTest {
 
         @Test
         void shouldPostWelshNoticesRatherThanHoldThemBackForTranslation() {
-            DocumentEntity welsh = notice(hmcHearing(1, 1), defendant, "Hearing Notice 1 Welsh - Defendant 1.pdf", 1);
+            DocumentEntity welsh = notice(defendant, "Hearing Notice 1 Welsh - Defendant 1.pdf", 1);
             claim.setLanguageUsed(LanguageUsed.WELSH);
 
             assertThat(underTest.findHmcHearingNoticePackCandidates(pcsCase)).singleElement()
@@ -551,20 +512,31 @@ class HearingNoticePackSelectorTest {
                 List.of(ClaimPartyOrganisationEntity.builder().active(YesOrNo.YES).build()));
         }
 
-        private HearingEntity hmcHearing(int id, int noticeNumber) {
-            HearingEntity hearing = HearingEntity.builder().id(id).hmcHearingId("200000000" + id)
-                .hmcHearingStatus("LISTED").noticeNumber(noticeNumber).build();
-            plannedHearings.put(hearing,
-                PlannedHearingEntity.builder().hearing(hearing).listingStatusKey("FIXED").build());
-            return hearing;
+        // As HmcHearingNoticeDataService attaches it: for the party, with no hearing row, and audited
+        private DocumentEntity notice(PartyEntity party, String fileName, int createdSecond) {
+            DocumentEntity notice = upload(party, fileName);
+            notice.setSubmittedDate(NOW.minusSeconds(100 - createdSecond));
+            activityLog.add(issued(party, notice));
+            return notice;
         }
 
-        private DocumentEntity notice(HearingEntity hearing, PartyEntity party, String fileName, int createdSecond) {
-            DocumentEntity notice = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.NOTICE_OF_HEARING)
-                .party(party).hearing(hearing).fileName(fileName).submittedDate(NOW.minusSeconds(100 - createdSecond))
-                .build();
-            pcsCase.getDocuments().add(notice);
-            return notice;
+        private DocumentEntity upload(PartyEntity party, String fileName) {
+            DocumentEntity document = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+                .type(DocumentType.NOTICE_OF_HEARING).party(party).fileName(fileName).submittedDate(NOW).build();
+            pcsCase.getDocuments().add(document);
+            return document;
+        }
+
+        private static ClaimActivityLogEntity issued(PartyEntity party, DocumentEntity notice) {
+            try {
+                String details = APP_MAPPER.writeValueAsString(new HearingNoticeIssuedDetails("2000000001", 1,
+                    LocalDateTime.of(2026, 12, 6, 9, 0), 1, notice.getDocumentId(), notice.getFileName(), NOW,
+                    HearingNoticeIssuedDetails.DeliveryMethod.CASE_FILE_VIEW));
+                return ClaimActivityLogEntity.builder().party(party).details(details)
+                    .activityType(ClaimActivityType.DOCUMENTS_CREATED).status(ClaimActivityStatus.SUCCESS).build();
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         private static ClaimActivityLogEntity sent(PartyEntity party, DocumentEntity document) {
