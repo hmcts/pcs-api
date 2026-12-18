@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,7 +44,9 @@ public class HmcHearingNoticeScheduler {
      * Schedules the hearing notice task, unless HMC integration is off. An urgent hearing's task is due straight away,
      * a standard one's at the next standard send time (UK time), to fit the Xerox print run. Any other priority,
      * including none, is logged as a warning and due straight away. The task ID is the HMC hearing ID and request
-     * version, so scheduling the same hearing and version again does nothing while its task is still waiting.
+     * version. List Assist can relist a hearing, for example on a new date, without a new request version, so when
+     * that task is still waiting it is given the new listing and due time instead. A task running at that moment
+     * cannot be changed: the scheduler client throws, and the HMC message is delivered again later.
      */
     public void schedule(HmcHearingNoticeTaskData data) {
         if (!featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
@@ -60,21 +63,23 @@ public class HmcHearingNoticeScheduler {
 
         String instanceId = instanceId(data);
         Instant scheduledTo = scheduledTo(priority);
-        boolean created = schedulerClient.scheduleIfNotExists(
+        SchedulableInstance<HmcHearingNoticeTaskData> task =
             HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR
                 .instance(instanceId)
                 .data(data)
-                .scheduledTo(scheduledTo)
-        );
+                .scheduledTo(scheduledTo);
 
-        if (created) {
+        if (schedulerClient.scheduleIfNotExists(task)) {
             log.info("Created hearing notice task {} for hearing {} request version {} on case {} with priority {}, "
                          + "scheduled for {}", instanceId, data.getHmcHearingId(), data.getRequestVersion(),
                      data.getCaseReference(), priority, scheduledTo);
-        } else {
-            log.info("Hearing notice task {} for hearing {} on case {} already exists: not scheduled again",
-                     instanceId, data.getHmcHearingId(), data.getCaseReference());
+            return;
         }
+
+        schedulerClient.reschedule(task);
+        log.info("Updated hearing notice task {} for hearing {} request version {} on case {} with its latest "
+                     + "listing, priority {}, scheduled for {}", instanceId, data.getHmcHearingId(),
+                 data.getRequestVersion(), data.getCaseReference(), priority, scheduledTo);
     }
 
     static String instanceId(HmcHearingNoticeTaskData data) {

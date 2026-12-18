@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceCurrentlyExecutingException;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,9 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -151,18 +154,51 @@ class HmcHearingNoticeSchedulerTest {
     }
 
     @Test
-    void shouldLogWhenTaskAlreadyExists() {
+    void shouldGiveAWaitingTaskForTheSameRequestVersionTheLatestListing() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
         when(schedulerClient.scheduleIfNotExists(any(SchedulableInstance.class))).thenReturn(false);
+        HmcHearingNoticeTaskData relisted = taskData("Standard");
 
         // when
-        scheduler(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME).schedule(taskData("Urgent"));
+        scheduler(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME).schedule(relisted);
 
         // then
+        ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
+        verify(schedulerClient).reschedule(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo(HMC_HEARING_ID + "-v2");
+        assertThat(captor.getValue().getTaskInstance().getData()).isEqualTo(relisted);
+        assertThat(captor.getValue().getNextExecutionTime(Instant.parse("2027-01-11T10:00:00Z")))
+            .isEqualTo(Instant.parse("2027-01-11T15:00:00Z"));
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .contains(HMC_HEARING_ID + "-v2", "already exists"));
+            .startsWith("Updated hearing notice task " + HMC_HEARING_ID + "-v2")
+            .contains("request version 2", String.valueOf(CASE_REFERENCE), "latest listing", "Standard",
+                      "2027-01-11T15:00:00Z"));
         assertThat(logMessages()).noneMatch(message -> message.startsWith("Created hearing notice task"));
+    }
+
+    @Test
+    void shouldNotUpdateANewlyCreatedTask() {
+        // when
+        schedule(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME, "Urgent");
+
+        // then
+        verify(schedulerClient, never()).reschedule(any(SchedulableInstance.class));
+    }
+
+    @Test
+    void shouldLetTheMessageBeDeliveredAgainWhenTheWaitingTaskIsRunning() {
+        // given
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(schedulerClient.scheduleIfNotExists(any(SchedulableInstance.class))).thenReturn(false);
+        when(schedulerClient.reschedule(any(SchedulableInstance.class)))
+            .thenThrow(new TaskInstanceCurrentlyExecutingException("hmc-hearing-notice-task", HMC_HEARING_ID + "-v2"));
+        HmcHearingNoticeScheduler underTest = scheduler(Instant.parse("2027-01-11T10:00:00Z"), STANDARD_SEND_TIME);
+        HmcHearingNoticeTaskData relisted = taskData("Urgent");
+
+        // when / then
+        assertThatThrownBy(() -> underTest.schedule(relisted))
+            .isInstanceOf(TaskInstanceCurrentlyExecutingException.class);
     }
 
     @Test
