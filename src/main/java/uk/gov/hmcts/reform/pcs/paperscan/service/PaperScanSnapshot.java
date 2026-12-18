@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,7 +19,8 @@ public record PaperScanSnapshot(
     String documentFileName,
     String documentCategoryId,
     List<ExtractedField> fields,
-    Instant submittedAt) {
+    Instant submittedAt,
+    List<ScanPage> pages) {
 
     public boolean documentRemoved() {
         return documentId == null;

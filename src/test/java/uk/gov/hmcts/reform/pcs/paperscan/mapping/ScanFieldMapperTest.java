@@ -343,6 +343,55 @@ class ScanFieldMapperTest {
         assertThat(ScanFieldMapper.labelScore("Rent arrears", List.of("rent"))).isZero();
     }
 
+    @Test
+    void shouldGiveEachReadValueTheRegionsItWasReadFromAsFractionsOfItsPage() throws IOException {
+        // Given
+        AnalyzeResult result = fixture("n5-n119-filled.json");
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.PROPERTY_ADDRESS).regions()).isNotEmpty()
+            .allSatisfy(region -> {
+                assertThat(region.polygon()).hasSize(8).allSatisfy(value -> assertThat(value).isBetween(0.0, 1.0));
+                assertThat(region.page()).isBetween(1, result.pages().size());
+            });
+        assertThat(field(fields, ScanField.RENT_AMOUNT).regions()).isNotEmpty();
+        assertThat(field(fields, ScanField.RENT_FREQUENCY).regions()).isNotEmpty();
+        assertThat(field(fields, ScanField.TOTAL_ARREARS).regions()).isEmpty();
+    }
+
+    @Test
+    void shouldDivideAPolygonByTheWidthAndHeightOfItsPage() throws IOException {
+        // Given
+        AnalyzeResult result = fixture("n5-n119-filled.json");
+        ExtractedField address = field(underTest.map(result), ScanField.PROPERTY_ADDRESS);
+        var page = result.pages().stream()
+            .filter(candidate -> candidate.pageNumber().equals(address.regions().getFirst().page())).findFirst()
+            .orElseThrow();
+
+        // Then
+        assertThat(address.regions().getFirst().polygon().getFirst() * page.width()).isBetween(0.0, page.width());
+        assertThat(address.regions().getFirst().polygon().get(1) * page.height()).isBetween(0.0, page.height());
+    }
+
+    @Test
+    void shouldListTheScannedPagesWithTheFormEachIsOn() throws IOException {
+        // When
+        List<ScanPage> pages = underTest.pages(fixture("n5-n119-filled.json"));
+
+        // Then
+        assertThat(pages).isNotEmpty();
+        assertThat(pages).extracting(ScanPage::number).isSorted().doesNotHaveDuplicates();
+        assertThat(pages).extracting(ScanPage::form).contains(Form.N5, Form.N119);
+        assertThat(pages).allSatisfy(page -> {
+            assertThat(page.width()).isPositive();
+            assertThat(page.height()).isPositive();
+            assertThat(page.unit()).isEqualTo("inch");
+        });
+    }
+
     private AnalyzeResult fixture(String name) throws IOException {
         JsonNode analyzeResult = objectMapper.readTree(new File(FIXTURES + name)).path("analyzeResult");
         return objectMapper.treeToValue(analyzeResult, AnalyzeResult.class);

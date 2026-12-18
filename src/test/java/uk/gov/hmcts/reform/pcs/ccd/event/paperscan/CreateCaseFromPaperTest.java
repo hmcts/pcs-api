@@ -49,7 +49,7 @@ class CreateCaseFromPaperTest extends BaseEventTest {
     @Test
     void shouldCreateTheCaseInAwaitingScanExtraction() {
         assertThat(configuredEvent.getId()).isEqualTo("createCaseFromPaper");
-        assertThat(configuredEvent.getPostState()).containsExactly(State.AWAITING_SCAN_EXTRACTION);
+        assertThat(configuredEvent.getPostState()).containsExactly(State.AWAITING_SUBMISSION_TO_HMCTS);
     }
 
     @Test
@@ -104,7 +104,7 @@ class CreateCaseFromPaperTest extends BaseEventTest {
 
         // Then
         assertThat(response.getState()).isNull();
-        assertThat(response.getConfirmationBody()).contains("Review scan extraction");
+        assertThat(response.getConfirmationBody()).contains("Review paper claim");
     }
 
     private static Document scan() {

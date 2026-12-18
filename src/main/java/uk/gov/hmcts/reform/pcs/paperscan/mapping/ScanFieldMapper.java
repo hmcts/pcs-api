@@ -4,6 +4,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Page;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FormLayout.Item;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Box;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Role;
@@ -21,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -35,6 +39,7 @@ public class ScanFieldMapper {
     public static final double LOW_CONFIDENCE_THRESHOLD = 0.8;
 
     static final double MATCH_THRESHOLD = 0.7;
+    private static final double REGION_PRECISION = 10000.0;
     private static final double GENERIC_ALIAS_SCORE = 0.9;
     private static final double FUZZY_MIN_SIMILARITY = 0.8;
     private static final int PARTY_BLOCKS = 3;
@@ -45,18 +50,67 @@ public class ScanFieldMapper {
 
     public List<ExtractedField> map(AnalyzeResult result) {
         FormLayout layout = FormLayout.of(result);
+        Map<Integer, Page> pages = pagesByNumber(result);
         return Arrays.stream(ScanField.values())
-            .map(field -> extract(field, layout))
+            .map(field -> extract(field, layout, pages))
             .toList();
     }
 
-    private ExtractedField extract(ScanField field, FormLayout layout) {
+    /**
+     * The pages that were read, in order, each with the form it belongs to and the size its regions are measured in.
+     */
+    public List<ScanPage> pages(AnalyzeResult result) {
+        FormLayout layout = FormLayout.of(result);
+        return pagesByNumber(result).values().stream()
+            .filter(page -> page.width() != null && page.height() != null)
+            .map(page -> new ScanPage(page.pageNumber(), layout.formOfPage(page.pageNumber()), page.width(),
+                                      page.height(), page.unit()))
+            .toList();
+    }
+
+    private static Map<Integer, Page> pagesByNumber(AnalyzeResult result) {
+        Map<Integer, Page> pages = new TreeMap<>();
+        if (result != null && result.pages() != null) {
+            result.pages().stream().filter(page -> page.pageNumber() != null)
+                .forEach(page -> pages.put(page.pageNumber(), page));
+        }
+        return pages;
+    }
+
+    private static List<ScanRegion> regionsOf(List<Item> items, Map<Integer, Page> pages) {
+        List<ScanRegion> regions = new ArrayList<>();
+        for (Item item : items) {
+            Element element = item.pair().value() != null && item.pair().value().boundingRegions() != null
+                && !item.pair().value().boundingRegions().isEmpty() ? item.pair().value() : item.pair().key();
+            for (BoundingRegion region : element.boundingRegions() == null ? List.<BoundingRegion>of()
+                : element.boundingRegions()) {
+                normaliseRegion(region, pages).ifPresent(regions::add);
+            }
+        }
+        return regions;
+    }
+
+    private static Optional<ScanRegion> normaliseRegion(BoundingRegion region, Map<Integer, Page> pages) {
+        Page page = region.pageNumber() == null ? null : pages.get(region.pageNumber());
+        if (page == null || page.width() == null || page.height() == null || region.polygon() == null
+            || region.polygon().isEmpty() || region.polygon().size() % 2 != 0) {
+            return Optional.empty();
+        }
+        List<Double> polygon = new ArrayList<>();
+        for (int i = 0; i < region.polygon().size(); i++) {
+            double extent = i % 2 == 0 ? page.width() : page.height();
+            polygon.add(Math.round(region.polygon().get(i) / extent * REGION_PRECISION) / REGION_PRECISION);
+        }
+        return Optional.of(new ScanRegion(region.pageNumber(), polygon));
+    }
+
+    private ExtractedField extract(ScanField field, FormLayout layout, Map<Integer, Page> pages) {
         for (Source source : field.getSources()) {
             Optional<Found> found = read(source, layout);
             if (found.isPresent()) {
                 Found value = found.get();
                 return new ExtractedField(field, value.label(), value.text(), value.confidence(), value.page(),
-                                          outcomeFor(field, value));
+                                          outcomeFor(field, value), regionsOf(value.items(), pages));
             }
         }
         return field.getSources().stream()
@@ -103,7 +157,8 @@ public class ScanFieldMapper {
             return Optional.empty();
         }
         return Optional.of(new Found(source.labels().getFirst(), day.get().value() + " " + monthYear.get().value(),
-                                     minConfidence(day.get(), monthYear.get()), day.get().page()));
+                                     minConfidence(day.get(), monthYear.get()), day.get().page(),
+                                     List.of(day.get(), monthYear.get())));
     }
 
     private Optional<Found> readAddress(Source source, FormLayout layout) {
@@ -116,7 +171,8 @@ public class ScanFieldMapper {
             value(boxes, Box.COUNTY), value(boxes, Box.POSTCODE));
         return Optional.of(new Found("Address", text, minConfidence(boxes.values()),
                                      boxes.values().iterator().next().page(),
-                                     ScanValueParser.hasInvalidPostcodeBox(text)));
+                                     ScanValueParser.hasInvalidPostcodeBox(text),
+                                     List.copyOf(boxes.values())));
     }
 
     private Optional<Found> readParties(Source source, FormLayout layout) {
@@ -137,7 +193,8 @@ public class ScanFieldMapper {
             return Optional.empty();
         }
         String label = source.role() == Role.CLAIMANT ? "Claimant name(s)" : "Defendant name(s)";
-        return Optional.of(new Found(label, String.join("\n", names), minConfidence(used), used.getFirst().page()));
+        return Optional.of(new Found(label, String.join("\n", names), minConfidence(used), used.getFirst().page(),
+                                     used));
     }
 
     private Optional<Found> readSelection(Source source, FormLayout layout) {
@@ -157,7 +214,7 @@ public class ScanFieldMapper {
         String text = ticked.stream().map(item -> optionName(item.label()))
             .collect(Collectors.joining(", "));
         return Optional.of(new Found(clean(ticked.getFirst().label()), text, minConfidence(ticked),
-                                     ticked.getFirst().page()));
+                                     ticked.getFirst().page(), ticked));
     }
 
     private static String optionName(String label) {
@@ -267,14 +324,15 @@ public class ScanFieldMapper {
     private record Scored(Item item, double score) {
     }
 
-    private record Found(String label, String text, Double confidence, Integer page, boolean needsChecking) {
+    private record Found(String label, String text, Double confidence, Integer page, boolean needsChecking,
+                         List<Item> items) {
 
-        Found(String label, String text, Double confidence, Integer page) {
-            this(label, text, confidence, page, false);
+        Found(String label, String text, Double confidence, Integer page, List<Item> items) {
+            this(label, text, confidence, page, false, items);
         }
 
         static Found of(Item item, String text) {
-            return new Found(clean(item.label()), text, item.pair().confidence(), item.page());
+            return new Found(clean(item.label()), text, item.pair().confidence(), item.page(), List.of(item));
         }
     }
 }

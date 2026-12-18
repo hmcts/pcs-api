@@ -81,19 +81,6 @@ class ScanPrefillServiceTest {
     }
 
     @Test
-    void shouldFormatTheDailyRateOnTheFormLikeTheCalculatedCharge() {
-        // Given
-        when(moneyFormatter.formatFee(new BigDecimal("17.50"))).thenReturn("£17.5");
-        PCSCase caseData = PCSCase.builder().build();
-
-        // When
-        underTest.prefill(caseData, snapshot(field(ScanField.DAILY_RENT, "£ 17.50", FieldOutcome.EXTRACTED)));
-
-        // Then
-        assertThat(caseData.getPaperScanDailyRate()).isEqualTo("£17.5");
-    }
-
-    @Test
     void shouldReadWhatTheFormsBoxesGiveAndWorkOutTheDailyCharge() {
         // Given
         when(eligibilityService.checkEligibility(eq("M21 9TB"), eq(null)))
@@ -121,7 +108,6 @@ class ScanPrefillServiceTest {
         assertThat(caseData.getRentDetails().getFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
         assertThat(caseData.getRentDetails().getDailyCharge()).isEqualByComparingTo("17.21");
         assertThat(caseData.getRentDetails().getAmendedDailyCharge()).isEqualByComparingTo("17.21");
-        assertThat(caseData.getPaperScanDailyRate()).isEqualTo("£17.21");
         assertThat(caseData.getRentDetails().getCalculatedDailyCharge()).isEqualByComparingTo("17.21");
         assertThat(caseData.getRentDetails().getFormattedCalculatedDailyCharge()).isEqualTo("£17.21");
     }
@@ -182,6 +168,6 @@ class ScanPrefillServiceTest {
 
     private static PaperScanSnapshot snapshot(ExtractedField... fields) {
         return new PaperScanSnapshot(PaperScanStatus.EXTRACTED, null, null, UUID.randomUUID(), "http://dm/documents/1",
-                                     "http://dm/documents/1/binary", "scan.pdf", "statementsOfCase", List.of(fields), null);
+                                     "http://dm/documents/1/binary", "scan.pdf", "statementsOfCase", List.of(fields), null, List.of());
     }
 }

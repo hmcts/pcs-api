@@ -12,6 +12,7 @@ import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -43,8 +44,8 @@ class DeletePaperCaseTest extends BaseEventTest {
     }
 
     @Test
-    void shouldBeAvailableOnlyWhileTheScanIsBeingReadOrReviewed() {
-        assertConfiguredForStates(State.AWAITING_SCAN_EXTRACTION, State.AWAITING_SCAN_REVIEW);
+    void shouldBeAvailableOnlyWhileTheCaseIsADraft() {
+        assertConfiguredForStates(State.AWAITING_SUBMISSION_TO_HMCTS);
         assertThat(configuredEvent.getId()).isEqualTo("deletePaperCase");
     }
 
@@ -54,9 +55,14 @@ class DeletePaperCaseTest extends BaseEventTest {
     }
 
     @Test
-    void shouldLetCaseworkersDeleteTheCase() {
-        assertGrants(UserRole.HEARING_CENTRE_ADMIN, Set.of(Permission.C, Permission.R, Permission.U));
-        assertGrants(UserRole.HEARING_CENTRE_TEAM_LEADER, Set.of(Permission.C, Permission.R, Permission.U));
+    void shouldLetOnlyTheCreatorOfThePaperCaseDeleteIt() {
+        assertGrants(UserRole.CREATOR, Set.of(Permission.C, Permission.R, Permission.U, Permission.D));
+        assertThat(configuredEvent.getGrants().keySet()).containsExactly(UserRole.CREATOR);
+    }
+
+    @Test
+    void shouldBeOfferedOnPaperCasesOnly() {
+        assertThat(configuredEvent.getShowCondition()).isEqualTo(ShowConditions.PAPER_CLAIM);
     }
 
     @Test

@@ -298,10 +298,18 @@ docker compose -f docker-compose-wiremock.yml up -d
 
 ### Creating a case from a scanned paper claim
 
-The "Create case from paper" event takes a scanned N5 and N119, reads it with Azure Document Intelligence, and moves the
-case to "Awaiting Scan Review", where "Review scan extraction" shows the values read for a caseworker to correct and
-submit. What was read, with its confidence and page, is on the "Extracted from scan" tab.
+The "Create case from paper" event takes a scanned N5 and N119 and creates the case in "Awaiting Submission to HMCTS",
+the state an online draft claim is in. A task reads the scan with Azure Document Intelligence and records what was read,
+with its confidence, page and where on the page, on the scan; the case does not change state. What was read is on the
+"Extracted from scan" tab.
 
+Only the caseworker who created the case can work on it, through the `[CREATOR]` case role CCD grants on creation.
+When the scan has been read, or could not be, they open the review from the case's next steps: "Review paper claim",
+the external event `ext:reviewPaperClaim`, hosted in pcs-frontend at `/case/:caseReference/review-paper-claim`. The
+review shows the scan beside the values read, validates the answers as the online claim does, and on submit saves the
+claim and moves the case to "Pending Case Issued". "Delete paper case" deletes a paper case created from the wrong scan
+until it is reviewed. Both events only appear on a case that has a scan; an unreviewed paper draft is disposed of like an
+online draft, and a reviewed one is not.
 pcs-api calls the PCS-owned Document Intelligence resource directly, with an Entra token for
 `https://cognitiveservices.azure.com/.default` acquired through `DefaultAzureCredential`. There are no keys. The
 resource is only configured in AAT and in previews, where pcs-api reaches it as `pcs-aat-mi`; the endpoint is

@@ -8,6 +8,7 @@ CREATE TABLE paper_scan (
   model_id TEXT,
   failure_reason TEXT,
   submitted_at TIMESTAMP WITH TIME ZONE,
+  pages JSONB,
   extracted_at TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -20,6 +21,7 @@ CREATE TABLE paper_scan_field (
   extracted_text TEXT,
   confidence DOUBLE PRECISION,
   page_number INTEGER,
+  regions JSONB,
   outcome TEXT NOT NULL,
   CONSTRAINT paper_scan_field_unique_key UNIQUE (paper_scan_id, field_key)
 );

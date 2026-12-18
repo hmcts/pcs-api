@@ -21,15 +21,7 @@ public final class DailyRentCalculator {
      * @throws IllegalArgumentException for {@link RentPaymentFrequency#OTHER}, which has no fixed length
      */
     public static BigDecimal calculate(BigDecimal rentAmount, RentPaymentFrequency frequency) {
-        BigDecimal divisor = switch (frequency) {
-            case WEEKLY -> new BigDecimal("7.0");
-            case FORTNIGHTLY -> new BigDecimal("14.0");
-            case MONTHLY -> new BigDecimal("30.44");
-            default ->
-                throw new IllegalArgumentException("Daily rent calculation not supported for frequency: " + frequency);
-        };
-
-        return rentAmount.divide(divisor, 2, RoundingMode.HALF_UP);
+        return rentAmount.divide(divisor(frequency), 2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -46,6 +38,21 @@ public final class DailyRentCalculator {
         };
 
         return rentAmount.divide(daysPerUnit.multiply(BigDecimal.valueOf(count)), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * The number of days a rent payment covers for a fixed frequency.
+     *
+     * @throws IllegalArgumentException for {@link RentPaymentFrequency#OTHER}, which has no fixed length
+     */
+    public static BigDecimal divisor(RentPaymentFrequency frequency) {
+        return switch (frequency) {
+            case WEEKLY -> new BigDecimal("7.0");
+            case FORTNIGHTLY -> new BigDecimal("14.0");
+            case MONTHLY -> new BigDecimal("30.44");
+            default ->
+                throw new IllegalArgumentException("Daily rent calculation not supported for frequency: " + frequency);
+        };
     }
 
     /**

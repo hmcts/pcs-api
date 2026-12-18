@@ -19,7 +19,10 @@ import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanFieldEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.Form;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
 
 import java.time.Clock;
@@ -93,9 +96,12 @@ class PaperScanServiceTest {
         when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
 
         // When
+        List<ScanRegion> regions = List.of(new ScanRegion(2, List.of(0.1, 0.2, 0.3, 0.2, 0.3, 0.25, 0.1, 0.25)));
+        List<ScanPage> pages = List.of(new ScanPage(2, Form.N119, 8.2639, 11.6944, "inch"));
         boolean recorded = underTest.recordExtraction(CASE_REFERENCE, List.of(
-            new ExtractedField(ScanField.RENT_AMOUNT, "The rent is", "£120.50", 0.93, 2, FieldOutcome.EXTRACTED),
-            ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null)));
+            new ExtractedField(ScanField.RENT_AMOUNT, "The rent is", "£120.50", 0.93, 2, FieldOutcome.EXTRACTED,
+                               regions),
+            ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null)), pages);
 
         // Then
         assertThat(recorded).isTrue();
@@ -104,6 +110,8 @@ class PaperScanServiceTest {
         assertThat(scan.getFields()).hasSize(2).allSatisfy(field -> assertThat(field.getPaperScan()).isSameAs(scan));
         assertThat(scan.getFields().getFirst().getFieldKey()).isEqualTo("rentAmount");
         assertThat(scan.getFields().getFirst().getConfidence()).isEqualTo(0.93);
+        assertThat(scan.getFields().getFirst().getRegions()).isEqualTo(regions);
+        assertThat(scan.getPages()).isEqualTo(pages);
         assertThat(scan.getFields().getLast().getOutcome()).isEqualTo(FieldOutcome.MISSING);
     }
 
@@ -212,7 +220,7 @@ class PaperScanServiceTest {
 
         // When
         boolean recorded = underTest.recordExtraction(
-            CASE_REFERENCE, List.of(ExtractedField.missing(ScanField.RENT_AMOUNT, null, null)));
+            CASE_REFERENCE, List.of(ExtractedField.missing(ScanField.RENT_AMOUNT, null, null)), List.of());
         underTest.recordFailure(CASE_REFERENCE, "late");
 
         // Then

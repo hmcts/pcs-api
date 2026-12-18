@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaperClaimCreatorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 
@@ -25,7 +26,8 @@ public enum State {
 
     @CCD(
         label = "Awaiting Submission to HMCTS",
-        access = {ClaimantAccess.class, CitizenAccess.class, RasValidationAccess.class, WAAccess.class},
+        access = {ClaimantAccess.class, CitizenAccess.class, RasValidationAccess.class, WAAccess.class,
+            PaperClaimCreatorAccess.class},
         hint = "${caseTitleMarkdown}"
     )
     AWAITING_SUBMISSION_TO_HMCTS,
@@ -128,20 +130,5 @@ public enum State {
         label = "Closed",
         hint = "${caseTitleMarkdown}"
     )
-    CLOSED,
-
-    @CCD(
-        label = "Awaiting Scan Extraction",
-        access = {CaseworkerReadAccess.class, RasValidationAccess.class},
-        hint = "${caseTitleMarkdown}"
-    )
-    AWAITING_SCAN_EXTRACTION,
-
-    @CCD(
-        label = "Awaiting Scan Review",
-        access = {CaseworkerReadAccess.class, RasValidationAccess.class},
-        hint = "${caseTitleMarkdown}"
-    )
-    AWAITING_SCAN_REVIEW,
-
+    CLOSED
 }

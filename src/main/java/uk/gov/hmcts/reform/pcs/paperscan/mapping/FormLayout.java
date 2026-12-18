@@ -48,9 +48,15 @@ final class FormLayout {
     }
 
     private final List<Item> items;
+    private final Map<Integer, Form> formByPage;
 
-    private FormLayout(List<Item> items) {
+    private FormLayout(List<Item> items, Map<Integer, Form> formByPage) {
         this.items = items;
+        this.formByPage = formByPage;
+    }
+
+    Form formOfPage(int page) {
+        return formByPage.getOrDefault(page, Form.OTHER);
     }
 
     List<Item> items() {
@@ -59,7 +65,7 @@ final class FormLayout {
 
     static FormLayout of(AnalyzeResult result) {
         if (result == null) {
-            return new FormLayout(List.of());
+            return new FormLayout(List.of(), Map.of());
         }
         List<Paragraph> paragraphs = result.paragraphs() == null ? List.of() : result.paragraphs();
         List<KeyValuePair> pairs = result.keyValuePairs() == null ? List.of() : result.keyValuePairs();
@@ -76,7 +82,7 @@ final class FormLayout {
                 entries.add(Entry.of(pair, formByPage));
             }
         }
-        return new FormLayout(placeInSections(inReadingOrder(entries)));
+        return new FormLayout(placeInSections(inReadingOrder(entries)), formByPage);
     }
 
     /**

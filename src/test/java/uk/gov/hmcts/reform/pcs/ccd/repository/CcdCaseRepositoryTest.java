@@ -52,7 +52,7 @@ class CcdCaseRepositoryTest {
     }
 
     @Test
-    void shouldExcludeCasesCreatedFromAPaperScanFromExpiredDraftCandidates() {
+    void shouldExcludeOnlyReviewedPaperCasesFromExpiredDraftCandidates() {
         CcdCaseRepository underTest = new CcdCaseRepository(jdbcTemplate, namedParameterJdbcTemplate);
         when(namedParameterJdbcTemplate.query(
             anyString(),
@@ -69,6 +69,6 @@ class CcdCaseRepositoryTest {
             ArgumentMatchers.<RowMapper<Long>>any()
         );
 
-        assertThat(sqlCaptor.getValue()).containsPattern("NOT EXISTS \\(\\s+SELECT 1\\s+FROM public.paper_scan ps");
+        assertThat(sqlCaptor.getValue()).containsPattern("FROM public.paper_scan ps[\\s\\S]*ps.status = 'REVIEWED'");
     }
 }

@@ -9,13 +9,17 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion;
 
+import java.util.List;
 import java.util.UUID;
 
 import static jakarta.persistence.FetchType.LAZY;
@@ -46,6 +50,9 @@ public class PaperScanFieldEntity {
     private Double confidence;
 
     private Integer pageNumber;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ScanRegion> regions;
 
     @Enumerated(EnumType.STRING)
     private FieldOutcome outcome;

@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanFieldEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
 
 import java.time.Clock;
@@ -80,12 +81,14 @@ public class PaperScanService {
      * Returns whether the fields were recorded, which they are not for a scan a caseworker has already reviewed.
      */
     @Transactional
-    public boolean recordExtraction(long caseReference, List<ExtractedField> extractedFields) {
+    public boolean recordExtraction(long caseReference, List<ExtractedField> extractedFields,
+                                    List<ScanPage> pages) {
         PaperScanEntity scan = load(caseReference);
         if (scan.getStatus() == PaperScanStatus.REVIEWED) {
             return false;
         }
         scan.replaceFields(extractedFields.stream().map(PaperScanService::toEntity).toList());
+        scan.setPages(pages);
         scan.setFailureReason(null);
         scan.setStatus(PaperScanStatus.EXTRACTED);
         scan.setExtractedAt(Instant.now(utcClock));
@@ -162,7 +165,8 @@ public class PaperScanService {
                                      document == null ? null : document.getBinaryUrl(),
                                      document == null ? null : document.getFileName(),
                                      document == null ? null : document.getCategoryId(), fields,
-                                     scan.getSubmittedAt());
+                                     scan.getSubmittedAt(),
+                                     scan.getPages() == null ? List.of() : scan.getPages());
     }
 
     private static PaperScanFieldEntity toEntity(ExtractedField field) {
@@ -173,6 +177,7 @@ public class PaperScanService {
             .confidence(field.confidence())
             .pageNumber(field.pageNumber())
             .outcome(field.outcome())
+            .regions(field.regions())
             .build();
     }
 
@@ -180,7 +185,8 @@ public class PaperScanService {
         try {
             return Optional.of(new ExtractedField(ScanField.fromKey(entity.getFieldKey()), entity.getPrintedLabel(),
                                                   entity.getExtractedText(), entity.getConfidence(),
-                                                  entity.getPageNumber(), entity.getOutcome()));
+                                                  entity.getPageNumber(), entity.getOutcome(),
+                                                  entity.getRegions() == null ? List.of() : entity.getRegions()));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

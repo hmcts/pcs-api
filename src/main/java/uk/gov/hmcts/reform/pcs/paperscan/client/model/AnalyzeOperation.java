@@ -36,7 +36,8 @@ public record AnalyzeOperation(String status, ErrorDetail error, AnalyzeResult a
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Page(Integer pageNumber, List<SelectionMark> selectionMarks) {
+    public record Page(Integer pageNumber, Double width, Double height, String unit,
+                       List<SelectionMark> selectionMarks) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

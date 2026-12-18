@@ -29,7 +29,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.createCaseFromPaper;
 
 /**
  * A caseworker creates a case from a scanned paper claim. The case is created without a property address, because
- * that comes from the scan, and a task reads the scan and moves the case on to review.
+ * that comes from the scan, and a task reads the scan. The caseworker who creates the case reviews what was read
+ * from the case's 'Review paper claim' next step.
  */
 @Slf4j
 @Component
@@ -54,7 +55,7 @@ public class CreateCaseFromPaper implements CCDConfig<PCSCase, State, UserRole> 
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         EventBuilder<PCSCase, UserRole, State> eventBuilder = configBuilder
             .decentralisedEvent(createCaseFromPaper.name(), this::submit)
-            .initialState(State.AWAITING_SCAN_EXTRACTION)
+            .initialState(State.AWAITING_SUBMISSION_TO_HMCTS)
             .name("Create case from paper")
             .description("Create a case from a scanned paper claim")
             .showSummary()
@@ -78,7 +79,7 @@ public class CreateCaseFromPaper implements CCDConfig<PCSCase, State, UserRole> 
                 <h3>What happens next</h3>
 
                 The scan is being read. When it has been read, review the claim details from the case's
-                'Review scan extraction' event.
+                'Review paper claim' next step.
                 """)
             .build();
     }

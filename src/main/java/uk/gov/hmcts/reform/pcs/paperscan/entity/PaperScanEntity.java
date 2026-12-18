@@ -17,10 +17,13 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.NotFound;
 import org.hibernate.annotations.NotFoundAction;
+import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -64,6 +67,9 @@ public class PaperScanEntity {
     private String failureReason;
 
     private Instant submittedAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ScanPage> pages;
 
     private Instant extractedAt;
 
