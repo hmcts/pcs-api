@@ -96,8 +96,8 @@ public class PcsCaseService {
     }
 
     /**
-     * Creates a case from a scanned paper claim. The property address, legislative country and parties are not known
-     * until a caseworker has reviewed the scan, so the case starts with only a claimant placeholder.
+     * Creates the case for a claim made from a scanned paper claim, with only a claimant placeholder for the caller
+     * to fill in.
      */
     public PcsCaseEntity createCaseFromPaperScan(long caseReference) {
         PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();

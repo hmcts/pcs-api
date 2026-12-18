@@ -3,10 +3,10 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.AnalysisOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceClient;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
@@ -27,28 +27,25 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.DOCUMENT_ID;
+import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.SCAN_ID;
+import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.snapshot;
 
 @ExtendWith(MockitoExtension.class)
 class ScanExtractionServiceTest {
 
-    private static final long CASE_REFERENCE = 1234L;
-    private static final UUID DOCUMENT_ID = UUID.randomUUID();
-    private static final String OPERATION_LOCATION =
-        "http://document-intelligence/documentModels/prebuilt-layout/analyzeResults/1";
+    private static final String OPERATION_LOCATION = "http://document-intelligence/analyzeResults/1";
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
     private static final Duration POLL_TIMEOUT = Duration.ofMinutes(5);
 
@@ -60,8 +57,7 @@ class ScanExtractionServiceTest {
     private DocumentIntelligenceClient client;
     @Mock
     private ScanFieldMapper mapper;
-    @Mock
-    private ScanPropertyLocationService propertyLocationService;
+
     private ScanExtractionService underTest;
 
     @BeforeEach
@@ -69,38 +65,35 @@ class ScanExtractionServiceTest {
         DocumentIntelligenceProperties properties = new DocumentIntelligenceProperties();
         properties.setModelId("prebuilt-layout");
         underTest = new ScanExtractionService(paperScanService, documentFetcher, client, properties, mapper,
-                                              propertyLocationService, Clock.fixed(NOW, ZoneOffset.UTC), POLL_TIMEOUT);
+                                              Clock.fixed(NOW, ZoneOffset.UTC), POLL_TIMEOUT);
     }
 
     @Test
     void shouldSendTheScanAndRecordTheOperationOnTheFirstStep() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.AWAITING_EXTRACTION, null)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.AWAITING_EXTRACTION).operationLocation(null).build()));
         byte[] content = {1, 2, 3};
         when(documentFetcher.fetchBytes(DOCUMENT_ID)).thenReturn(content);
         when(client.startAnalysis(content)).thenReturn(OPERATION_LOCATION);
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
+        Progress progress = underTest.advance(SCAN_ID);
 
         // Then
         assertThat(progress).isEqualTo(Progress.POLL_AGAIN);
-        verify(paperScanService).recordSubmitted(CASE_REFERENCE, OPERATION_LOCATION, "prebuilt-layout");
+        verify(paperScanService).recordSubmitted(SCAN_ID, OPERATION_LOCATION, "prebuilt-layout");
     }
 
     @Test
     void shouldPollAgainWhileTheAnalysisIsRunning() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.EXTRACTION_SUBMITTED).build()));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.running());
 
-        // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
-
-        // Then
-        assertThat(progress).isEqualTo(Progress.POLL_AGAIN);
+        // When / Then
+        assertThat(underTest.advance(SCAN_ID)).isEqualTo(Progress.POLL_AGAIN);
     }
 
     @Test
@@ -111,200 +104,118 @@ class ScanExtractionServiceTest {
             new ExtractedField(ScanField.CLAIMANT_NAME, "Claimant name", "Acme", 0.95, 1, FieldOutcome.EXTRACTED),
             ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null));
         List<ScanPage> pages = List.of(new ScanPage(1, Form.N5, 8.2639, 11.6944, "inch"));
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.EXTRACTION_SUBMITTED).build()));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
         when(mapper.map(result)).thenReturn(fields);
         when(mapper.pages(result)).thenReturn(pages);
-        when(paperScanService.recordExtraction(CASE_REFERENCE, fields, pages)).thenReturn(true);
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
+        Progress progress = underTest.advance(SCAN_ID);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
-        verify(paperScanService).recordExtraction(CASE_REFERENCE, fields, pages);
+        verify(paperScanService).recordExtraction(SCAN_ID, fields, pages);
     }
 
     @Test
     void shouldRecordTheFailureWhenTheAnalysisFails() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.EXTRACTION_SUBMITTED).build()));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.failed("InvalidContent: corrupt"));
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
+        Progress progress = underTest.advance(SCAN_ID);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
-        verify(paperScanService).recordFailure(CASE_REFERENCE, "InvalidContent: corrupt");
+        verify(paperScanService).recordFailure(SCAN_ID, "InvalidContent: corrupt");
     }
 
     @Test
     void shouldKeepPollingWhileTheAnalysisIsWithinItsTimeout() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshotSubmittedAt(
-            NOW.minus(POLL_TIMEOUT).plusSeconds(1))));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(snapshot(PaperScanStatus.EXTRACTION_SUBMITTED)
+            .submittedAt(NOW.minus(POLL_TIMEOUT).plusSeconds(1)).build()));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.running());
 
-        // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
-
-        // Then
-        assertThat(progress).isEqualTo(Progress.POLL_AGAIN);
+        // When / Then
+        assertThat(underTest.advance(SCAN_ID)).isEqualTo(Progress.POLL_AGAIN);
     }
 
     @Test
     void shouldGiveUpWhenTheAnalysisIsStillRunningFiveMinutesAfterItWasSubmitted() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshotSubmittedAt(
-            NOW.minus(POLL_TIMEOUT))));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(snapshot(PaperScanStatus.EXTRACTION_SUBMITTED)
+            .submittedAt(NOW.minus(POLL_TIMEOUT)).build()));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.running());
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
+        Progress progress = underTest.advance(SCAN_ID);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
-        verify(paperScanService).recordFailure(eq(CASE_REFERENCE), anyString());
+        verify(paperScanService).recordFailure(eq(SCAN_ID), anyString());
     }
 
     @Test
     void shouldDoNothingWhenTheExtractionIsAlreadyRecorded() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.FAILED, OPERATION_LOCATION)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(snapshot(PaperScanStatus.FAILED).build()));
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
+        Progress progress = underTest.advance(SCAN_ID);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
         verify(client, never()).getResult(any());
-        verify(paperScanService, never()).recordFailure(anyLong(), anyString());
+        verify(paperScanService, never()).recordFailure(any(), anyString());
     }
 
     @Test
     void shouldLetADocumentIntelligenceErrorPropagateSoTheTaskIsRetried() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
-        when(client.getResult(OPERATION_LOCATION))
-            .thenThrow(new DocumentIntelligenceException("HTTP 503", true));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.EXTRACTION_SUBMITTED).build()));
+        when(client.getResult(OPERATION_LOCATION)).thenThrow(new DocumentIntelligenceException("HTTP 503", true));
 
         // When / Then
-        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE))
-            .isInstanceOf(DocumentIntelligenceException.class);
-    }
-
-    @Test
-    void shouldFailTheExtractionWhenTheScanHasBeenRemovedFromTheCase() {
-        // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(new PaperScanSnapshot(
-            PaperScanStatus.AWAITING_EXTRACTION, null, null, null, null, null, null, null, List.of(), null,
-            List.of())));
-
-        // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
-
-        // Then
-        assertThat(progress).isEqualTo(Progress.COMPLETE);
-        verify(paperScanService).recordFailure(CASE_REFERENCE, "The scan was removed from the case");
-        verifyNoInteractions(documentFetcher);
-    }
-
-    @Test
-    void shouldGiveTheCaseItsPropertyLocationOnceTheScanIsRead() {
-        // Given
-        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
-        List<ExtractedField> fields = List.of(ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null));
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
-        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
-        when(paperScanService.recordExtraction(eq(CASE_REFERENCE), eq(fields), any())).thenReturn(true);
-        when(mapper.map(result)).thenReturn(fields);
-
-        // When
-        underTest.advance(CASE_REFERENCE);
-
-        // Then
-        InOrder inOrder = inOrder(paperScanService, propertyLocationService);
-        inOrder.verify(paperScanService).recordExtraction(eq(CASE_REFERENCE), eq(fields), any());
-        inOrder.verify(propertyLocationService).locate(CASE_REFERENCE, fields);
-    }
-
-    @Test
-    void shouldNotOverwriteAReviewedAddressWithALateResult() {
-        // Given
-        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
-        List<ExtractedField> fields = List.of(ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null));
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
-        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
-        when(mapper.map(result)).thenReturn(fields);
-        when(paperScanService.recordExtraction(eq(CASE_REFERENCE), eq(fields), any())).thenReturn(false);
-
-        // When
-        underTest.advance(CASE_REFERENCE);
-
-        // Then
-        verifyNoInteractions(propertyLocationService);
-    }
-
-    @Test
-    void shouldCompleteWhenItsPropertyLocationCannotBeWorkedOut() {
-        // Given
-        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
-        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
-        when(mapper.map(result)).thenReturn(List.of());
-        when(paperScanService.recordExtraction(anyLong(), any(), any())).thenReturn(true);
-        when(propertyLocationService.locate(anyLong(), any())).thenThrow(new IllegalStateException("no court"));
-
-        // When
-        Progress progress = underTest.advance(CASE_REFERENCE);
-
-        // Then
-        assertThat(progress).isEqualTo(Progress.COMPLETE);
+        assertThatThrownBy(() -> underTest.advance(SCAN_ID)).isInstanceOf(DocumentIntelligenceException.class);
     }
 
     @Test
     void shouldFailBeforeDownloadingTheScanWhenDocumentIntelligenceIsNotConfigured() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.AWAITING_EXTRACTION, null)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.of(
+            snapshot(PaperScanStatus.AWAITING_EXTRACTION).operationLocation(null).build()));
         doThrow(new DocumentIntelligenceException("Document Intelligence is not configured in this environment", false))
             .when(client).requireConfigured();
 
         // When / Then
-        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE))
+        assertThatThrownBy(() -> underTest.advance(SCAN_ID))
             .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isFalse());
         verifyNoInteractions(documentFetcher);
     }
 
     @Test
-    void shouldSayWhetherTheExtractionIsFinished() {
+    void shouldFailWhenTheScanDoesNotExist() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE))
-            .thenReturn(Optional.of(snapshot(PaperScanStatus.REVIEWED, OPERATION_LOCATION)))
-            .thenReturn(Optional.of(snapshot(PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(paperScanService.find(SCAN_ID)).thenReturn(Optional.empty());
 
         // When / Then
-        assertThat(underTest.extractionFinished(CASE_REFERENCE)).isTrue();
-        assertThat(underTest.extractionFinished(CASE_REFERENCE)).isFalse();
+        assertThatThrownBy(() -> underTest.advance(SCAN_ID)).isInstanceOf(ScanNotFoundException.class);
     }
 
-    private static PaperScanSnapshot snapshot(PaperScanStatus status, String operationLocation) {
-        return new PaperScanSnapshot(status, operationLocation, null, DOCUMENT_ID, "http://dm/documents/" + DOCUMENT_ID,
-                                     "http://dm/documents/" + DOCUMENT_ID + "/binary", "scan.pdf", "statementsOfCase", List.of(), NOW.minusSeconds(60),
-                                     List.of());
-    }
+    @Test
+    void shouldSayWhetherTheExtractionIsFinished() {
+        // Given
+        when(paperScanService.find(SCAN_ID))
+            .thenReturn(Optional.of(snapshot(PaperScanStatus.ANSWERS_SAVED).build()))
+            .thenReturn(Optional.of(snapshot(PaperScanStatus.EXTRACTION_SUBMITTED).build()));
 
-    private static PaperScanSnapshot snapshotSubmittedAt(Instant submittedAt) {
-        return new PaperScanSnapshot(PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION, null, DOCUMENT_ID,
-                                     "http://dm/documents/" + DOCUMENT_ID, "binary", "scan.pdf",
-                                     "statementsOfCase", List.of(), submittedAt, List.of());
+        // When / Then
+        assertThat(underTest.extractionFinished(SCAN_ID)).isTrue();
+        assertThat(underTest.extractionFinished(SCAN_ID)).isFalse();
     }
 }

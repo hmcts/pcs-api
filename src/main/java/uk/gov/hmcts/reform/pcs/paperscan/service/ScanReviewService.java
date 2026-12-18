@@ -3,9 +3,10 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -26,16 +28,13 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
-import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
-import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
- * Saves what a caseworker confirmed on the review pages into the same tables a claim made through the service uses,
- * through the same services: the property and its court on the case, the claimant and defendants as parties on a new
- * claim, the tenancy with its rent, and the rent arrears.
+ * Makes the case for a paper claim from the answers a caseworker confirmed, in the same tables a claim made through
+ * the service uses, through the same services: the property and its court on the case, the claimant and defendants as
+ * parties on a new claim, the tenancy with its rent, the rent arrears and the scan as a document of the claim.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +44,7 @@ public class ScanReviewService {
     private final PcsCaseRepository pcsCaseRepository;
     private final ClaimRepository claimRepository;
     private final PartyRepository partyRepository;
+    private final DocumentRepository documentRepository;
     private final PartyService partyService;
     private final TenancyLicenceService tenancyLicenceService;
     private final RentArrearsService rentArrearsService;
@@ -52,21 +52,13 @@ public class ScanReviewService {
     private final MoneyFormatter moneyFormatter;
     private final PaperScanService paperScanService;
 
-    /**
-     * Returns false, having changed nothing, when another submission has already reviewed the scan.
-     */
     @Transactional
-    public boolean applyReviewedClaim(long caseReference, PCSCase reviewed) {
-        if (paperScanService.lockForReview(caseReference) == PaperScanStatus.REVIEWED) {
-            return false;
-        }
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+    public void createClaim(long caseReference, PaperScanSnapshot scan, PCSCase reviewed) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.createCaseFromPaperScan(caseReference);
 
         pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(reviewed.getPropertyAddress()));
         pcsCaseEntity.setLegislativeCountry(reviewed.getLegislativeCountry());
         allocateCaseManagementLocation(pcsCaseEntity, reviewed);
-
-        dropMissingAdditionalDefendants(reviewed);
 
         ClaimEntity claim = ClaimEntity.builder()
             .claimantType(ClaimantType.fromSelection(reviewed.getClaimantType()))
@@ -76,7 +68,6 @@ public class ScanReviewService {
         pcsCaseEntity.addClaim(claim);
         claim.setRentArrears(rentArrearsService.createRentArrearsEntity(reviewed));
         claimRepository.save(claim);
-        linkScanToClaim(pcsCaseEntity, claim);
 
         PartyEntity claimant = claimantParty(pcsCaseEntity);
         claimant.setOrgName(reviewed.getClaimantInformation().getFallbackClaimantName());
@@ -95,18 +86,26 @@ public class ScanReviewService {
         pcsCaseEntity.setTenancyLicence(tenancy);
         pcsCaseService.applyCaseTypeKeys(pcsCaseEntity, claim.getClaimantType(), hasArrears(reviewed));
 
+        DocumentEntity document = scanDocument(scan);
+        document.setClaim(claim);
+        pcsCaseEntity.addDocument(document);
+        claim.addClaimDocuments(List.of(document));
+
         pcsCaseRepository.save(pcsCaseEntity);
-        paperScanService.markReviewed(caseReference);
-        return true;
+        documentRepository.save(document);
+        paperScanService.markCaseCreated(scan.id(), pcsCaseEntity);
     }
 
-    private static void linkScanToClaim(PcsCaseEntity pcsCaseEntity, ClaimEntity claim) {
-        List<DocumentEntity> scans = pcsCaseEntity.getPaperScans().stream()
-            .map(PaperScanEntity::getDocument)
-            .filter(Objects::nonNull)
-            .toList();
-        scans.forEach(document -> document.setClaim(claim));
-        claim.addClaimDocuments(scans);
+    private static DocumentEntity scanDocument(PaperScanSnapshot scan) {
+        return DocumentEntity.builder()
+            .url(scan.documentUrl())
+            .binaryUrl(scan.documentBinaryUrl())
+            .documentId(scan.documentId())
+            .fileName(scan.documentFileName())
+            .type(DocumentType.OTHER)
+            .categoryId(CaseFileCategory.STATEMENTS_OF_CASE.getId())
+            .hashToken(scan.documentHashToken())
+            .build();
     }
 
     // A caseworker who says the worked-out daily charge is not correct enters the daily rate to use instead.
@@ -124,13 +123,6 @@ public class ScanReviewService {
         pcsCaseEntity.setRegionId(reviewed.getRegionId());
         pcsCaseEntity.setBaseLocation(reviewed.getCaseManagementLocationNumber());
         pcsCaseEntity.setCaseManagementLocation(reviewed.getCaseManagementLocationNumber());
-    }
-
-    private static void dropMissingAdditionalDefendants(PCSCase reviewed) {
-        if (reviewed.getAddAnotherDefendant() == VerticalYesNo.YES
-            && CollectionUtils.isEmpty(reviewed.getAdditionalDefendants())) {
-            reviewed.setAddAnotherDefendant(VerticalYesNo.NO);
-        }
     }
 
     private PartyEntity claimantParty(PcsCaseEntity pcsCaseEntity) {

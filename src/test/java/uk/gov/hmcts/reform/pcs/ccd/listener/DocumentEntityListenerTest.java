@@ -43,6 +43,16 @@ class DocumentEntityListenerTest {
     }
 
     @Test
+    void shouldCarryTheHashTokenOfAFreshUploadIntoTheAttach() {
+        DocumentEntity document = document(DocumentType.OTHER, "http://dm-store/documents/" + UUID.randomUUID());
+        document.setHashToken("cdam-hash");
+
+        underTest.onPostPersist(document);
+
+        assertThat(scheduledData(document).getHashToken()).isEqualTo("cdam-hash");
+    }
+
+    @Test
     void shouldNotAttachDocumentsWithoutADmStoreId() {
         underTest.onPostPersist(document(DocumentType.CLAIM, "not a dm store url"));
 

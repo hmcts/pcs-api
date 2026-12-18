@@ -200,8 +200,8 @@ class CaseTypeTest {
         assertThat(summaryTab.getFields()).extracting(TabField::getId)
             .contains("summaryTab_OccupationContractOrLicenceDetails");
         assertThat(judicialNotesTab.getShowCondition()).isEqualTo("featureFlags.caseManagementR2Enabled=\"YES\"");
-        assertThat(extractedFromScanTab.getShowCondition()).isEqualTo("paperScanExtractionStatus!=\"\"");
-        assertThat(extractedFromScanTab.getFields()).hasSize(4);
+        assertThat(extractedFromScanTab.getShowCondition()).isEqualTo("paperScanId!=\"\"");
+        assertThat(extractedFromScanTab.getFields()).hasSize(1);
         // One tab per topic: field permissions decide who sees it, so no tab but Support names roles.
         for (Tab<PCSCase, AccessProfile> tab : List.of(nextStepsTab, summaryTab, caseHistoryTab, hiddenTab,
             serviceRequestTab, paymentHistoryTab, caseLinksTab, casePartiesTab, caseFileViewTab, caseDetailsTab,

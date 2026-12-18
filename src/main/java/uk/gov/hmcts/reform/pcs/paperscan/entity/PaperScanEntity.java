@@ -18,12 +18,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.NotFound;
-import org.hibernate.annotations.NotFoundAction;
 import org.hibernate.type.SqlTypes;
-import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -48,14 +46,20 @@ public class PaperScanEntity {
     @Version
     private Integer version;
 
+    private String createdBy;
+
+    /** The case made from the scan, once there is one. */
     @ManyToOne(fetch = LAZY)
     @JoinColumn(name = "case_id")
     private PcsCaseEntity pcsCase;
 
-    @ManyToOne(fetch = LAZY)
-    @NotFound(action = NotFoundAction.IGNORE)
-    @JoinColumn(name = "document_id")
-    private DocumentEntity document;
+    private String documentUrl;
+
+    private String documentBinaryUrl;
+
+    private String documentFileName;
+
+    private String documentHashToken;
 
     @Enumerated(EnumType.STRING)
     private PaperScanStatus status;
@@ -70,6 +74,11 @@ public class PaperScanEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     private List<ScanPage> pages;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private PaperClaimReviewRequest answers;
+
+    private Instant createdAt;
 
     private Instant extractedAt;
 

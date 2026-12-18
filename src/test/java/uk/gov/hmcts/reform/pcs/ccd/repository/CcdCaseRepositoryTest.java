@@ -69,6 +69,7 @@ class CcdCaseRepositoryTest {
             ArgumentMatchers.<RowMapper<Long>>any()
         );
 
-        assertThat(sqlCaptor.getValue()).containsPattern("FROM public.paper_scan ps[\\s\\S]*ps.status = 'REVIEWED'");
+        assertThat(sqlCaptor.getValue())
+            .containsPattern("FROM public.paper_scan ps[\\s\\S]*ps.status = 'CASE_CREATED'");
     }
 }

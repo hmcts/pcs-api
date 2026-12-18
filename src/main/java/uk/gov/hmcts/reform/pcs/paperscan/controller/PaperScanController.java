@@ -1,0 +1,192 @@
+package uk.gov.hmcts.reform.pcs.paperscan.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
+import uk.gov.hmcts.reform.pcs.controllers.RestExceptionHandler;
+import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
+import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
+import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
+import uk.gov.hmcts.reform.pcs.paperscan.task.ScanExtractionScheduler;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
+
+/**
+ * The paper claim journey in pcs-frontend, before there is a case: the caseworker uploads a scan, which is read, then
+ * checks and corrects what was read. Only the caseworker who uploaded a scan can see or change it.
+ */
+@RestController
+@RequestMapping("/paper-scans")
+@RequiredArgsConstructor
+@Tag(name = "Paper scans", description = "Paper claims being read and reviewed before a case is created")
+public class PaperScanController {
+
+    private final IdamAuthenticator idamAuthenticator;
+    private final PaperScanService paperScanService;
+    private final PaperClaimReviewService reviewService;
+    private final ScanExtractionScheduler extractionScheduler;
+    private final LetterDocumentFetcher documentFetcher;
+
+    public record NewScan(DocumentReference document) {
+    }
+
+    public record DocumentReference(String url, String binaryUrl, String filename, String hashToken) {
+    }
+
+    public record ScanCreated(String scanId) {
+    }
+
+    public record ScanStatus(String scanId, String status, String failureReason, String caseReference) {
+    }
+
+    public record Errors(List<String> errors) {
+    }
+
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Upload a scanned paper claim", security = {
+        @SecurityRequirement(name = "AuthorizationToken"), @SecurityRequirement(name = "ServiceAuthorization")})
+    public ResponseEntity<?> create(
+        @RequestHeader("Authorization") String authorization,
+        @Parameter(description = "Service-to-Service (S2S) authorization token", required = true)
+        @RequestHeader("ServiceAuthorization") String s2sToken,
+        @RequestBody NewScan request) {
+
+        Optional<String> userId = caseworkerId(authorization);
+        if (userId.isEmpty()) {
+            return forbidden();
+        }
+        DocumentReference document = request == null ? null : request.document();
+        if (document == null || StringUtils.isBlank(document.url()) || StringUtils.isBlank(document.binaryUrl())) {
+            return ResponseEntity.badRequest().body(new Errors(List.of("Upload the scanned claim again.")));
+        }
+
+        UUID scanId = paperScanService.create(userId.get(), document.url(), document.binaryUrl(), document.filename(),
+                                              document.hashToken());
+        extractionScheduler.schedule(scanId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ScanCreated(scanId.toString()));
+    }
+
+    @GetMapping(value = "/{scanId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Where a scan is up to", security = {
+        @SecurityRequirement(name = "AuthorizationToken"), @SecurityRequirement(name = "ServiceAuthorization")})
+    public ResponseEntity<?> status(
+        @RequestHeader("Authorization") String authorization,
+        @RequestHeader("ServiceAuthorization") String s2sToken,
+        @PathVariable UUID scanId) {
+
+        return owned(authorization, scanId, scan -> ResponseEntity.ok(new ScanStatus(
+            scan.id().toString(), scan.status().name(), scan.failureReason(),
+            scan.caseReference() == null ? null : scan.caseReference().toString())));
+    }
+
+    @GetMapping(value = "/{scanId}/review", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "What the review of a scan starts with", security = {
+        @SecurityRequirement(name = "AuthorizationToken"), @SecurityRequirement(name = "ServiceAuthorization")})
+    public ResponseEntity<?> review(
+        @RequestHeader("Authorization") String authorization,
+        @RequestHeader("ServiceAuthorization") String s2sToken,
+        @PathVariable UUID scanId) {
+
+        return owned(authorization, scanId, scan -> {
+            PaperClaimReviewStart start = reviewService.review(scan);
+            return ResponseEntity.ok(start);
+        });
+    }
+
+    @GetMapping(value = "/{scanId}/document", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "The scanned PDF", security = {
+        @SecurityRequirement(name = "AuthorizationToken"), @SecurityRequirement(name = "ServiceAuthorization")})
+    public ResponseEntity<?> document(
+        @RequestHeader("Authorization") String authorization,
+        @RequestHeader("ServiceAuthorization") String s2sToken,
+        @PathVariable UUID scanId) {
+
+        return owned(authorization, scanId, scan -> {
+            if (scan.documentId() == null) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", "inline")
+                .body(documentFetcher.fetchBytes(scan.documentId()));
+        });
+    }
+
+    @PutMapping(value = "/{scanId}/answers", consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Save the answers the caseworker confirmed", security = {
+        @SecurityRequirement(name = "AuthorizationToken"), @SecurityRequirement(name = "ServiceAuthorization")})
+    public ResponseEntity<?> saveAnswers(
+        @RequestHeader("Authorization") String authorization,
+        @RequestHeader("ServiceAuthorization") String s2sToken,
+        @PathVariable UUID scanId,
+        @RequestBody PaperClaimReviewRequest request) {
+
+        return owned(authorization, scanId, scan -> {
+            List<String> errors = reviewService.saveAnswers(scan, request);
+            return errors.isEmpty() ? ResponseEntity.ok().body(java.util.Map.of())
+                : ResponseEntity.badRequest().body(new Errors(errors));
+        });
+    }
+
+    @ExceptionHandler(ScanNotFoundException.class)
+    public ResponseEntity<Void> handleNotFound() {
+        return ResponseEntity.notFound().build();
+    }
+
+    @ExceptionHandler(PaperScanConflictException.class)
+    public ResponseEntity<Errors> handleConflict(PaperScanConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new Errors(e.getErrors()));
+    }
+
+    private ResponseEntity<?> owned(String authorization, UUID scanId,
+                                    java.util.function.Function<PaperScanSnapshot, ResponseEntity<?>> action) {
+        Optional<String> userId = caseworkerId(authorization);
+        if (userId.isEmpty()) {
+            return forbidden();
+        }
+        PaperScanSnapshot scan = paperScanService.findOwnedBy(scanId, userId.get())
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
+        return action.apply(scan);
+    }
+
+    private Optional<String> caseworkerId(String authorization) {
+        UserInfo user = idamAuthenticator.validateAuthToken(authorization).getUserDetails();
+        List<String> roles = Optional.ofNullable(user.getRoles()).orElse(List.of());
+        boolean caseworker = Arrays.stream(CASEWORKER_ROLES).map(UserRole::getRole).anyMatch(roles::contains);
+        return caseworker ? Optional.of(IdamUserIds.normalise(user.getUid())) : Optional.empty();
+    }
+
+    private static ResponseEntity<RestExceptionHandler.Error> forbidden() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new RestExceptionHandler.Error("Access denied"));
+    }
+}

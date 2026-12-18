@@ -1,7 +1,11 @@
 CREATE TABLE paper_scan (
   id UUID NOT NULL PRIMARY KEY,
-  case_id UUID NOT NULL UNIQUE REFERENCES pcs_case(id) ON DELETE CASCADE,
-  document_id UUID NOT NULL REFERENCES document(id),
+  created_by TEXT NOT NULL,
+  case_id UUID UNIQUE REFERENCES pcs_case(id) ON DELETE CASCADE,
+  document_url TEXT NOT NULL,
+  document_binary_url TEXT NOT NULL,
+  document_file_name TEXT,
+  document_hash_token TEXT,
   version INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL,
   operation_location TEXT,
@@ -9,9 +13,12 @@ CREATE TABLE paper_scan (
   failure_reason TEXT,
   submitted_at TIMESTAMP WITH TIME ZONE,
   pages JSONB,
+  answers JSONB,
   extracted_at TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX idx_paper_scan_created_at ON paper_scan (created_at);
 
 CREATE TABLE paper_scan_field (
   id UUID NOT NULL PRIMARY KEY,

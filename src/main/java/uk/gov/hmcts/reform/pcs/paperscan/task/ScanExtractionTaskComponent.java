@@ -11,17 +11,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService.Progress;
 
 import java.time.Duration;
+import java.util.UUID;
 
 /**
- * Runs {@link ScanExtractionService} for a case. Each run does one step and, while Document Intelligence is still
+ * Runs {@link ScanExtractionService} for a scan. Each run does one step and, while Document Intelligence is still
  * reading, reschedules itself after the poll interval. A run that fails is retried with exponential backoff, and
- * once the retries are spent the failure is recorded on the case so the caseworker can carry on by hand.
+ * once the retries are spent the failure is recorded on the scan so the caseworker can carry on by hand.
  */
 @Slf4j
 @Component
@@ -58,45 +59,45 @@ public class ScanExtractionTaskComponent {
             ))
             .execute((taskInstance, executionContext) -> {
                 ScanExtractionTaskData taskData = taskInstance.getData();
-                long caseReference = Long.parseLong(taskData.getCaseReference());
+                UUID scanId = UUID.fromString(taskData.getScanId());
 
                 try {
-                    Progress progress = scanExtractionService.advance(caseReference);
+                    Progress progress = scanExtractionService.advance(scanId);
                     if (progress == Progress.COMPLETE) {
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
                     return new CompletionHandler.OnCompleteReschedule<>(Schedules.fixedDelay(pollInterval), taskData);
                 } catch (Exception e) {
-                    if (e instanceof CaseNotFoundException) {
-                        log.info("Case {} no longer exists, so its scan extraction stops", caseReference);
+                    if (e instanceof ScanNotFoundException) {
+                        log.info("Paper scan {} no longer exists, so its extraction stops", scanId);
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
-                    if (isLostRace(e) && scanExtractionService.extractionFinished(caseReference)) {
+                    if (isLostRace(e) && scanExtractionService.extractionFinished(scanId)) {
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
                     int attempt = executionContext.getExecution().consecutiveFailures + 1;
                     if (isPermanent(e) || attempt > maxRetries) {
-                        log.error("Reading the scan for case {} failed permanently after {} attempt(s)",
-                                  caseReference, attempt, e);
-                        recordFailureWithoutFailingTheTask(caseReference, describe(e));
+                        log.error("Reading paper scan {} failed permanently after {} attempt(s)",
+                                  scanId, attempt, e);
+                        recordFailureWithoutFailingTheTask(scanId, describe(e));
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
-                    log.warn("Reading the scan for case {} failed on attempt {}/{}: {}",
-                             caseReference, attempt, maxRetries + 1, e.getMessage());
+                    log.warn("Reading paper scan {} failed on attempt {}/{}: {}",
+                             scanId, attempt, maxRetries + 1, e.getMessage());
                     throw e;
                 }
             });
     }
 
-    // The failure is saved before the case is moved on, and a case that cannot be moved on can still be reviewed by
-    // hand, so a problem here is logged rather than thrown into the retry handler.
-    private void recordFailureWithoutFailingTheTask(long caseReference, String reason) {
+    // A problem recording the failure is logged rather than thrown into the retry handler, as a scan that failed to be
+    // read can still be answered by hand.
+    private void recordFailureWithoutFailingTheTask(UUID scanId, String reason) {
         try {
-            scanExtractionService.completeWithFailure(caseReference, reason);
-        } catch (CaseNotFoundException e) {
-            log.info("Case {} no longer exists, so its scan failure is not recorded", caseReference);
+            scanExtractionService.completeWithFailure(scanId, reason);
+        } catch (ScanNotFoundException e) {
+            log.info("Paper scan {} no longer exists, so its failure is not recorded", scanId);
         } catch (RuntimeException e) {
-            log.error("Could not move case {} to scan review after the scan failed", caseReference, e);
+            log.error("Could not record the failure of paper scan {}", scanId, e);
         }
     }
 

@@ -26,7 +26,7 @@ public class DeleteThisCase implements CCDConfig<PCSCase, State, UserRole> {
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         new PageBuilder(configBuilder
-                .decentralisedEvent(EventId.deleteThisCase.name(), DeleteThisCase::confirmDeletion)
+                .decentralisedEvent(EventId.deleteThisCase.name(), this::submit)
                 .forStates(State.AWAITING_SUBMISSION_TO_HMCTS, State.PENDING_CASE_ISSUED)
                 .name("Delete this case")
                 .ttlIncrement(0)
@@ -41,7 +41,7 @@ public class DeleteThisCase implements CCDConfig<PCSCase, State, UserRole> {
                 .mandatory(PCSCase::getDeleteDraftClaim);
     }
 
-    public static SubmitResponse<State> confirmDeletion(EventPayload<PCSCase, State> eventPayload) {
+    private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         if (eventPayload.caseData().getDeleteDraftClaim() != YesOrNo.YES) {
             return SubmitResponse.defaultResponse();
         }

@@ -588,19 +588,8 @@ public class PCSCase {
     @JsonUnwrapped()
     private CaseworkerDocument caseworkerDocument;
 
-    @CCD(
-        label = "Upload the scanned paper claim",
-        hint = "Upload the scanned N5 claim form and N119 particulars of claim as one PDF",
-        searchable = false,
-        access = {PaperScanAccess.class}
-    )
-    private Document paperScanDocument;
-
-    @CCD(label = "Extraction status", searchable = false, access = {PaperScanAccess.class})
-    private String paperScanExtractionStatus;
-
-    @CCD(label = "Why extraction failed", searchable = false, access = {PaperScanAccess.class})
-    private String paperScanFailureReason;
+    @CCD(label = "Paper scan", searchable = false, access = {PaperScanAccess.class})
+    private String paperScanId;
 
     @CCD(
         label = "Extracted from scan",

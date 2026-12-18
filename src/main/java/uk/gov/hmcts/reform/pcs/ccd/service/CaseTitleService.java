@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
-import static uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils.unwrapListItems;
 
 @Service
 @AllArgsConstructor
@@ -32,8 +31,6 @@ public class CaseTitleService {
         UserRole.JUDGE.getRole(),
         UserRole.BAILIFF_ADMIN.getRole()
     );
-
-    static final String ADDRESS_NOT_KNOWN = "not yet known";
 
     private final AddressFormatter addressFormatter;
     private final UserRoleService userRoleService;
@@ -59,11 +56,6 @@ public class CaseTitleService {
     }
 
     private String buildInternalCaseTitle(PCSCase pcsCase) {
-        String caseName = hasParties(pcsCase) ? """
-
-            <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
-                ${caseNameHmctsInternal}
-            </p>""" : "";
 
         return """
             <p class="govuk-!-font-size-24 govuk-!-margin-top-0 govuk-!-margin-bottom-1">
@@ -71,12 +63,11 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-1">
                 Property address: %s
-            </p>%s%s""".formatted(propertyAddress(pcsCase), caseName, caseBundleLink(pcsCase));
-    }
-
-    private static boolean hasParties(PCSCase pcsCase) {
-        return !unwrapListItems(pcsCase.getAllClaimants()).isEmpty()
-            || !unwrapListItems(pcsCase.getAllDefendants()).isEmpty();
+            </p>
+            <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
+                ${caseNameHmctsInternal}
+            </p>%s""".formatted(addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER),
+                                  caseBundleLink(pcsCase));
     }
 
     private String buildDefaultCaseTitle(PCSCase pcsCase) {
@@ -87,13 +78,8 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                 Property address: %s
-            </p>%s""".formatted(propertyAddress(pcsCase),
+            </p>%s""".formatted(addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER),
                                 caseBundleLink(pcsCase));
-    }
-
-    private String propertyAddress(PCSCase pcsCase) {
-        String address = addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER);
-        return address == null || address.isBlank() ? ADDRESS_NOT_KNOWN : address;
     }
 
     private boolean isCurrentUserInternal(long caseReference) {

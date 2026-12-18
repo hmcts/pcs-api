@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
@@ -22,7 +23,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,7 +59,6 @@ class ScanPrefillServiceTest {
             field(ScanField.TOTAL_ARREARS, "£1,445.00", FieldOutcome.EXTRACTED)));
 
         // Then
-        assertThat(caseData.getPaperScanDocument().getFilename()).isEqualTo("scan.pdf");
         assertThat(caseData.getPropertyAddress().getAddressLine1()).isEqualTo("14 Acacia Avenue");
         assertThat(caseData.getPropertyAddress().getPostTown()).isEqualTo("Manchester");
         assertThat(caseData.getPropertyAddress().getPostCode()).isEqualTo("M14 5TB");
@@ -167,7 +166,6 @@ class ScanPrefillServiceTest {
     }
 
     private static PaperScanSnapshot snapshot(ExtractedField... fields) {
-        return new PaperScanSnapshot(PaperScanStatus.EXTRACTED, null, null, UUID.randomUUID(), "http://dm/documents/1",
-                                     "http://dm/documents/1/binary", "scan.pdf", "statementsOfCase", List.of(fields), null, List.of());
+        return PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(fields)).build();
     }
 }

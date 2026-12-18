@@ -4,7 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
-import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.AnalysisOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceClient;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceProperties;
@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Reads a scanned paper claim in steps, so that waiting for Document Intelligence never holds a scheduler thread:
@@ -33,7 +34,6 @@ public class ScanExtractionService {
     private final DocumentIntelligenceClient client;
     private final DocumentIntelligenceProperties properties;
     private final ScanFieldMapper mapper;
-    private final ScanPropertyLocationService propertyLocationService;
     private final Duration pollTimeout;
     private final Clock utcClock;
 
@@ -42,7 +42,6 @@ public class ScanExtractionService {
                                  DocumentIntelligenceClient client,
                                  DocumentIntelligenceProperties properties,
                                  ScanFieldMapper mapper,
-                                 ScanPropertyLocationService propertyLocationService,
                                  Clock utcClock,
                                  @Value("${document-intelligence.extraction.poll-timeout}") Duration pollTimeout) {
         this.paperScanService = paperScanService;
@@ -50,42 +49,36 @@ public class ScanExtractionService {
         this.client = client;
         this.properties = properties;
         this.mapper = mapper;
-        this.propertyLocationService = propertyLocationService;
         this.utcClock = utcClock;
         this.pollTimeout = pollTimeout;
     }
 
-    public Progress advance(long caseReference) {
-        PaperScanSnapshot scan = paperScanService.findSnapshot(caseReference)
-            .orElseThrow(() -> new CaseNotFoundException(caseReference));
+    public Progress advance(UUID scanId) {
+        PaperScanSnapshot scan = paperScanService.find(scanId)
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
 
         if (scan.status().isExtractionFinished()) {
             return Progress.COMPLETE;
         }
 
-        if (scan.documentRemoved()) {
-            completeWithFailure(caseReference, "The scan was removed from the case");
-            return Progress.COMPLETE;
-        }
-
         if (scan.operationLocation() == null) {
-            startAnalysis(caseReference, scan);
+            startAnalysis(scanId, scan);
             return Progress.POLL_AGAIN;
         }
 
         AnalysisOutcome outcome = client.getResult(scan.operationLocation());
         switch (outcome.state()) {
             case SUCCEEDED -> {
-                completeWithFields(caseReference, mapper.map(outcome.result()), mapper.pages(outcome.result()));
+                completeWithFields(scanId, mapper.map(outcome.result()), mapper.pages(outcome.result()));
                 return Progress.COMPLETE;
             }
             case FAILED -> {
-                completeWithFailure(caseReference, outcome.failureReason());
+                completeWithFailure(scanId, outcome.failureReason());
                 return Progress.COMPLETE;
             }
             default -> {
                 if (pollTimedOut(scan)) {
-                    completeWithFailure(caseReference, "Document Intelligence did not finish reading the scan in time");
+                    completeWithFailure(scanId, "Document Intelligence did not finish reading the scan in time");
                     return Progress.COMPLETE;
                 }
                 return Progress.POLL_AGAIN;
@@ -99,38 +92,27 @@ public class ScanExtractionService {
     }
 
     /**
-     * Whether the scan is already read, failed or reviewed, which is what a task that lost a race with a caseworker
-     * finds on looking again.
+     * Whether the scan is already read or failed, which is what a task that lost a race finds on looking again.
      */
-    public boolean extractionFinished(long caseReference) {
-        return paperScanService.findSnapshot(caseReference)
+    public boolean extractionFinished(UUID scanId) {
+        return paperScanService.find(scanId)
             .map(scan -> scan.status().isExtractionFinished())
             .orElse(true);
     }
 
-    public void completeWithFailure(long caseReference, String reason) {
-        log.warn("Reading the scan for case {} failed: {}", caseReference, reason);
-        paperScanService.recordFailure(caseReference, reason);
+    public void completeWithFailure(UUID scanId, String reason) {
+        log.warn("Reading paper scan {} failed: {}", scanId, reason);
+        paperScanService.recordFailure(scanId, reason);
     }
 
-    private void startAnalysis(long caseReference, PaperScanSnapshot scan) {
+    private void startAnalysis(UUID scanId, PaperScanSnapshot scan) {
         client.requireConfigured();
         byte[] content = documentFetcher.fetchBytes(scan.documentId());
         String operationLocation = client.startAnalysis(content);
-        paperScanService.recordSubmitted(caseReference, operationLocation, properties.getModelId());
+        paperScanService.recordSubmitted(scanId, operationLocation, properties.getModelId());
     }
 
-    private void completeWithFields(long caseReference, List<ExtractedField> fields, List<ScanPage> pages) {
-        if (paperScanService.recordExtraction(caseReference, fields, pages)) {
-            locateProperty(caseReference, fields);
-        }
-    }
-
-    private void locateProperty(long caseReference, List<ExtractedField> fields) {
-        try {
-            propertyLocationService.locate(caseReference, fields);
-        } catch (RuntimeException e) {
-            log.warn("Could not give case {} the property location read from its scan", caseReference, e);
-        }
+    private void completeWithFields(UUID scanId, List<ExtractedField> fields, List<ScanPage> pages) {
+        paperScanService.recordExtraction(scanId, fields, pages);
     }
 }

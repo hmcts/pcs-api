@@ -40,7 +40,7 @@ public class CcdCaseRepository {
                     FROM public.paper_scan ps
                     INNER JOIN public.pcs_case psc ON psc.id = ps.case_id
                     WHERE psc.case_reference = cd.reference
-                      AND ps.status = 'REVIEWED'
+                      AND ps.status = 'CASE_CREATED'
                 )
                 ORDER BY cd.created_date ASC
                 LIMIT :limit

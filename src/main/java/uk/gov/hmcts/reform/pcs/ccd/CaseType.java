@@ -227,10 +227,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     private void buildExtractedFromScanTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
         builder.tab("extractedFromScan", "Extracted from scan")
-            .showCondition("paperScanExtractionStatus!=\"\"")
-            .field(PCSCase::getPaperScanDocument)
-            .field(PCSCase::getPaperScanExtractionStatus)
-            .field(PCSCase::getPaperScanFailureReason, "paperScanFailureReason!=\"\"")
+            .showCondition("paperScanId!=\"\"")
             .field(PCSCase::getPaperScanExtractedFields);
     }
 

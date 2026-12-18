@@ -5,9 +5,10 @@ public enum PaperScanStatus {
     EXTRACTION_SUBMITTED,
     EXTRACTED,
     FAILED,
-    REVIEWED;
+    ANSWERS_SAVED,
+    CASE_CREATED;
 
     public boolean isExtractionFinished() {
-        return this == EXTRACTED || this == FAILED || this == REVIEWED;
+        return this != AWAITING_EXTRACTION && this != EXTRACTION_SUBMITTED;
     }
 }

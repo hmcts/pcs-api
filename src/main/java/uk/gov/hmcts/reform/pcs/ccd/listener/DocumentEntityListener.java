@@ -43,6 +43,7 @@ public class DocumentEntityListener {
                 .data(AttachDocumentTaskData.builder()
                           .caseReference(entity.getPcsCase().getCaseReference())
                           .documentId(documentId.get())
+                          .hashToken(entity.getHashToken())
                           .build())
                 .scheduledTo(Instant.now())
         );

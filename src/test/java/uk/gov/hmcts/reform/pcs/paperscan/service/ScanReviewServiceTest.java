@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -10,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -26,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -36,7 +39,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
-import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
+import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -49,9 +52,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -67,6 +68,8 @@ class ScanReviewServiceTest {
     private ClaimRepository claimRepository;
     @Mock
     private PartyRepository partyRepository;
+    @Mock
+    private DocumentRepository documentRepository;
     @Mock
     private PartyService partyService;
     @Mock
@@ -92,13 +95,13 @@ class ScanReviewServiceTest {
         pcsCaseEntity.setCaseReference(CASE_REFERENCE);
         pcsCaseEntity.addParty(claimantStub);
 
-        lenient().when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        lenient().when(pcsCaseService.createCaseFromPaperScan(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         lenient().when(partyService.findClaimantStub(pcsCaseEntity)).thenReturn(Optional.of(claimantStub));
         lenient().when(partyRepository.save(any(PartyEntity.class))).thenAnswer(call -> call.getArgument(0));
 
         underTest = new ScanReviewService(pcsCaseService, pcsCaseRepository, claimRepository, partyRepository,
-                                          partyService, tenancyLicenceService, rentArrearsService, addressMapper,
-                                          moneyFormatter, paperScanService);
+                                          documentRepository, partyService, tenancyLicenceService,
+                                          rentArrearsService, addressMapper, moneyFormatter, paperScanService);
     }
 
     @Test
@@ -115,7 +118,7 @@ class ScanReviewServiceTest {
         }).when(pcsCaseService).allocateRegionId(reviewed);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(pcsCaseEntity.getPropertyAddress()).isSameAs(addressEntity);
@@ -136,7 +139,7 @@ class ScanReviewServiceTest {
         pcsCaseEntity.setCaseManagementLocation(20262);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(pcsCaseEntity.getRegionId()).isNull();
@@ -153,7 +156,7 @@ class ScanReviewServiceTest {
         when(partyService.createDefendants(reviewed)).thenReturn(List.of(defendantOne, defendantTwo));
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         ClaimEntity claim = pcsCaseEntity.getMainClaim();
@@ -177,7 +180,7 @@ class ScanReviewServiceTest {
         when(rentArrearsService.createRentArrearsEntity(reviewed)).thenReturn(arrears);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(pcsCaseEntity.getTenancyLicence()).isSameAs(tenancy);
@@ -193,7 +196,7 @@ class ScanReviewServiceTest {
         reviewed.getRentDetails().setDailyCharge(new BigDecimal("20.00"));
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(reviewed.getRentDetails().getCalculatedDailyCharge()).isNull();
@@ -207,7 +210,7 @@ class ScanReviewServiceTest {
         reviewed.setRentArrears(null);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, false);
@@ -220,7 +223,7 @@ class ScanReviewServiceTest {
         reviewed.getRentArrears().setTotal(BigDecimal.ZERO);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(pcsCaseEntity.getMainClaim().getDueToRentArrears()).isNull();
@@ -235,7 +238,7 @@ class ScanReviewServiceTest {
         reviewed.getRentDetails().setCurrentRent(null);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(reviewed.getRentDetails().getCalculatedDailyCharge()).isNull();
@@ -254,7 +257,7 @@ class ScanReviewServiceTest {
         when(tenancyLicenceService.createTenancyLicenceEntity(reviewed)).thenReturn(tenancy);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(tenancy.getRentPerDay()).isEqualByComparingTo("21.37");
@@ -271,87 +274,56 @@ class ScanReviewServiceTest {
         when(tenancyLicenceService.createTenancyLicenceEntity(reviewed)).thenReturn(tenancy);
 
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
 
         // Then
         assertThat(tenancy.getRentPerDay()).isEqualByComparingTo("17.21");
     }
 
     @Test
-    void shouldTreatAddAnotherDefendantWithNoneAddedAsNo() {
-        // Given
-        PCSCase reviewed = reviewedClaim();
-        reviewed.setAddAnotherDefendant(VerticalYesNo.YES);
-        reviewed.setAdditionalDefendants(null);
-
-        // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
-
-        // Then
-        assertThat(reviewed.getAddAnotherDefendant()).isEqualTo(VerticalYesNo.NO);
-        assertThat(pcsCaseEntity.getMainClaim().getAdditionalDefendants()).isEqualTo(VerticalYesNo.NO);
-    }
-
-    @Test
     void shouldSetTheCaseTypeKeysTheWayAnOnlineClaimDoes() {
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewedClaim());
 
         // Then
         verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, true);
     }
 
     @Test
-    void shouldChangeNothingWhenTheScanWasAlreadyReviewed() {
-        // Given
-        when(paperScanService.lockForReview(CASE_REFERENCE)).thenReturn(PaperScanStatus.REVIEWED);
-
+    void shouldAttachTheScanToTheClaimAsAStatementOfCaseDocumentWithItsHashToken() {
         // When
-        boolean applied = underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewedClaim());
 
         // Then
-        assertThat(applied).isFalse();
-        verifyNoInteractions(pcsCaseService, claimRepository, pcsCaseRepository, partyService);
-        verify(paperScanService, never()).markReviewed(CASE_REFERENCE);
-    }
-
-    @Test
-    void shouldLinkTheScanDocumentToTheClaim() {
-        // Given
-        DocumentEntity scanDocument = DocumentEntity.builder().build();
-        PaperScanEntity scan = PaperScanEntity.builder().document(scanDocument).build();
-        pcsCaseEntity.getPaperScans().add(scan);
-
-        // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
-
-        // Then
-        assertThat(scanDocument.getClaim()).isSameAs(pcsCaseEntity.getMainClaim());
+        ArgumentCaptor<DocumentEntity> saved = ArgumentCaptor.forClass(DocumentEntity.class);
+        verify(documentRepository).save(saved.capture());
+        DocumentEntity document = saved.getValue();
+        assertThat(document.getUrl()).isEqualTo(PaperScanFixtures.DOCUMENT_URL);
+        assertThat(document.getBinaryUrl()).isEqualTo(PaperScanFixtures.DOCUMENT_URL + "/binary");
+        assertThat(document.getDocumentId()).isEqualTo(PaperScanFixtures.DOCUMENT_ID);
+        assertThat(document.getFileName()).isEqualTo("paper-claim-N5-N119.pdf");
+        assertThat(document.getCategoryId()).isEqualTo(CaseFileCategory.STATEMENTS_OF_CASE.getId());
+        assertThat(document.getHashToken()).isEqualTo("hash");
+        assertThat(document.getClaim()).isSameAs(pcsCaseEntity.getMainClaim());
+        assertThat(pcsCaseEntity.getDocuments()).containsExactly(document);
         assertThat(pcsCaseEntity.getMainClaim().getClaimDocuments())
-            .extracting(ClaimDocumentEntity::getDocument).containsExactly(scanDocument);
+            .extracting(ClaimDocumentEntity::getDocument).containsExactly(document);
     }
 
     @Test
-    void shouldLockTheScanBeforeChangingTheCase() {
+    void shouldMarkTheScanAsMadeIntoTheCaseAfterSavingIt() {
         // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
-
-        // Then
-        InOrder inOrder = inOrder(paperScanService, pcsCaseService);
-        inOrder.verify(paperScanService).lockForReview(CASE_REFERENCE);
-        inOrder.verify(pcsCaseService).loadCase(CASE_REFERENCE);
-    }
-
-    @Test
-    void shouldMarkTheScanReviewedAfterSavingTheCase() {
-        // When
-        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewedClaim());
 
         // Then
         InOrder inOrder = inOrder(pcsCaseRepository, paperScanService);
         inOrder.verify(pcsCaseRepository).save(pcsCaseEntity);
-        inOrder.verify(paperScanService).markReviewed(CASE_REFERENCE);
+        inOrder.verify(paperScanService).markCaseCreated(PaperScanFixtures.SCAN_ID, pcsCaseEntity);
         verify(claimRepository).save(pcsCaseEntity.getMainClaim());
+    }
+
+    private static PaperScanSnapshot scan() {
+        return PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).build();
     }
 
     private static PCSCase reviewedClaim() {

@@ -7,12 +7,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import uk.gov.hmcts.ccd.sdk.api.external.ExternalRejectionException;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
+import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
+import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
@@ -30,30 +30,26 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.SCAN_ID;
+import static uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures.USER_ID;
 
 @ExtendWith(MockitoExtension.class)
 class PaperClaimReviewServiceTest {
 
     private static final long CASE_REFERENCE = 1797509120257899L;
-    private static final UUID DOCUMENT_ID = UUID.fromString("6b5c7c0e-6a6a-4a52-9f0a-1f3f5a2b9d11");
 
     private final ObjectMapper objectMapper = new JacksonConfiguration().getMapper();
     private final ScanFieldMapper scanFieldMapper = new ScanFieldMapper();
 
-    @Mock
-    private PcsCaseService pcsCaseService;
     @Mock
     private PaperScanService paperScanService;
     @Mock
@@ -64,36 +60,33 @@ class PaperClaimReviewServiceTest {
     private ScanReviewService scanReviewService;
 
     private PaperClaimReviewService underTest;
-    private final PcsCaseEntity pcsCase = new PcsCaseEntity();
 
     @BeforeEach
     void setUp() {
-        underTest = new PaperClaimReviewService(pcsCaseService, paperScanService,
+        underTest = new PaperClaimReviewService(paperScanService,
                                                 new ScanPrefillService(eligibilityService, new MoneyFormatter()),
                                                 new PaperClaimAnswersMapper(), validator, scanReviewService);
-        lenient().when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
     }
 
     @Test
-    void shouldStartWithTheScanItsFieldsRegionsAndThePrefilledAnswers() throws IOException {
+    void shouldStartTheReviewWithTheScanItsFieldsRegionsAndThePrefilledAnswers() throws IOException {
         // Given
         when(eligibilityService.checkEligibility(any(), any())).thenReturn(
             EligibilityResult.builder().status(EligibilityStatus.ELIGIBLE)
                 .legislativeCountry(LegislativeCountry.ENGLAND).build());
-        when(paperScanService.snapshotOf(pcsCase)).thenReturn(Optional.of(snapshot(PaperScanStatus.EXTRACTED)));
 
         // When
-        PaperClaimReviewStart start = underTest.start(CASE_REFERENCE);
+        PaperClaimReviewStart start = underTest.review(extracted(PaperScanStatus.EXTRACTED, null));
 
         // Then
         JsonNode json = objectMapper.valueToTree(start);
-        assertThat(json.path("caseReference").asText()).isEqualTo("1797509120257899");
-        assertThat(json.path("scan").path("documentId").asText()).isEqualTo(DOCUMENT_ID.toString());
+        assertThat(json.path("scanId").asText()).isEqualTo(SCAN_ID.toString());
+        assertThat(json.path("scan").path("documentId").asText()).isEqualTo(PaperScanFixtures.DOCUMENT_ID.toString());
         assertThat(json.path("scan").path("fileName").asText()).isEqualTo("paper-claim-N5-N119.pdf");
         assertThat(json.path("scan").path("pages")).isNotEmpty();
         assertThat(json.path("extraction").path("status").asText()).isEqualTo("EXTRACTED");
         assertThat(json.path("fields")).extracting(field -> field.path("key").asText())
-            .containsExactly(java.util.Arrays.stream(ScanField.values()).map(Enum::name).toArray(String[]::new));
+            .containsExactly(Arrays.stream(ScanField.values()).map(Enum::name).toArray(String[]::new));
         JsonNode address = field(json, "PROPERTY_ADDRESS");
         assertThat(address.path("regions")).isNotEmpty();
         assertThat(address.path("answers").get(0).asText()).isEqualTo("propertyAddress");
@@ -102,7 +95,6 @@ class PaperClaimReviewServiceTest {
         assertThat(json.path("answers").path("rent").path("amount").asText()).isEqualTo("650.00");
         assertThat(json.path("answers").path("rent").path("frequency").asText()).isEqualTo("MONTHLY");
         assertThat(json.path("answers").path("dailyRate").path("onForm").asText()).isEqualTo("21.37");
-        assertThat(json.path("answers").path("dailyRate").path("amended").asText()).isEqualTo("21.37");
         assertThat(json.path("answers").path("tenancy").path("startDate").asText()).isEqualTo("2019-03-01");
         assertThat(json.path("options").path("claimantTypes").path("ENGLAND")).isNotEmpty();
         assertThat(json.path("options").path("dailyRentDivisors").path("MONTHLY").decimalValue())
@@ -110,14 +102,25 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
-    void shouldStartAFailedScanWithNoFieldsAndEmptyAnswers() {
+    void shouldStartTheReviewWithTheSavedAnswersWhenThereAreSome() throws IOException {
         // Given
-        PaperScanSnapshot failed = new PaperScanSnapshot(PaperScanStatus.FAILED, "url", "InvalidContent: corrupt",
-            DOCUMENT_ID, "url", "binary", "scan.pdf", "statementsOfCase", List.of(), Instant.now(), List.of());
-        when(paperScanService.snapshotOf(pcsCase)).thenReturn(Optional.of(failed));
+        PaperClaimReviewRequest saved = validRequest();
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED)
+            .fields(scanFieldMapper.map(fixture())).answers(saved).build();
 
         // When
-        PaperClaimReviewStart start = underTest.start(CASE_REFERENCE);
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(start.answers()).isSameAs(saved);
+        assertThat(start.fields()).isNotEmpty();
+    }
+
+    @Test
+    void shouldStartAFailedScanWithNoFieldsAndEmptyAnswers() {
+        // When
+        PaperClaimReviewStart start = underTest.review(PaperScanFixtures.snapshot(PaperScanStatus.FAILED)
+            .failureReason("InvalidContent: corrupt").build());
 
         // Then
         assertThat(start.extraction().status()).isEqualTo("FAILED");
@@ -127,34 +130,18 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
-    void shouldRefuseToStartWhenTheCaseHasNoScan() {
-        // Given
-        when(paperScanService.snapshotOf(pcsCase)).thenReturn(Optional.empty());
-
-        // When / Then
-        assertThatThrownBy(() -> underTest.start(CASE_REFERENCE)).isInstanceOf(ExternalRejectionException.class)
-            .hasMessageContaining("not created from a paper claim");
+    void shouldRefuseTheReviewWhileTheScanIsStillBeingRead() {
+        assertThatThrownBy(() -> underTest.review(PaperScanFixtures.snapshot(
+            PaperScanStatus.EXTRACTION_SUBMITTED).build()))
+            .isInstanceOf(PaperScanConflictException.class)
+            .hasMessage("The scan is still being read. Try again in a minute.");
     }
 
     @Test
-    void shouldRefuseToStartWhileTheScanIsStillBeingRead() throws IOException {
-        // Given
-        when(paperScanService.snapshotOf(pcsCase)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED)));
-
-        // When / Then
-        assertThatThrownBy(() -> underTest.start(CASE_REFERENCE)).isInstanceOf(ExternalRejectionException.class)
-            .hasMessageContaining("The scan is still being read. Try again in a minute.");
-    }
-
-    @Test
-    void shouldRefuseToStartAClaimThatWasAlreadyReviewed() throws IOException {
-        // Given
-        when(paperScanService.snapshotOf(pcsCase)).thenReturn(Optional.of(snapshot(PaperScanStatus.REVIEWED)));
-
-        // When / Then
-        assertThatThrownBy(() -> underTest.start(CASE_REFERENCE)).isInstanceOf(ExternalRejectionException.class)
-            .hasMessageContaining("This claim has already been reviewed");
+    void shouldRefuseTheReviewOnceACaseHasBeenCreated() {
+        assertThatThrownBy(() -> underTest.review(PaperScanFixtures.snapshot(PaperScanStatus.CASE_CREATED).build()))
+            .isInstanceOf(PaperScanConflictException.class)
+            .hasMessage("A case has already been created from this scan");
     }
 
     @Test
@@ -165,37 +152,102 @@ class PaperClaimReviewServiceTest {
         when(validator.validate(request)).thenReturn(List.of("Enter the property address."));
 
         // When
-        List<String> errors = underTest.submit(CASE_REFERENCE, request);
+        List<String> errors = underTest.saveAnswers(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build(),
+                                                    request);
 
         // Then
         assertThat(errors).containsExactly("Enter the property address.");
-        verify(scanReviewService, never()).applyReviewedClaim(any(Long.class), any(PCSCase.class));
+        verify(paperScanService, never()).saveAnswers(any(), any());
     }
 
     @Test
-    void shouldSaveTheClaimFromValidAnswers() {
+    void shouldSaveValidAnswersOnTheScan() {
         // Given
         PaperClaimReviewRequest request = validRequest();
         when(validator.validate(request)).thenReturn(List.of());
-        when(scanReviewService.applyReviewedClaim(any(Long.class), any(PCSCase.class))).thenReturn(true);
+        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(true);
+
+        // When / Then
+        assertThat(underTest.saveAnswers(PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build(), request))
+            .isEmpty();
+    }
+
+    @Test
+    void shouldRefuseToSaveAnswersWhileTheScanIsStillBeingRead() {
+        // Given
+        PaperClaimReviewRequest request = validRequest();
+        when(validator.validate(request)).thenReturn(List.of());
+        when(paperScanService.saveAnswers(SCAN_ID, request)).thenReturn(false);
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.saveAnswers(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTION_SUBMITTED).build(), request))
+            .isInstanceOf(PaperScanConflictException.class)
+            .hasMessage("The scan is still being read. Try again in a minute.");
+    }
+
+    @Test
+    void shouldCreateTheCaseFromTheSavedAnswersAfterCheckingThemAgain() {
+        // Given
+        PaperClaimReviewRequest answers = validRequest();
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build();
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(scan);
+        when(validator.validate(answers)).thenReturn(List.of());
 
         // When
-        List<String> errors = underTest.submit(CASE_REFERENCE, request);
+        List<String> errors = underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID);
 
         // Then
         assertThat(errors).isEmpty();
-        verify(scanReviewService).applyReviewedClaim(any(Long.class), any(PCSCase.class));
+        verify(scanReviewService).createClaim(CASE_REFERENCE, scan, new PaperClaimAnswersMapper().caseData(answers));
     }
 
     @Test
-    void shouldRefuseValidAnswersForAClaimThatWasReviewedMeanwhile() {
+    void shouldRefuseToCreateTheCaseWhenTheSavedAnswersNoLongerPassValidation() {
         // Given
-        PaperClaimReviewRequest request = validRequest();
-        when(validator.validate(request)).thenReturn(List.of());
-        when(scanReviewService.applyReviewedClaim(any(Long.class), any(PCSCase.class))).thenReturn(false);
+        PaperClaimReviewRequest answers = validRequest();
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
+            PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(answers).build());
+        when(validator.validate(answers)).thenReturn(List.of("This postcode is in Wales."));
 
         // When / Then
-        assertThat(underTest.submit(CASE_REFERENCE, request)).containsExactly("This claim has already been reviewed");
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("This postcode is in Wales.");
+        verify(scanReviewService, never()).createClaim(any(Long.class), any(), any(PCSCase.class));
+    }
+
+    @Test
+    void shouldRefuseToCreateTheCaseBeforeAnswersWereSaved() {
+        // Given
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build());
+
+        // When / Then
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("Check the claim details before creating the case");
+    }
+
+    @Test
+    void shouldRefuseToCreateASecondCaseFromTheSameScan() {
+        // Given
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
+            PaperScanFixtures.snapshot(PaperScanStatus.CASE_CREATED).answers(validRequest()).build());
+
+        // When / Then
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("A case has already been created from this scan");
+        verify(scanReviewService, never()).createClaim(any(Long.class), any(), any(PCSCase.class));
+    }
+
+    @Test
+    void shouldNotRevealAScanToSomeoneWhoDidNotUploadIt() {
+        // Given
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(
+            PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).answers(validRequest()).build());
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.createCase(CASE_REFERENCE, SCAN_ID, "someone-else"))
+            .isInstanceOf(ScanNotFoundException.class);
     }
 
     static PaperClaimReviewRequest validRequest() {
@@ -218,14 +270,16 @@ class PaperClaimReviewServiceTest {
         throw new AssertionError("No field " + key);
     }
 
-    private PaperScanSnapshot snapshot(PaperScanStatus status) throws IOException {
+    private AnalyzeResult fixture() throws IOException {
         JsonNode node = objectMapper.readTree(new File("wiremock/__files/document-intelligence/n5-n119-filled.json"))
             .path("analyzeResult");
-        AnalyzeResult result = objectMapper.treeToValue(node, AnalyzeResult.class);
+        return objectMapper.treeToValue(node, AnalyzeResult.class);
+    }
+
+    private PaperScanSnapshot extracted(PaperScanStatus status, PaperClaimReviewRequest answers) throws IOException {
+        AnalyzeResult result = fixture();
         List<ExtractedField> fields = scanFieldMapper.map(result);
         List<ScanPage> pages = scanFieldMapper.pages(result);
-        return new PaperScanSnapshot(status, "url", null, DOCUMENT_ID, "http://dm/documents/" + DOCUMENT_ID,
-                                     "http://dm/documents/" + DOCUMENT_ID + "/binary", "paper-claim-N5-N119.pdf",
-                                     "statementsOfCase", fields, Instant.now(), pages);
+        return PaperScanFixtures.snapshot(status).fields(fields).pages(pages).answers(answers).build();
     }
 }

@@ -298,18 +298,28 @@ docker compose -f docker-compose-wiremock.yml up -d
 
 ### Creating a case from a scanned paper claim
 
-The "Create case from paper" event takes a scanned N5 and N119 and creates the case in "Awaiting Submission to HMCTS",
-the state an online draft claim is in. A task reads the scan with Azure Document Intelligence and records what was read,
-with its confidence, page and where on the page, on the scan; the case does not change state. What was read is on the
-"Extracted from scan" tab.
+A caseworker makes a case from a scanned N5 and N119 in pcs-frontend, with no draft case: nothing is a case until the
+claim is submitted. In Manage Case, "Create case from paper" is the creation event `ext:createCaseFromPaper`, whose id
+starts with `ext:` so that Manage Case sends the caseworker to pcs-frontend (`/paper-claim/upload`).
 
-Only the caseworker who created the case can work on it, through the `[CREATOR]` case role CCD grants on creation.
-When the scan has been read, or could not be, they open the review from the case's next steps: "Review paper claim",
-the external event `ext:reviewPaperClaim`, hosted in pcs-frontend at `/case/:caseReference/review-paper-claim`. The
-review shows the scan beside the values read, validates the answers as the online claim does, and on submit saves the
-claim and moves the case to "Pending Case Issued". "Delete paper case" deletes a paper case created from the wrong scan
-until it is reviewed. Both events only appear on a case that has a scan; an unreviewed paper draft is disposed of like an
-online draft, and a reviewed one is not.
+1. The frontend uploads the PDF to CDAM and calls `POST /paper-scans`, which stores the scan for the caseworker who
+   uploaded it (their IDAM user id) and schedules a task that reads it with Azure Document Intelligence. What was read,
+   with its confidence, page and where on the page, is stored on the scan.
+2. The frontend polls `GET /paper-scans/{id}` until the scan is `EXTRACTED` or `FAILED`, then shows the review from
+   `GET /paper-scans/{id}/review` beside the PDF from `GET /paper-scans/{id}/document`.
+3. `PUT /paper-scans/{id}/answers` validates the answers as the online claim does and saves them on the scan: 200 with
+   `{}`, or 400 with `{ "errors": [...] }`.
+4. Submitting creates the case through the data store with the event `ext:createCaseFromPaper` and the case data
+   `{ "paperScanId": "<id>" }`. The submit handler checks the scan is the caseworker's and has saved answers, validates
+   them again, creates the claim in "Pending Case Issued", attaches the scan to the case as a document and marks the
+   scan `CASE_CREATED`, under a lock that stops a second submit making a second case. A refusal comes back as the
+   submit's errors.
+
+The endpoints take the IDAM user token and an S2S token, and are for the hearing-centre caseworker roles. A scan can only
+be read or changed by the caseworker who uploaded it; anyone else gets 404. Scans that never became a case are deleted
+after 7 days by `paper-scan-cleanup`, and their CDAM documents expire unattached. A case made from a scan keeps what was
+read from it on its "Extracted from scan" tab, and is never disposed of as an abandoned draft.
+
 pcs-api calls the PCS-owned Document Intelligence resource directly, with an Entra token for
 `https://cognitiveservices.azure.com/.default` acquired through `DefaultAzureCredential`. There are no keys. The
 resource is only configured in AAT and in previews, where pcs-api reaches it as `pcs-aat-mi`; the endpoint is

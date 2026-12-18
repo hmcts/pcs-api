@@ -11,5 +11,5 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ScanExtractionTaskData {
 
-    private String caseReference;
+    private String scanId;
 }

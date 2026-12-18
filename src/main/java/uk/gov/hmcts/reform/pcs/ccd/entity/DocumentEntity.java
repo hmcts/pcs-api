@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -135,6 +136,10 @@ public class DocumentEntity {
     private String removalReason;
 
     private LocalDateTime removedAt;
+
+    /** CDAM's proof the file is a fresh upload, used once to attach it to its case; never stored. */
+    @Transient
+    private String hashToken;
 
     @PrePersist
     void prePersist() {

@@ -9,8 +9,8 @@ import uk.gov.hmcts.ccd.sdk.api.Permission;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 
 /**
- * The scan of a paper claim and what was read from it: internal users read it, the caseworkers who create a case from
- * a paper claim write it to upload the scan, and the creator of the case reads and updates it.
+ * The scan a paper claim was made from and what was read from it: internal users read it, and the caseworkers who
+ * create a case from a paper claim also write it, as the case is created with the id of the scan.
  */
 public class PaperScanAccess implements HasAccessControl {
 
@@ -20,7 +20,6 @@ public class PaperScanAccess implements HasAccessControl {
         for (UserRole role : CASEWORKER_ROLES) {
             grants.putAll(role, Permission.CRU);
         }
-        grants.putAll(UserRole.CREATOR, Permission.CRU);
         return grants;
     }
 }

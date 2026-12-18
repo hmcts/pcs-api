@@ -3,15 +3,8 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import uk.gov.hmcts.ccd.sdk.type.Document;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
-import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
-import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
-import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanFieldEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
@@ -19,58 +12,62 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
+/**
+ * The scans of paper claims. A scan belongs to the caseworker who uploaded it and has no case until the claim made
+ * from it is submitted.
+ */
 @Service
 @RequiredArgsConstructor
 public class PaperScanService {
 
-    private final PcsCaseService pcsCaseService;
     private final PaperScanRepository paperScanRepository;
-    private final DocumentRepository documentRepository;
-    private final DocumentIdExtractor documentIdExtractor;
     private final Clock utcClock;
 
     /**
-     * Creates the case for a scanned paper claim and stores the scan as one of its documents.
+     * Stores a scan that has been uploaded to CDAM and is waiting to be read.
      */
     @Transactional
-    public void createCaseWithScan(long caseReference, Document scan) {
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.createCaseFromPaperScan(caseReference);
-
-        DocumentEntity documentEntity = DocumentEntity.builder()
-            .url(scan.getUrl())
-            .binaryUrl(scan.getBinaryUrl())
-            .documentId(documentIdExtractor.extractDocumentId(scan.getUrl()))
-            .fileName(scan.getFilename())
-            .type(DocumentType.OTHER)
-            .categoryId(CaseFileCategory.STATEMENTS_OF_CASE.getId())
-            .build();
-        pcsCaseEntity.addDocument(documentEntity);
-        documentRepository.save(documentEntity);
-
-        paperScanRepository.save(PaperScanEntity.builder()
-                                     .pcsCase(pcsCaseEntity)
-                                     .document(documentEntity)
-                                     .status(PaperScanStatus.AWAITING_EXTRACTION)
-                                     .build());
+    public UUID create(String createdBy, String url, String binaryUrl, String fileName, String hashToken) {
+        return paperScanRepository.save(PaperScanEntity.builder()
+            .createdBy(createdBy)
+            .documentUrl(url)
+            .documentBinaryUrl(binaryUrl)
+            .documentFileName(fileName)
+            .documentHashToken(hashToken)
+            .status(PaperScanStatus.AWAITING_EXTRACTION)
+            .createdAt(Instant.now(utcClock))
+            .build()).getId();
     }
 
     @Transactional(readOnly = true)
-    public Optional<PaperScanSnapshot> findSnapshot(long caseReference) {
-        return paperScanRepository.findByPcsCaseCaseReference(caseReference).map(this::toSnapshot);
+    public Optional<PaperScanSnapshot> find(UUID scanId) {
+        return paperScanRepository.findById(scanId).map(PaperScanService::toSnapshot);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<PaperScanSnapshot> findOwnedBy(UUID scanId, String createdBy) {
+        return find(scanId).filter(scan -> scan.createdBy().equals(createdBy));
+    }
+
+    /**
+     * The scan on a case already loaded, which costs nothing for a case that has none.
+     */
+    public Optional<PaperScanSnapshot> snapshotOf(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity.getPaperScans().stream().findFirst().map(PaperScanService::toSnapshot);
     }
 
     @Transactional
-    public void recordSubmitted(long caseReference, String operationLocation, String modelId) {
-        PaperScanEntity scan = load(caseReference);
-        if (scan.getStatus() == PaperScanStatus.REVIEWED) {
-            return;
-        }
+    public void recordSubmitted(UUID scanId, String operationLocation, String modelId) {
+        PaperScanEntity scan = load(scanId);
         scan.setOperationLocation(operationLocation);
         scan.setSubmittedAt(Instant.now(utcClock));
         scan.setModelId(modelId);
@@ -78,13 +75,14 @@ public class PaperScanService {
     }
 
     /**
-     * Returns whether the fields were recorded, which they are not for a scan a caseworker has already reviewed.
+     * Records what was read, unless the scan has moved on since.
+     *
+     * @return whether the fields were recorded
      */
     @Transactional
-    public boolean recordExtraction(long caseReference, List<ExtractedField> extractedFields,
-                                    List<ScanPage> pages) {
-        PaperScanEntity scan = load(caseReference);
-        if (scan.getStatus() == PaperScanStatus.REVIEWED) {
+    public boolean recordExtraction(UUID scanId, List<ExtractedField> extractedFields, List<ScanPage> pages) {
+        PaperScanEntity scan = load(scanId);
+        if (scan.getStatus().isExtractionFinished()) {
             return false;
         }
         scan.replaceFields(extractedFields.stream().map(PaperScanService::toEntity).toList());
@@ -96,17 +94,12 @@ public class PaperScanService {
     }
 
     /**
-     * Records why the scan could not be read, or why the case could not be moved on. What was read from the scan is
-     * never discarded: a scan that was read keeps its fields and only gains the reason.
+     * Records why the scan could not be read. What was read from a scan that was read is never discarded.
      */
     @Transactional
-    public void recordFailure(long caseReference, String reason) {
-        PaperScanEntity scan = load(caseReference);
-        if (scan.getStatus() == PaperScanStatus.REVIEWED) {
-            return;
-        }
-        if (scan.getStatus() == PaperScanStatus.EXTRACTED) {
-            scan.setFailureReason(reason);
+    public void recordFailure(UUID scanId, String reason) {
+        PaperScanEntity scan = load(scanId);
+        if (scan.getStatus().isExtractionFinished()) {
             return;
         }
         scan.replaceFields(List.of());
@@ -116,57 +109,64 @@ public class PaperScanService {
     }
 
     /**
-     * Removes the scan record of a case that is being deleted.
+     * Saves the answers a caseworker confirmed, for the case to be made from.
+     *
+     * @return whether they were saved, which they are not while the scan is being read or once it has a case
      */
     @Transactional
-    public void deleteScan(long caseReference) {
-        paperScanRepository.findByPcsCaseCaseReference(caseReference).ifPresent(paperScanRepository::delete);
+    public boolean saveAnswers(UUID scanId, PaperClaimReviewRequest answers) {
+        PaperScanEntity scan = paperScanRepository.findWithLockById(scanId)
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
+        if (!scan.getStatus().isExtractionFinished() || scan.getStatus() == PaperScanStatus.CASE_CREATED) {
+            return false;
+        }
+        scan.setAnswers(answers);
+        scan.setStatus(PaperScanStatus.ANSWERS_SAVED);
+        return true;
     }
 
     /**
-     * Takes the write lock on the scan for the rest of the transaction, so that what saves the reviewed claim and
-     * what locates the property from the scan cannot overwrite each other.
+     * Takes the write lock on the scan for the rest of the transaction, so that two submissions cannot both make a
+     * case from it.
      */
     @Transactional
-    public PaperScanStatus lockForReview(long caseReference) {
-        return paperScanRepository.findWithLockByPcsCaseCaseReference(caseReference)
-            .orElseThrow(() -> new CaseNotFoundException(caseReference))
-            .getStatus();
+    public PaperScanSnapshot lockForCaseCreation(UUID scanId) {
+        return paperScanRepository.findWithLockById(scanId)
+            .map(PaperScanService::toSnapshot)
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
     }
 
     @Transactional
-    public void markReviewed(long caseReference) {
-        paperScanRepository.findWithLockByPcsCaseCaseReference(caseReference)
-            .orElseThrow(() -> new CaseNotFoundException(caseReference))
-            .setStatus(PaperScanStatus.REVIEWED);
-    }
-
-    private PaperScanEntity load(long caseReference) {
-        return paperScanRepository.findByPcsCaseCaseReference(caseReference)
-            .orElseThrow(() -> new CaseNotFoundException(caseReference));
+    public void markCaseCreated(UUID scanId, PcsCaseEntity pcsCase) {
+        PaperScanEntity scan = paperScanRepository.findWithLockById(scanId)
+            .orElseThrow(() -> new ScanNotFoundException(scanId));
+        scan.setPcsCase(pcsCase);
+        scan.setStatus(PaperScanStatus.CASE_CREATED);
     }
 
     /**
-     * The scan on a case already loaded, which costs nothing for a case that has none.
+     * Deletes the scans older than the given age that never became a case. Their CDAM documents expire unattached.
      */
-    public Optional<PaperScanSnapshot> snapshotOf(PcsCaseEntity pcsCaseEntity) {
-        return pcsCaseEntity.getPaperScans().stream().findFirst().map(this::toSnapshot);
+    @Transactional
+    public int deleteUnusedOlderThan(Duration age) {
+        return paperScanRepository.deleteUnusedCreatedBefore(Instant.now(utcClock).minus(age));
     }
 
-    private PaperScanSnapshot toSnapshot(PaperScanEntity scan) {
-        DocumentEntity document = scan.getDocument();
+    private PaperScanEntity load(UUID scanId) {
+        return paperScanRepository.findById(scanId).orElseThrow(() -> new ScanNotFoundException(scanId));
+    }
+
+    private static PaperScanSnapshot toSnapshot(PaperScanEntity scan) {
         List<ExtractedField> fields = scan.getFields().stream()
             .map(PaperScanService::toExtractedField)
             .flatMap(Optional::stream)
             .toList();
-        return new PaperScanSnapshot(scan.getStatus(), scan.getOperationLocation(), scan.getFailureReason(),
-                                     document == null ? null : document.getDocumentId(),
-                                     document == null ? null : document.getUrl(),
-                                     document == null ? null : document.getBinaryUrl(),
-                                     document == null ? null : document.getFileName(),
-                                     document == null ? null : document.getCategoryId(), fields,
-                                     scan.getSubmittedAt(),
-                                     scan.getPages() == null ? List.of() : scan.getPages());
+        return new PaperScanSnapshot(scan.getId(), scan.getCreatedBy(), scan.getStatus(), scan.getOperationLocation(),
+                                     scan.getFailureReason(),
+                                     scan.getPcsCase() == null ? null : scan.getPcsCase().getCaseReference(),
+                                     scan.getDocumentUrl(), scan.getDocumentBinaryUrl(), scan.getDocumentFileName(),
+                                     scan.getDocumentHashToken(), fields, scan.getSubmittedAt(),
+                                     scan.getPages() == null ? List.of() : scan.getPages(), scan.getAnswers());
     }
 
     private static PaperScanFieldEntity toEntity(ExtractedField field) {

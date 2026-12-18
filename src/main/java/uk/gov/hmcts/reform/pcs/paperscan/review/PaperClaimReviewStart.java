@@ -9,7 +9,7 @@ import java.util.Map;
  * and where, the answers that read pre-filled, and the options the review offers.
  */
 public record PaperClaimReviewStart(
-    String caseReference,
+    String scanId,
     Scan scan,
     Extraction extraction,
     List<Field> fields,

@@ -2,10 +2,10 @@ package uk.gov.hmcts.reform.pcs.paperscan.review;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.api.external.ExternalRejection;
+import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
+import uk.gov.hmcts.reform.pcs.exception.ScanNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
@@ -23,18 +23,19 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * The review of a paper claim in pcs-frontend: what it is sent when it starts, and the validation and saving of what
- * the caseworker confirmed when they submit.
+ * The review of a paper claim in pcs-frontend: what the review is sent, the validation and saving of the answers the
+ * caseworker confirmed, and the creation of the case from the saved answers.
  */
 @Service
 @RequiredArgsConstructor
 public class PaperClaimReviewService {
 
-    public static final String NOT_A_PAPER_CASE = "This case was not created from a paper claim";
     public static final String STILL_BEING_READ = "The scan is still being read. Try again in a minute.";
-    public static final String ALREADY_REVIEWED = "This claim has already been reviewed";
+    public static final String ALREADY_CREATED = "A case has already been created from this scan";
+    public static final String ANSWERS_NOT_SAVED = "Check the claim details before creating the case";
 
     /** The answers each field pre-fills, so the page can link a form input to where its value was read. */
     private static final Map<ScanField, List<String>> ANSWERS = Map.of(
@@ -47,53 +48,88 @@ public class PaperClaimReviewService {
         ScanField.DAILY_RENT, List.of("rent.dailyCharge", "dailyRate.onForm", "dailyRate.amended"),
         ScanField.TOTAL_ARREARS, List.of("arrearsTotal"));
 
-    private final PcsCaseService pcsCaseService;
     private final PaperScanService paperScanService;
     private final ScanPrefillService scanPrefillService;
     private final PaperClaimAnswersMapper answersMapper;
     private final PaperClaimReviewValidator validator;
     private final ScanReviewService scanReviewService;
 
-    public PaperClaimReviewStart start(long caseReference) {
-        PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        PaperScanSnapshot scan = paperScanService.snapshotOf(pcsCase)
-            .orElseThrow(() -> ExternalRejection.because(NOT_A_PAPER_CASE));
-        if (scan.status() == PaperScanStatus.REVIEWED) {
-            throw ExternalRejection.because(ALREADY_REVIEWED);
+    /**
+     * What the review of the scan starts with: the saved answers if there are any, else the ones the scan pre-filled.
+     *
+     * @throws PaperScanConflictException while the scan is being read, or once a case has been made from it
+     */
+    public PaperClaimReviewStart review(PaperScanSnapshot scan) {
+        if (scan.status() == PaperScanStatus.CASE_CREATED) {
+            throw new PaperScanConflictException(ALREADY_CREATED);
         }
         if (!scan.status().isExtractionFinished()) {
-            throw ExternalRejection.because(STILL_BEING_READ);
+            throw new PaperScanConflictException(STILL_BEING_READ);
         }
 
-        PCSCase prefilled = PCSCase.builder().build();
-        scanPrefillService.prefill(prefilled, scan);
+        PaperClaimReviewRequest answers = scan.answers();
+        if (answers == null) {
+            PCSCase prefilled = PCSCase.builder().build();
+            scanPrefillService.prefill(prefilled, scan);
+            answers = answersMapper.answers(prefilled);
+        }
 
         return new PaperClaimReviewStart(
-            String.valueOf(caseReference),
+            scan.id().toString(),
             new Scan(scan.documentId() == null ? null : scan.documentId().toString(), scan.documentFileName(),
                      scan.pages().stream().map(PaperClaimReviewService::page).toList()),
-            new Extraction(scan.status().name(), scan.failureReason()),
+            new Extraction(scan.failureReason() != null ? PaperScanStatus.FAILED.name()
+                : PaperScanStatus.EXTRACTED.name(),
+                           scan.failureReason()),
             Arrays.stream(ScanField.values())
                 .flatMap(field -> scan.fields().stream().filter(read -> read.field() == field))
                 .map(PaperClaimReviewService::field)
                 .toList(),
-            answersMapper.answers(prefilled),
+            answers,
             PaperClaimOptions.all());
     }
 
     /**
-     * Validates what the caseworker confirmed, then saves the claim from it.
+     * Validates the answers and saves them on the scan.
      *
-     * @return the reasons it was refused, which are empty once the claim is saved
+     * @return the reasons they were refused, which are empty once they are saved
+     * @throws PaperScanConflictException while the scan is being read, or once a case has been made from it
      */
-    public List<String> submit(long caseReference, PaperClaimReviewRequest request) {
+    public List<String> saveAnswers(PaperScanSnapshot scan, PaperClaimReviewRequest request) {
         List<String> errors = validator.validate(request);
         if (!errors.isEmpty()) {
             return errors;
         }
-        if (!scanReviewService.applyReviewedClaim(caseReference, answersMapper.caseData(request))) {
-            return List.of(ALREADY_REVIEWED);
+        if (!paperScanService.saveAnswers(scan.id(), request)) {
+            throw new PaperScanConflictException(
+                scan.status() == PaperScanStatus.CASE_CREATED ? ALREADY_CREATED : STILL_BEING_READ);
         }
+        return List.of();
+    }
+
+    /**
+     * Makes the case from the answers saved on the scan, once it has been checked again, under the lock that stops
+     * the scan making two cases.
+     *
+     * @return the reasons the case was refused, which are empty once it is created
+     */
+    @Transactional
+    public List<String> createCase(long caseReference, UUID scanId, String userId) {
+        PaperScanSnapshot scan = paperScanService.lockForCaseCreation(scanId);
+        if (!scan.createdBy().equals(userId)) {
+            throw new ScanNotFoundException(scanId);
+        }
+        if (scan.status() == PaperScanStatus.CASE_CREATED) {
+            return List.of(ALREADY_CREATED);
+        }
+        if (scan.status() != PaperScanStatus.ANSWERS_SAVED || scan.answers() == null) {
+            return List.of(ANSWERS_NOT_SAVED);
+        }
+        List<String> errors = validator.validate(scan.answers());
+        if (!errors.isEmpty()) {
+            return errors;
+        }
+        scanReviewService.createClaim(caseReference, scan, answersMapper.caseData(scan.answers()));
         return List.of();
     }
 

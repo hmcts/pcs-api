@@ -25,8 +25,6 @@ public class ScanPrefillService {
     private final MoneyFormatter moneyFormatter;
 
     public void prefill(PCSCase caseData, PaperScanSnapshot scan) {
-        caseData.setPaperScanDocument(scan.toDocument());
-
         scan.fields().stream()
             .filter(field -> field.outcome().hasUsableValue())
             .forEach(field -> applyField(caseData, field));
