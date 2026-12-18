@@ -57,7 +57,7 @@ class PrivateLandlordPageVisibilityTest extends BasePageTest {
         PossessionGroundsValidationUtil validationUtil = new PossessionGroundsValidationUtil(textAreaValidationService);
         List<CcdPageConfiguration> pages = List.of(
             new AdditionalClaimantsPage(mock(AddressValidator.class)),
-            new SecureOrFlexibleGroundsForPossession(),
+            new SecureOrFlexibleGroundsForPossession(validationUtil),
             new IntroductoryDemotedOrOtherGroundsForPossession(textAreaValidationService),
             new IntroductoryDemotedOtherGroundsReasons(textAreaValidationService),
             new GroundsForPossession(new PrivateLandlordTenancyAnswersCleaner()),
