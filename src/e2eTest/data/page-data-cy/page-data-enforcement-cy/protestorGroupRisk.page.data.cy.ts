@@ -9,7 +9,7 @@ export const protestorGroupRisk = {
   continueButton: `Parhau`,
   cancelLink: `Canslo`,
   thereIsAProblemErrorMessageHeader: `Mae yna broblem`,
-  eventCouldNotBeCreatedErrorMessageHeader: `The event could not be created`,
+  eventCouldNotBeCreatedErrorMessageHeader: `Pam wnaeth yr heddlu ymweld â’r eiddo? yn ofynnol`,
   errorValidation: `NO`,//set it to `NO` before raising a PR
   errorValidationType: { one: `textField` },
   errorValidationField: {
