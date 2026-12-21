@@ -15,6 +15,8 @@ export const caseSummary = {
   uploadAdditionalDocuments: 'Upload additional documents',
   addCaseNote: 'Add a case note',
   go: "Go",
+  caseworkerNextStepEventList: 'Next step',
+  caseworkerGo: 'Go',
   HistoryTab: 'History',
   linkedCasesTab: 'Linked Cases',
   linkedCasesHeader: 'Linked cases',

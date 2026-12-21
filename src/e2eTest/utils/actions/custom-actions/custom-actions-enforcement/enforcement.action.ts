@@ -808,7 +808,25 @@ export class EnforcementAction implements IAction{
     await row.getByRole('link', { name: serviceRequest.payNowLink }).click();
   }
 
+  // In Welsh, XUI first shows "<English> [Translation in progress]" until the Welsh text has loaded.
+  // Wait for it to go, and reload once if it does not, so the labels can be matched.
+  private async waitForTranslations(page: Page) {
+    const placeholder = page.getByText('[Translation in progress]').first();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await placeholder.waitFor({ state: 'hidden', timeout: 20000 });
+        return;
+      } catch {
+        if (attempt === 1) {
+          await page.reload();
+          await page.waitForLoadState('load');
+        }
+      }
+    }
+  }
+
   private async selectPaymentTypePBA(paymentOptions: actionRecord, page: Page) {
+    await this.waitForTranslations(page);
     const amountLabel = paymentOptions.amountLabel;
     if (typeof amountLabel === 'string' && amountLabel !== '') {
       await performValidation('elementToBeVisible', amountLabel);

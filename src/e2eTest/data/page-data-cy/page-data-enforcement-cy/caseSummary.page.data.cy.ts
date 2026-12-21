@@ -15,6 +15,9 @@ export const caseSummary = {
   uploadAdditionalDocuments: 'Uwchlwytho dogfennau ychwanegol',
   addCaseNote: 'Add a case note',
   go: 'Ewch',
+  // The caseworker works in a new session that is never switched to Welsh, so these stay in English
+  caseworkerNextStepEventList: 'Next step',
+  caseworkerGo: 'Go',
   HistoryTab: 'History',
   linkedCasesTab: 'Linked Cases',
   linkedCasesHeader: 'Linked cases',

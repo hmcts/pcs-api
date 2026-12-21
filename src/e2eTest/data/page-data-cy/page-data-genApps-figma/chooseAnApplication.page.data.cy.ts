@@ -1,5 +1,7 @@
 export const chooseAnApplication = {
   mainHeader: `Dewis cais`,
+  // Opened from a link in a new tab that does not keep the Welsh setting, so this stays in English
+  mainHeaderNewTab: `Choose an application`,
   youCannotApplyToSuspendParagraph: `Ni allwch wneud cais i atal (stopio neu ohirio) troi allan ar-lein.`,
   youMustApplyByPostParagraph: `Rhaid i chi wneud cais drwy'r post:`,
   readTheGuidanceLink: `darllenwch y canllawiau yn egluro sut i ohirio troi allan (GOV.UK, yn agor mewn tab newydd)`,
