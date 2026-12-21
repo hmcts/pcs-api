@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
@@ -146,13 +147,17 @@ final class ClaimFormFormatter {
             : "Additional defendant " + (defendantNumber - 1) + " details";
     }
 
+    static String formatAdditionalClaimantHeading(int additionalClaimantNumber) {
+        return "Additional claimant " + additionalClaimantNumber + " details";
+    }
+
     static String formatUnderlesseeHeading(int underlesseeNumber) {
         return underlesseeNumber == 1
             ? "Underlessee or mortgagee 1 details"
             : "Additional underlessee or mortgagee " + (underlesseeNumber - 1) + " details";
     }
 
-    // CombinedLicenceType has no label of its own; look it up from the England or Wales source enum.
+    // CombinedLicenceType has no label of its own; look it up from the England, Wales or private landlord source enum.
     private static String combinedLicenceLabel(CombinedLicenceType type) {
         for (TenancyLicenceType englandType : TenancyLicenceType.values()) {
             if (englandType.getCombinedLicenceType() == type) {
@@ -163,6 +168,10 @@ final class ClaimFormFormatter {
             if (walesType.getCombinedLicenceType() == type) {
                 return walesType.getLabel();
             }
+        }
+        PrivateLandlordTenancyLicenceType privateLandlordType = PrivateLandlordTenancyLicenceType.from(type);
+        if (privateLandlordType != null) {
+            return privateLandlordType.getLabel();
         }
         return type.name();
     }

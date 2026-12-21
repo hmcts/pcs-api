@@ -76,7 +76,7 @@ from the PCS AAT key vault:
 
 | Environment Variable         | Value or Secret Name                                                         |
 | ---------------------------- | ---------------------------------------------------------------------------- |
-| LOCATION_REF_URL             | http://rd-location-ref-api-aat.service.core-compute-aat.internal             |
+| LOCATION_REF_URL             | AAT rd-location-ref-api URL (ask the team)                                   |
 | DATA_STORE_URL_BASE          | https://ccd-data-store-api-pcs-api-pr-{CHANGE_ID}.preview.platform.hmcts.net |
 | PCS_API_S2S_SECRET           | secret: pcs-api-s2s-secret                                                   |
 | IDAM_CLIENT_SECRET           | secret: pcs-api-idam-secret                                                  |
@@ -122,7 +122,8 @@ then it may be updated to alwys run when `AuthMode.Local` is set.
 
 If the above fails, then it may be easier to connect
 to AAT dependencies using a VPN, by setting the authentication mode to `AuthMode.AAT` as described above and ensuring
-that `LOCAL_DOC_SERVICES` is not set to `true`.
+that `LOCAL_DOC_SERVICES` is not set to `true`. In this case also set `XUI_DOCUMENTS_API_V2` to the AAT case document
+AM API URL (ask the team) so that ExUI uses the AAT document services.
 
 
 #### Generating the CCD definition XLS
@@ -285,6 +286,10 @@ The docker-compose-wiremock.yml in the project root will start wiremock with map
 from the wiremock/mappings folder. Currently this has mappings to simulate the payment API
 callback and also to provide a fixed professional ref data response for an organisation.
 
+It also stubs HMC's `GET /hearing/{id}` (`wiremock/mappings/hmc`): any numeric hearing ID returns a listed
+hearing, and hearing `2000000404` returns HMC's 404. The same stubs are loaded into the Preview Wiremock pod,
+which pcs-api then uses for HMC.
+
 It can be run as follows:
 
 ```
@@ -370,6 +375,40 @@ ordering guarantee, `values.ccd-am.preview.template.yaml` could merge before
 AAT defaults. Making `values.ccd-am.preview.template.yaml` fully self-contained (its own copy of the
 CCD stack, not a diff against it) avoids the issue.
 
+## Changing CCD fields safely
+
+**Never rename or remove a CCD field, or change its type, in a single PR.**
+
+The master pipeline imports the new CCD definition into AAT, and then prod, *before* the new
+pcs-api pods are serving traffic. For that window CCD has the new definition but is still talking to
+the old pods. CCD validates every callback and case data response against its definition, so if an
+old pod returns a field the new definition no longer has, CCD rejects it with a 422
+`CaseValidationException` ("Case data validation failed: The following list of fields are in an
+invalid state: [...]"). Users see an error when they start or submit an event.
+
+The effect of a breaking change:
+
+- AAT breaks as soon as the definition is imported, the AAT e2e stage fails, and every master build
+  stays red until the pods catch up.
+- Prod breaks between the definition import and the pod rollout, typically a few minutes.
+- Nothing catches it earlier: a preview environment and a local CCD deploy the definition and
+  the code together, so they never have the mismatch.
+
+Breaking changes include renaming or deleting any field pcs-api sends to CCD (including fields
+nested in complex types such as `FeatureFlags`), changing a field's type, and removing a `FixedList` value the old code can still send.
+
+Adding fields is safe. To rename or remove, split it across two releases:
+
+1. **Expand:** add the new field and stop using the old one, but keep the old field in the domain
+   class so it stays in the definition. Add a comment saying why it is kept. Do not mark it
+   `@Deprecated`: Sonar flags it and fails the master quality gate.
+2. Wait until that release is running in prod and every other environment (AAT, demo, perftest,
+   ithc).
+3. **Contract:** delete the old field in a later PR.
+
+Retiring a feature flag that has a field in `FeatureFlags` follows the same rule. Its CCD field must
+outlive the flag by one release.
+
 ## Feature flags
 
 We use [LaunchDarkly](https://launchdarkly.com) for feature flags, so behaviour can be turned on or
@@ -377,25 +416,29 @@ off per environment without a redeploy. Flags live in the `FeatureFlag` enum and
 `FeatureToggleService`:
 
 ```java
-if (featureToggle.isEnabled(FeatureFlag.BULK_PRINT)) {
+if (featureToggle.isEnabled(FeatureFlag.SDP_EXPORT)) {
     // ...
 }
 ```
 
 Each flag has a key matching the LaunchDarkly dashboard and a default served when LaunchDarkly can't
-be reached. The first flag is `bulk-print-enabled`. To add one, add a constant
+be reached. To add one, add a constant
 (`MY_FEATURE("my-feature-enabled", false)`) and create the matching flag in LaunchDarkly; to retire
-one, delete the constant and the compiler points you at every use.
+one, delete the constant and the compiler points you at every use. If the flag has a field in
+`FeatureFlags`, keep that field for one more release (see
+[Changing CCD fields safely](#changing-ccd-fields-safely)).
 
 The SDK key comes from the key vault (`LAUNCHDARKLY_SDK_KEY`) and `LAUNCHDARKLY_ENV` sets the
 environment used for targeting.
 
-`case-bundle-view-enabled` controls Bundle tab fields separately from background generation.
+`case-bundle-view-enabled` controls who is given the case bundle (the hidden `caseBundles` field
+behind the case title's download link, and the Make Order link) separately from
+background generation.
 It defaults to false, including when the flag is missing or LaunchDarkly is unavailable without a
 cached value. Keep it off in prod while enabling `CASE_BUNDLE_ENABLED` on API and worker pods.
-To preview the tab, target individual IDAM IDs as LaunchDarkly `user` context keys; the existing
-judicial permission check still applies. `isEnabledFor(flag, userId)` includes the environment
-attribute and sends no name or email. The separately flagged make-order journey is unaffected.
+To preview it, target individual IDAM IDs as LaunchDarkly `user` context keys. Judges, Hearing Centre Admins and
+Hearing Centre Team Leaders can download the bundle from the case title; Case File View does not list it. Only judges see it in Make Order.
+`isEnabledFor(flag, userId)` includes the environment attribute and sends no name or email. The separately flagged make-order journey is unaffected.
 
 ### Local Dev
 
@@ -406,7 +449,7 @@ To override a flag when running locally, set the corresponding **Gradle** proper
 for example:
 
 ```
-./gradlew bootWithCcd -Pfeature.bulk-print-enabled=true
+./gradlew bootWithCcd -Pfeature.sdp-export-enabled=true
 ```
 
 To override a flag in CftLib tests only, set the **system** property for that task type, for example:
@@ -415,7 +458,7 @@ To override a flag in CftLib tests only, set the **system** property for that ta
     ...
 
     // Override feature flags for tests
-    systemProperty 'feature.bulk-print-enabled', 'true'
+    systemProperty 'feature.sdp-export-enabled', 'true'
 
   }
 ```

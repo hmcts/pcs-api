@@ -147,7 +147,7 @@ class SendEmailTaskComponentTest {
             CompletionHandler<SendEmailTaskData> result = task.execute(taskInstance, executionContext);
 
             verify(notificationClient).sendEmail(eq(templateId), eq(emailAddress), eq(personalisation), anyString());
-            verify(notificationService).updateNotificationAfterSending(dbNotificationId, notificationId);
+            verify(notificationService).updateNotificationAfterSending(dbNotificationId, sendEmailResponse);
 
             assertThat(result).isInstanceOf(CompletionHandler.OnCompleteReplace.class);
         }
@@ -440,7 +440,7 @@ class SendEmailTaskComponentTest {
 
             verify(notificationRepository).findById(dbNotificationId);
             verify(notificationClient).sendEmail(eq(templateId), eq(emailAddress), eq(personalisation), anyString());
-            verify(notificationService).updateNotificationAfterSending(dbNotificationId, notificationId);
+            verify(notificationService).updateNotificationAfterSending(dbNotificationId, sendEmailResponse);
             assertThat(result).isInstanceOf(CompletionHandler.OnCompleteReplace.class);
         }
 

@@ -47,7 +47,7 @@ public class ClaimGroundSummary {
         return switch (category) {
             case ASSURED_MANDATORY -> AssuredMandatoryGround.valueOf(code);
             case ASSURED_DISCRETIONARY -> AssuredDiscretionaryGround.valueOf(code);
-            case ASSURED_OTHER -> AssuredAdditionalOtherGround.valueOf(code);
+            case ASSURED_OTHER, SECURE_OR_FLEXIBLE_OTHER -> AssuredAdditionalOtherGround.valueOf(code);
             case SECURE_OR_FLEXIBLE_MANDATORY -> SecureOrFlexibleMandatoryGrounds.valueOf(code);
             case SECURE_OR_FLEXIBLE_ANTISOCIAL -> SecureAntisocialAdditionalGrounds.valueOf(code);
             case SECURE_OR_FLEXIBLE_MANDATORY_ALT -> SecureOrFlexibleMandatoryGroundsAlternativeAccomm.valueOf(code);
@@ -62,6 +62,11 @@ public class ClaimGroundSummary {
             case WALES_SECURE_DISCRETIONARY -> SecureContractDiscretionaryGroundsWales.valueOf(code);
             case WALES_STANDARD_OTHER_ESTATE_MANAGEMENT, WALES_SECURE_ESTATE_MANAGEMENT
                 -> EstateManagementGroundsWales.valueOf(code);
+            case PRIVATE_LANDLORD_ASSURED_MANDATORY, PRIVATE_LANDLORD_ASSURED_DISCRETIONARY,
+                PRIVATE_LANDLORD_ASSURED_OTHER
+                -> PrivateLandlordAssuredGround.valueOf(code);
+            case PRIVATE_LANDLORD_REGULATED_MANDATORY, PRIVATE_LANDLORD_REGULATED_DISCRETIONARY
+                -> PrivateLandlordRegulatedGround.valueOf(code);
         };
     }
 

@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDeta
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 
 @Component
@@ -21,13 +21,13 @@ public class RiskDetailsMapper {
         this.modelMapper = modelMapper;
     }
 
-    public RiskProfileEntity toEntity(EnforcementOrderEntity enforcementOrderEntity,
+    public RiskProfileEntity toEntity(EnforcementApplicationEntity enforcementOrderEntity,
                                       EnforcementOrder enforcementOrder) {
         RiskProfileEntity riskProfileEntity = new RiskProfileEntity();
-        riskProfileEntity.setEnforcementOrder(enforcementOrderEntity);
+        riskProfileEntity.setEnfApplication(enforcementOrderEntity);
 
         SelectEnforcementType enforcementType =
-                SelectEnforcementType.getSelectEnforcementTypeFromName(
+                SelectEnforcementType.valueOf(
                         enforcementOrder.getChooseEnforcementType().getValueCode());
         switch (enforcementType) {
             case WARRANT -> {

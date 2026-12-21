@@ -10,10 +10,10 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersistenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 
 import java.time.Duration;
@@ -64,7 +64,7 @@ public class HearingNoticeGenerationComponent {
                 MDC.put(MDC_TASK_NAME, HEARING_NOTICE_GENERATION_TASK_NAME);
 
                 try {
-                    hearingNoticeService.generateAndAttach(hearingId);
+                    hearingNoticeService.generateAndAttach(data);
                     return new CompletionHandler.OnCompleteRemove<>();
                 } catch (Exception e) {
                     int attempt = executionContext.getExecution().consecutiveFailures + 1;
@@ -97,7 +97,7 @@ public class HearingNoticeGenerationComponent {
     private void recordGenerationFailure(HearingNoticeTaskData data, Exception cause, boolean terminal) {
         try {
             claimActivityLogService.logGenerationFailure(data.getCaseReference(), null,
-                GenerationDetails.forFailure(DocumentType.NOTICE_OF_HEARING, cause, terminal));
+                GenerationDetails.forFailure(HearingNoticePersistenceService.documentType(data), cause, terminal));
         } catch (Exception e) {
             log.error("Failed to record hearing notice generation failure for hearing {}", data.getHearingId(), e);
         }

@@ -55,13 +55,30 @@ test.beforeEach(async ({ page }, testInfo) => {
       await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadNoJourney });
     }
   }
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
+
+  await page.waitForLoadState();
+
+  await performValidation('mainHeader', caseSummary.mainHeader);
+  await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
+    timeout: VERY_LONG_TIMEOUT,
+  });
+  const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+  await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
 });
 
 test.afterEach(async () => {
@@ -78,8 +95,10 @@ test.afterEach(async () => {
 test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
   test('Warrant - Apply for a Warrant of Restitution - Warrant with all YES selection - no update on prepopulated data, upload more than one evidence @allYES @enforcement',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfRestitutionRadioOptionDynamic,
@@ -172,8 +191,10 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
 
   test('Warrant - Apply for a Warrant of Restitution - Warrant with all NO selection - no update on prepopulated data @allNO @enforcement',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfRestitutionRadioOptionDynamic,

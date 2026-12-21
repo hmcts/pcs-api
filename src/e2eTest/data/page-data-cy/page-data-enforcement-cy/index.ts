@@ -39,3 +39,4 @@ export * from '@data/page-data-cy/page-data-enforcement-cy/defendantInBreathingS
 export * from '@data/page-data-cy/page-data-enforcement-cy/cannotApplyForWarrantInfo.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruth.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruthWrit.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/checkYourAnswersEnforcement.page.data.cy';

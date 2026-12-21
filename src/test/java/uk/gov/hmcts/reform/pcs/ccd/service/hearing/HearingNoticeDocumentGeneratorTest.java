@@ -27,6 +27,8 @@ class HearingNoticeDocumentGeneratorTest {
         when(docAssemblyService.generateDocument(payload, HearingNoticeDocumentGenerator.TEMPLATE_ID,
             OutputType.PDF, "Notice of hearing 1 - Defendant 1")).thenReturn("document url");
 
-        assertThat(underTest.generate(payload, "Notice of hearing 1 - Defendant 1")).isEqualTo("document url");
+        assertThat(underTest.generate(new HearingNoticeRenderContext(null, payload,
+            "Notice of hearing 1 - Defendant 1", HearingNoticeDocumentGenerator.TEMPLATE_ID, null)))
+            .isEqualTo("document url");
     }
 }

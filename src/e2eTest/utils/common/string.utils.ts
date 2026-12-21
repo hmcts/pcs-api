@@ -6,10 +6,12 @@ export function escapeForRegex(s: string): string {
 }
 
 /**
- * Returns a RegExp that matches the exact text with optional leading/trailing whitespace.
+ * Matches `text` the way toHaveText does: outer whitespace ignored, inner runs collapsed. `text`
+ * is trimmed because page data can carry a trailing space that would become a mandatory literal.
  */
 export function exactTextWithOptionalWhitespaceRegex(text: string): RegExp {
-  return new RegExp('^\\s*' + escapeForRegex(text) + '\\s*$');
+  const collapsed = text.trim().split(/\s+/).map(escapeForRegex).join('\\s+');
+  return new RegExp('^\\s*' + collapsed + '\\s*$');
 }
 
 export function generateRandomString(length: string | number): string {
@@ -32,8 +34,7 @@ export function stringToCamelCase(input: string): string {
 /**
  * Returns a formatted British standard time
  */
-export function getCurrentBSTTime(): string {
-  const now = new Date();
+export function getCurrentBSTTime(now: Date = new Date()): string {
 
   const day = now.toLocaleString("en-GB", {
     timeZone: "Europe/London",
@@ -61,6 +62,21 @@ export function getCurrentBSTTime(): string {
   const currentTime = `${day} ${month} ${year}, ${time}`.replace(/am|pm/i,match => match.toUpperCase());
 
   return currentTime;
+}
+
+/**
+ * Returns every BST time (to the minute, e.g. "9 Dec 2026, 4:35 PM") between start and end inclusive.
+ * Useful for asserting UI timestamps that may roll over to the next minute during a test.
+ */
+export function getBSTMinutesBetween(start: Date, end: Date = new Date()): string[] {
+  const times: string[] = [];
+  const cursor = new Date(start);
+  cursor.setSeconds(0, 0);
+  while (cursor.getTime() <= end.getTime()) {
+    times.push(getCurrentBSTTime(cursor).replace(/(\d{1,2}:\d{2}):\d{2}/, '$1'));
+    cursor.setMinutes(cursor.getMinutes() + 1);
+  }
+  return times;
 }
 
 /* convert YYY-MM-DD to DD/MM/YYYY format or DD MONTH YYYY */
@@ -210,3 +226,51 @@ export function randomPostcode()
   const postcodes = ['M1 1AE', 'B1 1AA', 'CF10 1EP'];
   return postcodes[Math.floor(Math.random() * postcodes.length)];
 }
+
+export const getCurrentDate = (
+  daysToAdd = 0,
+  date = new Date(),
+): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(
+    new Date(date.getTime() + daysToAdd * 24 * 60 * 60 * 1000),
+  );
+
+// England and Wales bank holidays (yyyy-mm-dd), the same GOV.UK source the backend's BankHolidays uses.
+// Fetched once per worker.
+let bankHolidaysCache: Promise<Set<string>> | undefined;
+const getEnglandAndWalesBankHolidays = (): Promise<Set<string>> =>
+  (bankHolidaysCache ??= fetch('https://www.gov.uk/bank-holidays.json')
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
+    .then((json: any) => new Set<string>(json['england-and-wales'].events.map((e: { date: string }) => e.date)))
+    .catch(err => {
+      console.warn(`⚠️ Could not load bank holidays, only weekends will be skipped: ${err}`);
+      return new Set<string>();
+    }));
+
+const toIsoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Today plus daysToAdd calendar days, moved forward to the next working day if it falls on
+ * a weekend or an England and Wales bank holiday. Formatted like getCurrentDate (e.g. "9 December 2026").
+ */
+export const getWorkingDate = async (daysToAdd = 0, date = new Date()): Promise<string> => {
+  const holidays = await getEnglandAndWalesBankHolidays();
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate() + daysToAdd);
+  while (target.getDay() === 0 || target.getDay() === 6 || holidays.has(toIsoDate(target))) {
+    target.setDate(target.getDate() + 1);
+  }
+  return getCurrentDate(0, target);
+};
+
+  export const normText = (s: string): string =>
+  s.replace(/ /g, ' ').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+
+export const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

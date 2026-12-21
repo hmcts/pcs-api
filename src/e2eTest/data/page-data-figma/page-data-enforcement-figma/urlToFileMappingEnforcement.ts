@@ -62,5 +62,8 @@ export default {
     'confirmEvictionconfirmEvictionDetails': 'confirmEvictionDetails',
     'confirmEvictionevictionDate': 'evictionDate',
     'enforceTheOrderenforcementMissedPayments': 'missedPayments',
-    'enforceTheOrderenforcementCannotApplyforWarrantInfo': 'cannotApplyforWarrantInfo'
+    'enforceTheOrderenforcementCannotApplyforWarrantInfo': 'cannotApplyforWarrantInfo',
+    'enforceTheOrder/submit': 'checkYourAnswersEnforcement',
+    'enforceTheOrder/confirm': 'payTheClaimFeeConfirm',
+    'enforceTheOrderenconfirm': 'confirm',
 };

@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.NameAndAddressForEviction;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,15 +28,14 @@ class WritDetailsMapperTest {
     private WritDetailsMapper underTest;
 
     private WritDetails writDetails;
-    private NameAndAddressForEviction nameAndAddressForEviction;
 
-    private EnforcementOrderEntity enforcementOrderEntity;
+    private EnforcementApplicationEntity enforcementOrderEntity;
     private EnforcementOrder enforcementOrder;
 
 
     @BeforeEach
     void setUp() {
-        nameAndAddressForEviction = NameAndAddressForEviction.builder()
+        NameAndAddressForEviction nameAndAddressForEviction = NameAndAddressForEviction.builder()
             .correctNameAndAddress(VerticalYesNo.YES)
             .build();
 
@@ -48,7 +47,7 @@ class WritDetailsMapperTest {
             .hasClaimTransferredToHighCourt(YesOrNo.YES)
             .build();
 
-        enforcementOrderEntity = new EnforcementOrderEntity();
+        enforcementOrderEntity = new EnforcementApplicationEntity();
         enforcementOrder = EnforcementOrder.builder()
                 .writDetails(writDetails)
                 .build();
@@ -64,6 +63,7 @@ class WritDetailsMapperTest {
         assertThat(entity.getHasHiredHighCourtEnforcementOfficer()).isEqualTo(VerticalYesNo.YES);
         assertThat(entity.getHceoDetails()).isEqualTo("John Smith, Enforcement Ltd");
         assertThat(entity.getHasClaimTransferredToHighCourt()).isEqualTo(YesOrNo.YES);
+        assertThat(entity.getEnfApplication()).isSameAs(enforcementOrderEntity);
     }
 
     @Test

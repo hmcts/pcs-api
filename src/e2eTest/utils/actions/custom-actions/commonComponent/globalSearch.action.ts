@@ -8,10 +8,11 @@ import {
   noResultFound,
   searchResults,
   whyDoYouNeedToAccessThisCase,
-  workAccess
 } from '@data/page-data-figma';
 import { home } from '@data/page-data';
 import { LONG_TIMEOUT, SHORT_TIMEOUT } from 'playwright.config';
+import { completeJudgeBooking } from '@utils/common/judgeBooking.utils';
+import { waitForInteractive } from '@utils/common/locator.utils';
 
 export class GlobalSearchCaseAction implements IAction {
   async execute(
@@ -47,6 +48,8 @@ export class GlobalSearchCaseAction implements IAction {
   }
 
   private async searchByCaseReference(caseReference: string, page: Page, serviceOption?: string): Promise<void> {
+    // Typing before the form renders lands the value in the header's same-named "Find" box.
+    await performValidation('mainHeader', globalSearch.mainHeader);
     await performAction('inputText', globalSearch.DigitCaseReferenceLabel, caseReference);
     await performAction('select', globalSearch.servicesLabel, serviceOption ?? globalSearch.servicesDropdownOption2);
     await this.executeSearch(page);
@@ -54,6 +57,7 @@ export class GlobalSearchCaseAction implements IAction {
   }
 
   private async invalidCaseReferenceSearch(page: Page): Promise<void> {
+    await performValidation('mainHeader', globalSearch.mainHeader);
     await performAction('inputText', globalSearch.DigitCaseReferenceLabel, globalSearch.invalidCaseReferenceInputText);
     await performAction('select', globalSearch.servicesLabel, globalSearch.servicesDropdownOption1);
     await this.executeSearch(page);
@@ -66,12 +70,7 @@ export class GlobalSearchCaseAction implements IAction {
   }
 
   private async handleJudgeBookingPageForGlobalSearch(page: Page): Promise<void> {
-    await performValidation('mainHeader', workAccess.mainHeader);
-    const judgeRadio = page.getByRole('radio', { name: workAccess.viewTasksAndCasesOption, exact: true });
-    await expect(judgeRadio).toBeVisible();
-    await judgeRadio.check();
-    await performAction('clickButton', workAccess.continueButton);
-    await performAction('clickButton', home.globalSearchTab);
+    await completeJudgeBooking(page);
   }
 
   private async submitGlobalSearch(page: Page): Promise<void> {
@@ -235,6 +234,7 @@ export class GlobalSearchCaseAction implements IAction {
     const rows = page.locator('tbody tr');
 
     for (let pageCounter = 0; pageCounter < maxPagesToScan; pageCounter++) {
+      await waitForInteractive(rows);
       const rowCount = await rows.count();
       for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
         const row = rows.nth(rowIndex);

@@ -8,12 +8,14 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
@@ -23,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimUploadedDocumentChecklistEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.BR_DELIMITER;
 
 @ExtendWith(MockitoExtension.class)
 class ClaimViewTest {
@@ -47,13 +51,25 @@ class ClaimViewTest {
     private ClaimEntity claimEntity;
     @Mock
     private UploadTimestampProvider uploadTimestampProvider;
+    @Mock
+    private AddressFormatter addressFormatter;
 
     private ClaimView underTest;
 
     @BeforeEach
     void setUp() {
         pcsCase = PCSCase.builder().build();
-        underTest = new ClaimView(uploadTimestampProvider);
+        underTest = new ClaimView(uploadTimestampProvider, addressFormatter);
+    }
+
+    @Test
+    void shouldMapWhoTheClaimWasMadeFor() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimMadeFor()).thenReturn(ClaimMadeFor.A_CLIENT);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimMadeFor()).isEqualTo(ClaimMadeFor.A_CLIENT);
     }
 
     @Test
@@ -289,6 +305,49 @@ class ClaimViewTest {
         assertThat(pcsCase.getDefendantCircumstances()).isNull();
         assertThat(pcsCase.getAdditionalReasonsForPossession()).isNull();
         assertThat(pcsCase.getClaimantType()).isNull();
+    }
+
+    @Test
+    void shouldMarkAPrivateLandlordClaim() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.isPrivateLandlordClaim()).thenReturn(true);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+        assertThat(pcsCase.isPrivateLandlordCase()).isTrue();
+    }
+
+    @Test
+    void shouldNotMarkAClaimThatIsNotAPrivateLandlordClaim() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(claimEntity.isPrivateLandlordClaim()).thenReturn(false);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimantTypePrivateLandlord()).isNull();
+        assertThat(pcsCase.isPrivateLandlordCase()).isFalse();
+    }
+
+    @Test
+    void shouldSetFormattedAddressOnCaseLoad() {
+        // Given
+        AddressUK propertyAddress = AddressUK.builder()
+            .addressLine1("1 Rse Way")
+            .postCode("SW11 1PD")
+            .build();
+        pcsCase.setPropertyAddress(propertyAddress);
+
+        when(addressFormatter.formatMediumAddress(propertyAddress, BR_DELIMITER))
+            .thenReturn("1 Rse Way<br>SW11 1PD");
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        assertThat(pcsCase.getFormattedPropertyAddress()).isEqualTo("1 Rse Way<br>SW11 1PD");
     }
 
     private static Stream<Arguments> complexClaimFieldsScenarios() {

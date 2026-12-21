@@ -6,14 +6,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 
 @Service
@@ -35,7 +33,7 @@ public class TenancyLicenceService {
             setWalesLicence(occupationLicenceDetailsWales, tenancyLicenceEntity);
         } else {
             TenancyLicenceDetails tenancyLicenceDetails = pcsCase.getTenancyLicenceDetails();
-            if (tenancyLicenceDetails.getTypeOfTenancyLicence() == null) {
+            if (tenancyLicenceDetails.combinedLicenceType() == null) {
                 return null;
             }
             setNonWalesLicence(tenancyLicenceDetails, tenancyLicenceEntity);
@@ -53,7 +51,7 @@ public class TenancyLicenceService {
                 .isPresent();
         } else {
             return Optional.ofNullable(pcsCase.getTenancyLicenceDetails())
-                .map(TenancyLicenceDetails::getTypeOfTenancyLicence)
+                .map(TenancyLicenceDetails::combinedLicenceType)
                 .isPresent();
         }
     }
@@ -69,15 +67,21 @@ public class TenancyLicenceService {
             tenancyLicenceEntity.setOtherTypeDetails(occupationLicenceDetails.getOtherLicenceTypeDetails());
         }
 
+        VerticalYesNo hasCopyOfLicence = occupationLicenceDetails.getHasCopyOfLicence();
+        tenancyLicenceEntity.setHasCopyOfTenancyLicence(hasCopyOfLicence);
+        if (hasCopyOfLicence == VerticalYesNo.NO) {
+            tenancyLicenceEntity.setReasonsForNoTenancyLicence(
+                occupationLicenceDetails.getReasonsForNoLicenceDocuments()
+            );
+        }
+
         tenancyLicenceEntity.setStartDate(occupationLicenceDetails.getLicenceStartDate());
     }
 
     private void setNonWalesLicence(TenancyLicenceDetails tenancyLicenceDetails,
                                     TenancyLicenceEntity tenancyLicenceEntity) {
 
-        TenancyLicenceType tenancyLicenceType = tenancyLicenceDetails.getTypeOfTenancyLicence();
-
-        CombinedLicenceType combinedLicenceType = getCombinedLicenceType(tenancyLicenceType);
+        CombinedLicenceType combinedLicenceType = tenancyLicenceDetails.combinedLicenceType();
         tenancyLicenceEntity.setType(combinedLicenceType);
         if (combinedLicenceType == CombinedLicenceType.OTHER) {
             tenancyLicenceEntity.setOtherTypeDetails(tenancyLicenceDetails.getDetailsOfOtherTypeOfTenancyLicence());
@@ -99,7 +103,7 @@ public class TenancyLicenceService {
 
         if (rentDetails != null && rentDetails.getFrequency() != null) {
             tenancyLicenceEntity.setRentAmount(rentDetails.getCurrentRent());
-            tenancyLicenceEntity.setRentPerDay(getDailyRentAmount(rentDetails));
+            tenancyLicenceEntity.setRentPerDay(DailyRentCalculator.dailyCharge(rentDetails));
 
             tenancyLicenceEntity.setRentFrequency(rentDetails.getFrequency());
             if (rentDetails.getFrequency() == RentPaymentFrequency.OTHER) {
@@ -111,19 +115,8 @@ public class TenancyLicenceService {
         }
     }
 
-    private CombinedLicenceType getCombinedLicenceType(TenancyLicenceType tenancyLicenceType) {
-        return tenancyLicenceType != null ? tenancyLicenceType.getCombinedLicenceType() : null;
-    }
-
     private CombinedLicenceType getCombinedLicenceType(OccupationLicenceTypeWales occupationLicenceType) {
         return occupationLicenceType != null ? occupationLicenceType.getCombinedLicenceType() : null;
-    }
-
-    private BigDecimal getDailyRentAmount(RentDetails rentDetails) {
-        if (rentDetails.getFrequency() == RentPaymentFrequency.OTHER) {
-            return rentDetails.getDailyCharge();
-        }
-        return rentDetails.getCalculatedDailyCharge();
     }
 
 }

@@ -58,6 +58,17 @@ class DraftCaseDataEntityListenerTest {
     }
 
     @Test
+    void shouldAttachAnOtherInformationUploadInACitizenClaimDraft() {
+        DraftCaseDataEntity draft = draft(resumePossessionClaim, """
+            {"citizenPossessionClaim": {"otherInformation": {"otherDocuments": [{"id": "1", "value": %s}]}}}"""
+            .formatted(upload(UPLOAD)));
+
+        underTest.onSave(draft);
+
+        assertThat(scheduledData("draft-" + CASE_REFERENCE + "-" + UPLOAD).getDocumentId()).isEqualTo(UPLOAD);
+    }
+
+    @Test
     void shouldQueueTheAttachOnlyOnceTheDraftSaveCommits() {
         DraftCaseDataEntity draft = draft(resumePossessionClaim, upload(UPLOAD));
 

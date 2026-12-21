@@ -30,6 +30,11 @@ export const editHearing= {
   enterAnyAdditionalInformationTextLabel: `Enter any additional information (Optional)`,
   informationWillBeDisplayedHintText: `This information will be displayed on the hearing notice`,
   additionalInformationTextInput: 14,
+  // Nested so page content validation skips it: the reason is only asked for with the release 2 flag on.
+  amendmentReason: {
+    dropdownLabel: `Why is this hearing being amended?`,
+    option: `Admin requested change`,
+  },
   continueButton: `Continue`,
   previousButton: `Previous`,
   cancelLink: `Cancel`,

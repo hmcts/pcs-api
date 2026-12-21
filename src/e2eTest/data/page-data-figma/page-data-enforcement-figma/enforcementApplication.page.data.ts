@@ -48,7 +48,7 @@ export const enforcementApplication = {
   },
   yesRadioOptionHidden: `Yes`,
   noRadioOptionHidden: `No`,
-  errorErrorMessageHeader: `Errors`,
+  errorErrorMessageHeader: `The event could not be created`,
   errMessageDynamic: `You cannot continue with this application because your application to transfer to the High Court was unsuccessful`,
   claimTransferredToHighCourtQuestionHidden: `TEMPORARY TEST ONLY – Has the claim been transferred to the High Court?`,
   genAppSuccessfulQuestionHidden: `TEMPORARY TEST ONLY – was the general application to transfer to the High Court successful?`

@@ -13,7 +13,6 @@ import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.DynamicList;
 import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
-import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ContactPreferencesSelection;
@@ -41,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.ClaimResponseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.DefendantResponseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 import uk.gov.hmcts.reform.pcs.model.JourneyType;
 
 import java.time.LocalDate;
@@ -51,8 +51,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.defendantPaperResponse;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventStates.paperResponseDefendant;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 
 @AllArgsConstructor
 @Component
@@ -62,6 +60,7 @@ public class DefendantPaperResponse implements CCDConfig<PCSCase, State, UserRol
     private final PartyService partyService;
     private final ClaimResponseService claimResponseService;
     private final DefendantResponseService defendantResponseService;
+    private final ConfirmationPanelBuilder confirmationPanelBuilder;
     private final AddressMapper addressMapper;
     private final SelectDefendant selectDefendant;
 
@@ -71,7 +70,6 @@ public class DefendantPaperResponse implements CCDConfig<PCSCase, State, UserRol
             .decentralisedEvent(defendantPaperResponse.name(), this::submit, this::start)
             .forStates(paperResponseDefendant())
             .name("Paper response - Defence")
-            .showCondition(ShowConditions.featureFlagsEnabled(RELEASE_1_DOT_3, CASEWORKER_EVENTS))
             .grant(Permission.CRU, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
             .endButtonLabel("Submit response")
@@ -268,12 +266,14 @@ public class DefendantPaperResponse implements CCDConfig<PCSCase, State, UserRol
     }
 
     private String buildConfirmationMarkdown(long caseReference) {
+        String confirmationPanel = confirmationPanelBuilder.buildConfirmationPanel(
+            "Response submitted",
+            List.of("Case number #%s".formatted(caseReference))
+        );
+
         return """
             ---
-            <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3">
-            <span class="govuk-panel__title govuk-!-font-size-36">Response submitted</span><br>
-            <span class="govuk-panel__body">Case number: %s</span><br>
-            </div>
-            """.formatted(caseReference);
+            %s
+            """.formatted(confirmationPanel);
     }
 }

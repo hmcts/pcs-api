@@ -66,8 +66,8 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe('[Case tabs - England Journey] @nightly', async () => {
-  test('Case tabs - Case parties tab test @MAC @regression', async () => {
+test.describe('[Case tabs - England Journey]', async () => {
+  test('Case tabs - Case parties tab test @MAC @regression @nightly', async () => {
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseParties);
     await performAction('validateDefendantDetails', {
@@ -85,7 +85,7 @@ test.describe('[Case tabs - England Journey] @nightly', async () => {
     });
   });
 
-  test('Case tabs - Notes tab test @MAC @regression', async ({ page, context }) => {
+  test('Case tabs - Notes tab test @MAC @regression @nightly', async ({ page, context }) => {
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
     const pages = page.context().pages();
@@ -100,8 +100,7 @@ test.describe('[Case tabs - England Journey] @nightly', async () => {
     }).toPass({
       timeout: VERY_LONG_TIMEOUT,
     });
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.addCaseNote);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', { eventType: caseSummary.addCaseNote, nextPage: addCaseNote.mainHeader });
     await performValidation('mainHeader', addCaseNote.mainHeader);
     await performAction('addCaseNotes', {
       label: addCaseNote.addNoteTextLabel,
@@ -123,7 +122,7 @@ test.describe('[Case tabs - England Journey] @nightly', async () => {
     });
   });
 
-  test('Case tabs - Summary tab test @MAC @regression', async () => {
+  test('Case tabs - Summary tab test @MAC @regression @nightly', async () => {
     await performAction('clickTab', home.caseSummary);
     await performValidation('mainHeader', home.caseSummary)
     await performAction('validateCaseSummaryDetails', {
@@ -190,7 +189,7 @@ test.describe('[Case tabs - England Journey] @nightly', async () => {
 
   });
 
-  test('Case tabs - Case Details tab test @MAC @regression', async () => {
+  test('Case tabs - Case Details tab test @MAC @regression @nightly', async () => {
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseDetails);
     await performAction('validateCaseSummaryDetails', {
@@ -340,7 +339,7 @@ test.describe('[Case tabs - England Journey] @nightly', async () => {
 
   });
 
-  test('Case tabs - CaseFile View test @MAC @regression', async () => {
+  test('Case tabs - CaseFile View test @MAC @regression @nightly', async () => {
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
@@ -366,7 +365,7 @@ test.describe('[Case tabs - England Journey] @nightly', async () => {
     });
   });
 
-  test('Case tabs - CaseList view test @MAC @regression', async () => {
+  test('Case tabs - CaseList view test', async () => {
     await performValidation('mainHeader', home.mainHeader);
     await performAction('filterCaseFromCaseList', formatCaseStateText(caseInfo.state));
     await performAction('validateCaseListTable', {

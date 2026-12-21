@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -28,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimDocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
@@ -45,6 +47,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -78,7 +81,8 @@ class ClaimPackSelectorTest {
             claimActivityLogRepository,
             sentPackDocuments,
             new PackSkipRules(featureToggleService, new CaseFlagService(null, null, null, null, null),
-                Clock.fixed(Instant.parse("2026-10-29T12:00:00Z"), ZoneOffset.UTC), Duration.ofHours(24)));
+                Clock.fixed(Instant.parse("2026-10-29T12:00:00Z"), ZoneOffset.UTC), Duration.ofHours(24)),
+            featureToggleService);
     }
 
     private final PartyEntity claimant = party();
@@ -112,6 +116,151 @@ class ClaimPackSelectorTest {
         assertThat(result.get(1).recipientType()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(result.get(1).party()).isEqualTo(defendantA);
         assertThat(result.get(1).documents()).containsExactly(pinA, claimForm);
+    }
+
+    @Test
+    @DisplayName("Leaves application evidence out when bulk print 2 is off")
+    void shouldLeaveEvidenceOutWhenBulkPrint2IsOff() {
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = englishCase(pinA);
+        attachEvidence(pcsCase, evidence("notice.pdf", Instant.parse("2026-10-01T10:00:00Z")));
+
+        assertThat(underTest.findClaimPackCandidates(pcsCase).get(1).documents())
+            .containsExactly(pinA, claimForm);
+    }
+
+    @Test
+    @DisplayName("Puts application evidence after the claim form for an English defendant")
+    void shouldIncludeApplicationEvidenceAfterTheClaimForm() {
+        enableBulkPrint2();
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity laterNotice = evidence("notice.pdf", Instant.parse("2026-10-02T10:00:00Z"));
+        DocumentEntity earlierRent = evidence("rent.pdf", Instant.parse("2026-10-01T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = englishCase(pinA);
+        attachEvidence(pcsCase, laterNotice, earlierRent);
+
+        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
+
+        assertThat(result).hasSize(2);
+        assertThat(result.getFirst().recipientType()).isEqualTo(PartyRole.CLAIMANT);
+        assertThat(result.getFirst().documents()).containsExactly(claimForm);
+        assertThat(result.get(1).party()).isEqualTo(defendantA);
+        assertThat(result.get(1).documents()).containsExactly(pinA, claimForm, earlierRent, laterNotice);
+    }
+
+    @Test
+    @DisplayName("Puts application evidence after the claim form with the claim pack evidence flag alone")
+    void shouldIncludeApplicationEvidenceWithTheClaimPackEvidenceFlag() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-02T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = englishCase(pinA);
+        attachEvidence(pcsCase, notice);
+
+        assertThat(defendantCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice);
+            assertThat(candidate.evidence()).containsExactly(notice);
+        });
+    }
+
+    @Test
+    @DisplayName("Puts application evidence after the claim form in a Welsh defendant's bilingual pack")
+    void shouldIncludeApplicationEvidenceInAWelshBilingualPack() {
+        enableBulkPrint2();
+        DocumentEntity englishPinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity welshPinA = welshPin(defendantA);
+        DocumentEntity laterNotice = evidence("notice.pdf", Instant.parse("2026-10-02T10:00:00Z"));
+        DocumentEntity earlierRent = evidence("rent.pdf", Instant.parse("2026-10-01T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = walesCaseWith(List.of(welshPinA, englishPinA), claimantAnd(defendantA));
+        attachEvidence(pcsCase, laterNotice, earlierRent);
+
+        assertThat(defendantCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.party()).isEqualTo(defendantA);
+            assertThat(candidate.documents())
+                .containsExactly(englishPinA, welshPinA, claimForm, earlierRent, laterNotice);
+            assertThat(candidate.bilingual()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("Puts application evidence in the English pack sent to a Wales defendant with no Welsh letter")
+    void shouldIncludeApplicationEvidenceInTheEnglishFallbackPackOnAWalesCase() {
+        enableBulkPrint2();
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-01T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = walesCaseWith(List.of(pinA), claimantAnd(defendantA));
+        attachEvidence(pcsCase, notice);
+
+        assertThat(defendantCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice);
+            assertThat(candidate.bilingual()).isFalse();
+        });
+    }
+
+    @Test
+    @DisplayName("Does not reprint a sent claim pack just because evidence was never included")
+    void shouldNotReopenASentPackToAddEvidence() {
+        enableBulkPrint2();
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-01T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID))
+            .thenReturn(List.of(sent(defendantA, claimForm)));
+        PcsCaseEntity pcsCase = englishCase(pinA);
+        attachEvidence(pcsCase, notice);
+
+        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
+
+        ClaimPackCandidate defendantPack = result.stream()
+            .filter(candidate -> candidate.party().equals(defendantA))
+            .findFirst()
+            .orElseThrow();
+        assertThat(defendantPack.documents()).containsExactly(pinA);
+    }
+
+    @Test
+    @DisplayName("Gives each defendant the same application evidence")
+    void shouldGiveEachDefendantTheSameEvidence() {
+        enableBulkPrint2();
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity pinB = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantB);
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-01T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = caseWith(claimForm, List.of(pinA, pinB), List.of(
+            claimParty(claimant, PartyRole.CLAIMANT, 1),
+            claimParty(defendantA, PartyRole.DEFENDANT, 1),
+            claimParty(defendantB, PartyRole.DEFENDANT, 2)));
+        pcsCase.setLegislativeCountry(LegislativeCountry.ENGLAND);
+        attachEvidence(pcsCase, notice);
+
+        List<ClaimPackCandidate> defendants = underTest.findClaimPackCandidates(pcsCase).stream()
+            .filter(candidate -> candidate.recipientType() == PartyRole.DEFENDANT)
+            .toList();
+
+        assertThat(defendants).satisfiesExactly(
+            candidate -> assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice),
+            candidate -> assertThat(candidate.documents()).containsExactly(pinB, claimForm, notice));
+    }
+
+    @Test
+    @DisplayName("Includes application evidence once the gen-app hold has passed")
+    void shouldIncludeEvidenceWhenTheGenAppHoldHasPassed() {
+        enableRelease14();
+        enableBulkPrint2();
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-01T10:00:00Z"));
+        PcsCaseEntity pcsCase = englishCaseExpectingGenApp(LocalDateTime.of(2026, 10, 28, 12, 0));
+        attachEvidence(pcsCase, notice);
+
+        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
+
+        assertThat(result).singleElement().satisfies(candidate ->
+            assertThat(candidate.documents())
+                .containsExactly(pcsCase.getDocuments().getFirst(), claimForm, notice));
     }
 
     @Test
@@ -185,7 +334,6 @@ class ClaimPackSelectorTest {
     @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
     @DisplayName("Does not send the claim pack when the claim requires translation")
     void shouldSkipClaimPackWhenTranslationRequired(LanguageUsed languageUsed) {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(languageUsed);
         pcsCase.getClaims().getFirst().setGenAppExpected(VerticalYesNo.NO);
@@ -196,7 +344,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send the claim pack when a gen app is expected")
     void shouldSkipClaimPackWhenGenAppExpected() {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
         pcsCase.getClaims().getFirst().setGenAppExpected(VerticalYesNo.YES);
@@ -207,7 +354,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send the claim pack when translation and a gen app are both required")
     void shouldSkipClaimPackWhenTranslationAndGenAppExpected() {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.WELSH);
         pcsCase.getClaims().getFirst().setGenAppExpected(VerticalYesNo.YES);
@@ -218,7 +364,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Still sends an English claim with no expected gen app when the rollout flag is on")
     void shouldStillSendEnglishClaimWhenRolloutFlagOn() {
-        enableRelease13();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
@@ -228,20 +373,8 @@ class ClaimPackSelectorTest {
     }
 
     @Test
-    @DisplayName("Sends a Welsh claim when the rollout flag is off")
-    void shouldSendWelshClaimWhenRolloutFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        PcsCaseEntity pcsCase = readyClaimCase();
-        pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.WELSH);
-
-        assertThat(underTest.findClaimPackCandidates(pcsCase)).isNotEmpty();
-    }
-
-    @Test
     @DisplayName("Does not send the claim pack when an Active PF0026 case flag is present")
     void shouldSkipClaimPackWhenActiveCaseFlag() {
-        enableRelease13();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
         CaseFlagEntity flag = new CaseFlagEntity();
@@ -256,7 +389,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send the claim pack when an Active PF0026 party flag is present")
     void shouldSkipClaimPackWhenActivePartyFlag() {
-        enableRelease13();
         CasePartyFlagEntity flag = new CasePartyFlagEntity();
         flag.setDefaultStatus("Active");
         flag.setFlagRefData(FlagRefDataEntity.builder()
@@ -275,7 +407,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Still sends when PF0026 is inactive")
     void shouldSendClaimPackWhenTranslationFlagInactive() {
-        enableRelease13();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.getClaims().getFirst().setLanguageUsed(LanguageUsed.ENGLISH);
@@ -291,7 +422,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Leaves an already sent claim pack untouched")
     void shouldLeaveAlreadySentClaimPackUntouchedWhenSkipWouldApply() {
-        enableRelease13();
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID))
             .thenReturn(List.of(sent(claimant, claimForm)));
         PcsCaseEntity pcsCase = caseWith(claimForm, List.of(), List.of(claimParty(claimant, PartyRole.CLAIMANT, 1)));
@@ -301,11 +431,10 @@ class ClaimPackSelectorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"false, false", "false, true", "true, false", "true, true"})
+    @ValueSource(booleans = {false, true})
     @DisplayName("Release 1.4 excludes claimant from receiving claim pack without changing defendant receiving pack")
-    void shouldExcludeClaimantFromReceivingClaimPack(boolean release14Enabled, boolean release13Enabled) {
+    void shouldExcludeClaimantFromReceivingClaimPack(boolean release14Enabled) {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(release14Enabled);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(release13Enabled);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
         PcsCaseEntity pcsCase = readyClaimCase();
 
@@ -315,6 +444,38 @@ class ClaimPackSelectorTest {
             .containsExactlyElementsOf(release14Enabled ? List.of(defendantA) : List.of(claimant, defendantA));
         assertThat(result.getLast().recipientType()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(result.getLast().documents()).containsExactly(pcsCase.getDocuments().getFirst(), claimForm);
+    }
+
+    private PcsCaseEntity englishCase(DocumentEntity pin) {
+        PcsCaseEntity pcsCase = caseWith(claimForm, List.of(pin), List.of(
+            claimParty(claimant, PartyRole.CLAIMANT, 1),
+            claimParty(defendantA, PartyRole.DEFENDANT, 1)));
+        pcsCase.setLegislativeCountry(LegislativeCountry.ENGLAND);
+        return pcsCase;
+    }
+
+    private PcsCaseEntity englishCaseExpectingGenApp(LocalDateTime claimIssuedDate) {
+        PcsCaseEntity pcsCase = englishCase(document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA));
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
+        claim.setLanguageUsed(LanguageUsed.ENGLISH);
+        claim.setGenAppExpected(VerticalYesNo.YES);
+        claim.setClaimIssuedDate(claimIssuedDate);
+        return pcsCase;
+    }
+
+    private void attachEvidence(PcsCaseEntity pcsCase, DocumentEntity... documents) {
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
+        claim.setClaimDocuments(List.of(documents).stream()
+            .map(document -> ClaimDocumentEntity.builder().claim(claim).document(document).build())
+            .toList());
+    }
+
+    private DocumentEntity evidence(String fileName, Instant submittedDate) {
+        return DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName(fileName)
+            .submittedDate(submittedDate)
+            .build();
     }
 
     @Test
@@ -426,7 +587,6 @@ class ClaimPackSelectorTest {
     @DisplayName("Sends a Wales claim in English with no flag and no expected gen app "
         + "once both access-code letters exist")
     void shouldSendAWalesEnglishLanguageClaimWithBothAccessCodeLetters() {
-        enableRelease13();
         DocumentEntity englishPinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
         DocumentEntity welshPinA = welshPin(defendantA);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
@@ -442,7 +602,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Does not send a Wales claim pack when an Active PF0026 case flag is present")
     void shouldSkipAWalesClaimPackWithAnActiveTranslationFlag() {
-        enableRelease13();
         PcsCaseEntity pcsCase = walesCaseWith(
             List.of(document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA), welshPin(defendantA)),
             claimantAnd(defendantA));
@@ -459,7 +618,6 @@ class ClaimPackSelectorTest {
     @Test
     @DisplayName("Holds a Wales claim pack while a gen app is expected")
     void shouldHoldAWalesClaimPackWhileAGenAppIsExpected() {
-        enableRelease13();
         PcsCaseEntity pcsCase = walesCaseWith(
             List.of(document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA), welshPin(defendantA)),
             claimantAnd(defendantA));
@@ -560,8 +718,12 @@ class ClaimPackSelectorTest {
             claimParty(defendantA, PartyRole.DEFENDANT, 1)));
     }
 
-    private void enableRelease13() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
+    private void enableRelease14() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+    }
+
+    private void enableBulkPrint2() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(true);
     }
 
     private PcsCaseEntity caseWith(DocumentEntity claimFormDocument, List<DocumentEntity> documents,

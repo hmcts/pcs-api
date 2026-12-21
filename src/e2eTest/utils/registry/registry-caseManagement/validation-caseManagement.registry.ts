@@ -10,6 +10,7 @@ import {RadioButtonValidation} from '@utils/validations/element-validations/radi
 import {PageContentValidation} from "@utils/validations/element-validations/pageContent.validation";
 import {InputErrorValidation} from "@utils/validations/element-validations/inputError.validation";
 import {ValidatePrePopulatedValues} from '@utils/validations/element-validations/validatePrePopulatedValues.validation';
+import { DropdownOptionValidation } from '@utils/validations/element-validations/dropdownOption.validation';
 
 export class ValidationRegistry {
   private static validations: Map<string, IValidation> = new Map<string, IValidation>([
@@ -18,6 +19,7 @@ export class ValidationRegistry {
     ['formLabelValue', new FormLabelValueValidation()],
     ['optionList', new OptionListValidation()],
     ['mainHeader', new MainHeaderValidation()],
+    ['dropdownOption', new DropdownOptionValidation()],
     ['errorMessage', new ErrorMessageValidation()],
     ['radioButtonChecked', new RadioButtonValidation()],
     ['elementToBeVisible', new VisibilityValidation()],
@@ -28,6 +30,7 @@ export class ValidationRegistry {
     ['validateRadioButtonValues', new ValidatePrePopulatedValues()],
     ['validateInputTextValues', new ValidatePrePopulatedValues()],
     ['validateCheckBoxSelection', new ValidatePrePopulatedValues()],
+    ['validateLabelledFieldValue', new ValidatePrePopulatedValues()],
   ]);
 
   static getValidation(validationType: string): IValidation {
