@@ -96,6 +96,8 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enterBreathingSpaceEvent,
       nextPage: enterBreathingSpace.mainHeader,
+      eventList: caseSummary.nextStepEventList,
+      goButton: caseSummary.go,
     });
     await performCaseManagementAction('validateEnterBreathingSpacePage');
     await performCaseManagementAction('validateReferenceNumberLengthError');

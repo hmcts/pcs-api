@@ -14,7 +14,8 @@ import {
 } from '@data/api-data';
 import {actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT} from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { caseSummary, enterPaymentDetails, home, serviceRequest } from '@data/page-data';
+import { enterPaymentDetails } from '@data/page-data';
+import { serviceRequest } from '@data/index.selector';
 import { reviewSupport } from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {
   propertyAccessDetails,
@@ -36,12 +37,13 @@ import {
   suspendedOrder,
   statementOfTruth,
   checkYourAnswersEnforcement,
+  caseSummary,
+  deleteThisDraftApplication,
+  draftApplicationDeleted,
   confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
   cannotApplyForWarrantInfo,
   violentAggressiveRisk
 } from '@data/index.selector.enforcement';
-import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
-import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
 import Axios from "axios";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { actionData } from '../custom-actions-caseManagement/caseManagementUtils.action';
@@ -125,8 +127,8 @@ export class EnforcementAction implements IAction{
       option: deleteThisDraftApplication.noRadioOption,
     });
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
-    await performAction('clickTab', home.caseSummary);
+    await performValidation('mainHeader', caseSummary.casePartiesHeader);
+    await performAction('clickTab', caseSummary.mainHeader);
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.deleteDraftApplicationEvent,
@@ -140,14 +142,14 @@ export class EnforcementAction implements IAction{
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
     await performValidation('mainHeader', draftApplicationDeleted.mainHeader);
     await performAction('clickButton', draftApplicationDeleted.closeAndReturnToCaseListButton);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await performValidation('mainHeader', caseSummary.casePartiesHeader);
   }
 
   private async resumeDraftApplication(page: Page): Promise<void> {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.resumeDraftApplicationEvent
     });
-    await expect(page.getByText('Resume draft application', { exact: true })).toBeVisible();
+    await expect(page.getByText(caseSummary.resumeDraftApplicationEvent as string, { exact: true })).toBeVisible();
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
 
@@ -297,7 +299,7 @@ export class EnforcementAction implements IAction{
       );
       for (const defendant of defendantDetails) {
         if (defendant.trim() === 'Person unknown') {
-          await expect(unknownDefendantField).toContainText('Person(s) unknown');
+          await expect(unknownDefendantField).toContainText(nameAndAddressForEviction.personsUnknownLabelDynamic);
         } else {
           await expect(defendantField).toContainText(defendant);
         }
@@ -770,7 +772,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: feeDetails.feePayText });
     await performAction('clickButton', feeDetails.payLink);
     const serviceRequestTab = page.getByRole('tab', { name: caseSummary.serviceRequestTab, exact: true });
-    const summaryTab = page.getByRole('tab', { name: home.caseSummary, exact: true });
+    const summaryTab = page.getByRole('tab', { name: caseSummary.mainHeader, exact: true });
     await expect(serviceRequestTab).toBeVisible();
     const appFee = this.getApplicationFee(feeDetails.applicationType);
     const fee = EnforcementCommonUtils.convertCurrencyToString(appFee);
@@ -796,7 +798,11 @@ export class EnforcementAction implements IAction{
 
     if (!rowFound) throw new Error(`Fee row with amount ${fee}.00 not found after 5 attempts`);
     const status = row.locator('td').nth(0);
-    await expect(status).toHaveText(serviceRequest.notPaidStatus);
+    const notPaidStatuses = [
+      serviceRequest.notPaidStatus,
+      (serviceRequest as { notPaidStatusWhileTranslating?: string }).notPaidStatusWhileTranslating,
+    ].filter((s): s is string => !!s);
+    await expect(status).toHaveText(new RegExp(`^(${notPaidStatuses.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`));
     const reviewLink = row.getByRole('link', { name: serviceRequest.reviewLink });
     await expect(reviewLink).toBeVisible();
     await row.getByRole('link', { name: serviceRequest.payNowLink }).click();
@@ -813,7 +819,7 @@ export class EnforcementAction implements IAction{
     }
     await performAction('clickRadioButton', { option: paymentOptions.payByOption });
     await performAction('select', paymentOptions.pbaLabel, paymentOptions.pbaValue);
-    const locator = page.locator('button', { hasText: 'Confirm payment' });
+    const locator = page.locator('button', { hasText: paymentOptions.confirmButton as string });
     await expect(locator).toBeDisabled();
     await performAction('inputText', paymentOptions.referenceLabel, paymentOptions.referenceText);
     await page.click('body');

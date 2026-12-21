@@ -26,17 +26,20 @@ export class SelectEventAndGoAction implements IAction {
   async execute(page: Page, action: string, event: actionRecord): Promise<void> {
     const eventType = String(event.eventType);
     const nextPage = event.nextPage as string | undefined;
-    const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+    // eventList and goButton let a caller name the labels for a session in another language (default: the selected language)
+    const eventList = (event.eventList as string | undefined) ?? caseSummary.nextStepEventList;
+    const goLabel = (event.goButton as string | undefined) ?? caseSummary.go;
+    const goButton = page.getByRole('button', { name: goLabel, exact: true });
     // Not .alert-message: XUI's "Case … has been updated" success banner uses it too.
     const errorSummary = page.locator('.govuk-error-summary, .error-summary').filter({ visible: true }).first();
     const target = nextPage ? pageHeading(page, nextPage) : undefined;
 
-    await this.select.execute(page, 'select', caseSummary.nextStepEventList, eventType);
+    await this.select.execute(page, 'select', eventList, eventType);
 
     for (let attempt = 1; attempt <= actionRetries; attempt++) {
       // Only re-click while Go is still there: a slow launch has already left the case page.
       if (await goButton.isVisible()) {
-        await this.clickButton.execute(page, 'clickButton', caseSummary.go, '');
+        await this.clickButton.execute(page, 'clickButton', goLabel, '');
       }
       const timeout = attempt === 1 ? LONG_TIMEOUT : MEDIUM_TIMEOUT;
       const outcome = await this.waitForOutcome(page, goButton, errorSummary, target, timeout);

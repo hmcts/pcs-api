@@ -33,6 +33,8 @@ export const {
   legalCosts,
   livingInTheProperty,
   missedPayments,
+  deleteThisDraftApplication,
+  draftApplicationDeleted,
   payTheClaimFeeConfirm,
   moneyOwed,
   nameAndAddressForEviction,
