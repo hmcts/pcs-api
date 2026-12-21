@@ -1,5 +1,5 @@
 import {expect, Page} from '@playwright/test';
-import {addressDetails, home} from '@data/page-data';
+import {addressDetails, home} from '@data/page-data-figma';
 import {contactDetailsLR} from '@data/page-data-figma';
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
 import {performAction, performActions, performValidation} from '@utils/controller';

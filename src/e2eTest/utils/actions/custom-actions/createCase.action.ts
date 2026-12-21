@@ -20,7 +20,7 @@ import {
   resumeClaim,
   user,
   caseSummary
-} from '@data/page-data';
+} from '@data/page-data-figma';
 import {
   claimantType,
   claimType,
@@ -62,7 +62,7 @@ import {
   wantToUploadDocuments,
 } from '@data/page-data-figma';
 import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
-import {checkYourAnswersCaseNote} from '@data/page-data/checkYourAnswersCaseNote.page.data';
+import {checkYourAnswersCaseNote} from '@data/page-data-figma/checkYourAnswersCaseNote.page.data';
 import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';

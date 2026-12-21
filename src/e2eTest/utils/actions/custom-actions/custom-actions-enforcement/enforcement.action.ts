@@ -5,7 +5,7 @@ import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import {
   yourHCEO,
   evidenceUpload
-} from '@data/page-data/page-data-enforcement';
+} from '@data/page-data-figma/page-data-enforcement-figma';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import {
   createCaseApiData,
@@ -14,7 +14,7 @@ import {
 } from '@data/api-data';
 import {actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT} from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { caseSummary, enterPaymentDetails, home, serviceRequest } from '@data/page-data';
+import { caseSummary, enterPaymentDetails, home, serviceRequest } from '@data/page-data-figma';
 import { reviewSupport } from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {
   propertyAccessDetails,

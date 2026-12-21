@@ -1,4 +1,4 @@
-import { evidenceUpload, yourHCEO } from '@data/page-data/page-data-enforcement';
+import { evidenceUpload, yourHCEO } from '@data/page-data-figma/page-data-enforcement-figma';
 import { Page } from '@playwright/test';
 import { performAction } from '@utils/controller-enforcement';
 import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';

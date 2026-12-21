@@ -12,7 +12,7 @@ import {
   whatAreYourGroundsForPossessionWales,
   checkYourAnswers,
   home
-} from '@data/page-data';
+} from '@data/page-data-figma';
 import {
   claimantType,
   claimType,

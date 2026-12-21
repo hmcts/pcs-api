@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { createCaseApiData } from '@data/api-data';
-import { home, user } from '@data/page-data';
+import { home, user } from '@data/page-data-figma';
 import { caseSummary } from '@data/index.selector.enforcement';
 import {
   enterBreathingSpace,

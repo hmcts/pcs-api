@@ -2,11 +2,11 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
+import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data-figma';
 import {
   yourHCEO,
   theNICEWillChoose
-} from '@data/page-data/page-data-enforcement';
+} from '@data/page-data-figma/page-data-enforcement-figma';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';

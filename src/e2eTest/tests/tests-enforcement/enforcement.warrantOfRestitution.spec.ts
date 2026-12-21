@@ -2,12 +2,12 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { caseSummary } from '@data/page-data';
+import { caseSummary } from '@data/page-data-figma';
 import {
   evidenceUpload,
   provideEvidence,
   warrantOfRestitutionAnyoneAtPropertyRiskIntro,
-} from '@data/page-data/page-data-enforcement';
+} from '@data/page-data-figma/page-data-enforcement-figma';
 import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';

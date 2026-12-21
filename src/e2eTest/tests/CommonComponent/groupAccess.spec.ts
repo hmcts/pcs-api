@@ -8,7 +8,7 @@ import {
   addressDetails,
   user,
   home
-} from '@data/page-data';
+} from '@data/page-data-figma';
 import {
   noResultFound,
 } from '@data/page-data-figma';

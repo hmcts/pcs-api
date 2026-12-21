@@ -10,7 +10,7 @@ import {
   reasonsForPossession,
   whatAreYourGroundsForPossession,
   home
-} from '@data/page-data';
+} from '@data/page-data-figma';
 import {
   claimantType,
   claimType,

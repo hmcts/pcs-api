@@ -3,7 +3,7 @@ import { initializeExecutor, performValidation } from '@utils/controller';
 import test from '@playwright/test';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { caseSummary, home, user } from '@data/page-data';
+import { caseSummary, home, user } from '@data/page-data-figma';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import { addReviewDates, checkYourAnswersAddReviewDates } from "@data/page-data-figma/page-data-caseManagement-figma";

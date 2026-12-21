@@ -2,7 +2,7 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import { allPartyDetails, caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { expect, test } from '@utils/test-fixtures';
 import { createCaseApiData, paymentApiData, submitCaseApiData } from '@data/api-data';
-import { caseSummary, user } from '@data/page-data';
+import { caseSummary, user } from '@data/page-data-figma';
 import { staffUsers } from '@data/user-data/staff.user.data';
 import { judicial, judicialUsers } from '@data/user-data/judicial.user.data';
 import {

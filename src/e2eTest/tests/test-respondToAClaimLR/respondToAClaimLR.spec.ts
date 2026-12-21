@@ -5,7 +5,7 @@ import { test } from '@utils/test-fixtures';
 import { createCaseApiData, createCaseEventTokenApiData, getCaseApiData, submitCaseApiData } from '@data/api-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { user } from '@data/user-data';
-import { caseSummary, home } from '@data/page-data';
+import { caseSummary, home } from '@data/page-data-figma';
 import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {contactDetailsLR} from '@data/page-data-figma';

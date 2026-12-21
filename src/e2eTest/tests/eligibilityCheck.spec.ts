@@ -6,7 +6,7 @@ import {
   propertyIneligible,
   userIneligible,
   home
-} from '@data/page-data';
+} from '@data/page-data-figma';
 import {
   claimantInformation,
   claimantType,
