@@ -11,7 +11,7 @@ export const vulnerableAdultsChildren = {
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,
   notSureRadioOption: `Nid wyf yn siŵr`,
-  confirmVulnerablePeopleHiddenQuestion: `Confirm if the vulnerable people in the property are adults, children, or both adults and children`,
+  confirmVulnerablePeopleHiddenQuestion: `Cadarnhewch a yw'r bobl agored i niwed yn yr eiddo yn oedolion, yn blant neu'n oedolion a phlant`,
   vulnerableAdultsHiddenRadioOption: `Oedolion bregus`,
   vulnerableChildrenHiddenRadioOption: `Plant bregus`,
   vulnerableAdultsAndChildrenHiddenRadioOption: `Oedolion a phlant bregus`,
@@ -30,7 +30,7 @@ export const vulnerableAdultsChildren = {
       { type: `multi`, input: ``, errMessage: `A yw unrhyw un sy'n byw yn yr eiddo yn fregus? yn ofynnol` },
     ],
     errorRadioOption2: [
-      { type: `none`, input: ``, errMessage: `Confirm if the vulnerable people in the property are adults, children, or both adults and children yn ofynnol` },
+      { type: `none`, input: ``, errMessage: `Cadarnhewch a yw'r bobl agored i niwed yn yr eiddo yn oedolion, yn blant neu'n oedolion a phlant yn ofynnol` },
     ],
     errorTextField: [
       { type: `moreThanMax`, input: `MAXPLUS`, errMessage: `In ‘How are they vulnerable?’, you have entered more than the maximum number of characters (6,800)` },

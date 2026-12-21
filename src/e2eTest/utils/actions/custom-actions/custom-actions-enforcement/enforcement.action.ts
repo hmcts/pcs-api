@@ -35,6 +35,7 @@ import {
   knownDefendantsDOBInformation,
   suspendedOrder,
   statementOfTruth,
+  checkYourAnswersEnforcement,
   confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
   cannotApplyForWarrantInfo,
   violentAggressiveRisk
@@ -42,7 +43,6 @@ import {
 import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
 import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
 import Axios from "axios";
-import {checkYourAnswersEnforcement} from "@data/page-data-figma/page-data-enforcement-figma";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { actionData } from '../custom-actions-caseManagement/caseManagementUtils.action';
 
@@ -520,12 +520,13 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(claimantDetails);
     await performAction('check', claimantDetails.selectCheckbox);
     await performAction('clickRadioButton', { question: claimantDetails.question, option: claimantDetails.option });
-    if (claimantDetails.option === 'Claimant') {
+    const sotOptions = statementOfTruth('');
+    if (claimantDetails.option === sotOptions.claimantRadioOption) {
       await performAction('check', claimantDetails.option1);
       await performAction('inputText', claimantDetails.label, !claimantDetails.input ? submitCaseApiData.submitCasePayload().claimantName : claimantDetails.input);
       await performAction('inputText', claimantDetails.label1, claimantDetails.input1);
     }
-    if (claimantDetails.option === 'Claimant’s legal representative (as defined by CPR 2.3 (1))') {
+    if (claimantDetails.option === sotOptions.claimantLegalRepresentativeRadioOption) {
       await performAction('check', claimantDetails.option1);
       await performAction('inputText', claimantDetails.label, claimantDetails.input);
       await performAction('inputText', claimantDetails.label1, claimantDetails.input1);

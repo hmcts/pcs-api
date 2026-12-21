@@ -34,12 +34,11 @@ import {
   missedPayments,
   cannotApplyForWarrantInfo,
   checkYourAnswersEnforcement,
+  payTheClaimFeeConfirm,
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import { serviceRequest } from '@data/page-data';
 
-import {payTheClaimFeeConfirm,
-} from '@data/page-data-figma/page-data-enforcement-figma';
 import { chooseAnApplication } from '@data/index.selector.genApps';
 
 let sotWarrant: ReturnType<typeof statementOfTruth>;
