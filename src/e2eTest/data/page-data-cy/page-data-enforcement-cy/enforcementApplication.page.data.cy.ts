@@ -15,7 +15,7 @@ export const enforcementApplication = {
   ifYouChooseParagraphHidden: `If you choose a warrant of possession`,
   warrantFeeValidationLabelHidden: `If you apply for a warrant:`,
   // warrantFeeValidationTextHidden: `it costs £152 to apply`, - enable this line when the fee is displayed in the UI, currently it is hidden in the UI so we are using the below line to avoid test failure
-  warrantFeeValidationTextHidden: `it costs to apply`,
+  warrantFeeValidationTextHidden: `it costs £152 to apply`,
   itsFreeListHidden: `it's free to hire a County Court bailiff`,
   youMayHaveToWaitListHidden: `you may have to wait longer for the eviction (this depends on the court you apply to)`,
   ifyouAskJudgeForAWritParagraphHidden: `If you ask the judge for a writ of possession`,
@@ -27,7 +27,7 @@ export const enforcementApplication = {
   hireAPrivateListHidden: `hire a private High Court Enforcement Officer (bailiff) to carry out the eviction`,
   writFeeValidationLabelHidden: `If you apply for a writ:`,
   // writFeeValidationTextHidden: `it costs £82 to apply`, - enable this line when the fee is displayed in the UI, currently it is hidden in the UI so we are using the below line to avoid test failure
-  writFeeValidationTextHidden: `it costs to apply`,
+  writFeeValidationTextHidden: `it costs £82 to apply`,
   quoteFromBailiffLinkHidden: `you can get a quote from a bailiff to find out how much it will cost`,
   itsUsuallyFasterListHidden: `it’s usually faster (6 to 12 weeks, depending on the court you apply to)`,
   theAdditionalEvidenceParagraphHidden: `The additional evidence you’ll need to apply for a writ`,
