@@ -7,4 +7,6 @@ export const reviewFlagDetails = {
     submitButton: `Submit`,
     previousButton: `Previous`,
     cancelButton: `Cancel`,
+    createFlagsSuccessBanner: `Case #.* has been updated with event: Create case flags`,
+    manageFlagsSuccessBanner: `Case #.* has been updated with event: Manage case flags`,
 };
