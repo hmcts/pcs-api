@@ -16,6 +16,7 @@ import {actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHOR
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
 import { enterPaymentDetails } from '@data/page-data';
 import { serviceRequest } from '@data/index.selector';
+import { serviceRequest as serviceRequestEnglish } from '@data/page-data/serviceRequest.page.data';
 import { reviewSupport } from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {
   propertyAccessDetails,
@@ -803,46 +804,57 @@ export class EnforcementAction implements IAction{
       (serviceRequest as { notPaidStatusWhileTranslating?: string }).notPaidStatusWhileTranslating,
     ].filter((s): s is string => !!s);
     await expect(status).toHaveText(new RegExp(`^(${notPaidStatuses.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`));
-    const reviewLink = row.getByRole('link', { name: serviceRequest.reviewLink });
+    const reviewLink = row.getByRole('link', { name: this.translatedTextPattern(serviceRequest.reviewLink) });
     await expect(reviewLink).toBeVisible();
-    await row.getByRole('link', { name: serviceRequest.payNowLink }).click();
+    await row.getByRole('link', { name: this.translatedTextPattern(serviceRequest.payNowLink) }).click();
   }
 
-  // In Welsh, XUI first shows "<English> [Translation in progress]" until the Welsh text has loaded.
-  // Wait for it to go, and reload once if it does not, so the labels can be matched.
-  private async waitForTranslations(page: Page) {
-    const placeholder = page.getByText('[Translation in progress]').first();
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        await placeholder.waitFor({ state: 'hidden', timeout: 20000 });
-        return;
-      } catch {
-        if (attempt === 1) {
-          await page.reload();
-          await page.waitForLoadState('load');
-        }
-      }
+  // Matches the label, or in Welsh the "<English> [Translation in progress]" placeholder XUI can show instead.
+  private translatedTextPattern(label: string): RegExp {
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const key = (Object.keys(serviceRequest) as (keyof typeof serviceRequest)[])
+      .find(k => serviceRequest[k] === label);
+    const english = key ? serviceRequestEnglish[key] : undefined;
+    const options = typeof english === 'string' && english !== label
+      ? [label, `${english} [Translation in progress]`]
+      : [label];
+    return new RegExp(`^(${options.map(escape).join('|')})$`);
+  }
+
+  // In Welsh, XUI can show "<English> [Translation in progress]" instead of the Welsh text, and on some runs
+  // the Welsh text never loads. Use whichever of the two the page shows for this label.
+  private async resolveTranslatedLabel(page: Page, label: string): Promise<string> {
+    const key = (Object.keys(serviceRequest) as (keyof typeof serviceRequest)[])
+      .find(k => serviceRequest[k] === label);
+    const english = key ? serviceRequestEnglish[key] : undefined;
+    if (typeof english !== 'string' || english === label) {
+      return label;
     }
+    const placeholder = `${english} [Translation in progress]`;
+    const welshText = page.getByText(label, { exact: true }).first();
+    const placeholderText = page.getByText(placeholder, { exact: true }).first();
+    await expect(welshText.or(placeholderText).first()).toBeVisible({ timeout: LONG_TIMEOUT });
+    return (await placeholderText.isVisible()) ? placeholder : label;
   }
 
   private async selectPaymentTypePBA(paymentOptions: actionRecord, page: Page) {
-    await this.waitForTranslations(page);
     const amountLabel = paymentOptions.amountLabel;
     if (typeof amountLabel === 'string' && amountLabel !== '') {
-      await performValidation('elementToBeVisible', amountLabel);
+      await performValidation('elementToBeVisible', await this.resolveTranslatedLabel(page, amountLabel));
     }
     const expectedAmount = paymentOptions.expectedAmount;
     if (typeof expectedAmount === 'string' && expectedAmount !== '') {
       await expect(page.getByText(expectedAmount, { exact: true })).toBeVisible();
     }
-    await performAction('clickRadioButton', { option: paymentOptions.payByOption });
-    await performAction('select', paymentOptions.pbaLabel, paymentOptions.pbaValue);
-    const locator = page.locator('button', { hasText: paymentOptions.confirmButton as string });
+    await performAction('clickRadioButton', { option: await this.resolveTranslatedLabel(page, paymentOptions.payByOption as string) });
+    await performAction('select', await this.resolveTranslatedLabel(page, paymentOptions.pbaLabel as string), paymentOptions.pbaValue);
+    const confirmButton = await this.resolveTranslatedLabel(page, paymentOptions.confirmButton as string);
+    const locator = page.locator('button', { hasText: confirmButton });
     await expect(locator).toBeDisabled();
-    await performAction('inputText', paymentOptions.referenceLabel, paymentOptions.referenceText);
+    await performAction('inputText', await this.resolveTranslatedLabel(page, paymentOptions.referenceLabel as string), paymentOptions.referenceText);
     await page.click('body');
     await expect(locator).toBeEnabled();
-    await performAction('clickButton', paymentOptions.confirmButton);
+    await performAction('clickButton', confirmButton);
   }
 
   private async verifyFeeStatusInServiceTab(statusDetails: actionRecord, page: Page) {

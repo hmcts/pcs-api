@@ -12,6 +12,8 @@ export const serviceRequest = {
   continueButton: `Parhau`,
   confirmPaymentButton: `Cadarnhau’r taliad`,
   notPaidStatus: `Heb dalu`,
+  payNowLink: `Talwch nawr`,
+  reviewLink: `Adolygu`,
   // On a new case the app can show this placeholder until the Welsh translation has loaded
   notPaidStatusWhileTranslating: `Not paid [Translation in progress]`,
 };
