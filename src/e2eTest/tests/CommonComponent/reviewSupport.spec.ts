@@ -5,7 +5,7 @@ import {createCaseApiData, submitCaseApiData} from '@data/api-data';
 import {user} from '@data/page-data';
 import {caseSummary, home, reviewSupport} from '@data/index.selector.commonComponent';
 import {dismissCookieBanner} from '@config/cookie-banner';
-import { clearCookiesAfterSignOutIfWelsh, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import {BrowserContext, Page} from '@playwright/test';
 import { staff } from '@data/user-data/staff.user.data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -95,7 +95,6 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('clickButton', reviewSupport.submitButton);
     await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
 
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', {email: user.hearingCenterAdmin.email, password: user.hearingCenterAdmin.password});
@@ -158,7 +157,6 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('clickButton', reviewSupport.submitButton);
     await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
 
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', {email: user.hearingCenterAdmin.email, password: user.hearingCenterAdmin.password});
@@ -221,7 +219,6 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('clickButton', reviewSupport.submitButton);
     await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
 
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', {email: user.hearingCenterAdmin.email, password: user.hearingCenterAdmin.password});

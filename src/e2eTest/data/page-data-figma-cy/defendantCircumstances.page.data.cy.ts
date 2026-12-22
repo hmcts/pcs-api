@@ -1,0 +1,26 @@
+export const defendantCircumstances = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Amgylchiadau'r diffynnydd`,
+  youCanUseThisSectionMultipleDynamicParagraph: ``,
+  youCanUseThisSectionSingleDynamicParagraph: `Gallwch ddefnyddio'r adran hon i roi unrhyw wybodaeth am amgylchiadau'r diffynnydd.`,
+  youMustGiveDetailsParagraph: `Rhaid i chi roi manylion os yw unrhyw un o'r canlynol yn berthnasol:`,
+  theDefendantList: `mae'r diffynnydd yn cael unrhyw fudd-dal nawdd cymdeithasol`,
+  paymentsList: `gwneir taliadau ar eu rhan yn uniongyrchol i chi, o dan Ddeddf Cyfraniadau a Budd-daliadau Nawdd Cymdeithasol 1992`,
+  isThereAnyInformationMultipleDefendantsCircumstancesDynamicQuestion: ``,
+  isThereAnyInformationSingleDefendantCircumstancesDynamicQuestion: `A oes yna unrhyw wybodaeth sy'n ofynnol i chi ei darparu, neu yr ydych am ei darparu am amgylchiadau'r diffynnydd?`,
+  thisCanBeAnyKnownHintText: ``,
+  yesRadioOption: `Ydw`,
+  noRadioOption: `Nac ydw`,
+  giveDetailsDefendantCircumstancesSingularHiddenTextLabel: `Rhowch fanylion am amgylchiadau'r diffynnydd`,
+  giveDetailsDefendantCircumstancesPluralHiddenTextLabel: ``,
+  giveDetailsDefendantCircumstancesHiddenTextInput: `Defendant circumstances sample test input data`,
+  iWantToSaveThisApplicationAndReturnToItLaterLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  ifYouWantToSaveYourApplicationAndReturnToItLaterHiddenParagraph: ``,
+  chooseContinueHiddenParagraph: ``,
+  onTheNextPageChooseCancelHiddenParagraph: ``,
+  thisWillSaveYourProgressHiddenParagraph: ``,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`
+};
+

@@ -5,48 +5,16 @@ import {getCaseTypeId} from '@utils/common/caseType.utils';
 import {waitForSpinner} from '@utils/common/locator.utils';
 import {performAction, performActions, performValidation} from '@utils/controller';
 import {
-  createCase,
-  addressDetails,
-  housingPossessionClaim,
-  resumeClaimOptions,
-  reasonsForPossession,
   borderPostcode,
-  whatAreYourGroundsForPossession,
   userIneligible,
   whatAreYourGroundsForPossessionWales,
-  addressCheckYourAnswers,
-  checkYourAnswers,
-  resumeClaim,
   user
 } from '@data/page-data';
 import {
-  claimantType,
-  claimType,
-  claimantInformation,
-  defendantDetails,
-  contactPreferences,
-  tenancyLicenceDetails,
-  groundsForPossession,
   introductoryDemotedOrOtherGroundsForPossession,
   groundsForPossessionRentArrears,
-  preactionProtocol,
-  mediationAndSettlement,
-  rentDetails,
   dailyRentAmount,
   noticeDetails,
-  moneyJudgment,
-  defendantCircumstances,
-  claimantCircumstances,
-  alternativesToPossession,
-  provideMoreDetailsOfClaim,
-  checkingNotice,
-  additionalReasonsForPossession,
-  generalApplication,
-  completingYourClaim,
-  rentArrears,
-  claimLanguageUsed,
-  confirm,
-  statementOfTruth,
   uploadAdditionalDocuments,
   demotionOfTenancyOrderReason,
   rentArrearsOrBreachOfTenancyGround,
@@ -55,9 +23,7 @@ import {
   suspensionToBuyDemotionOfTenancyOrderReasons,
   underlesseeMortgageeDetails,
   checkingNoticeWales,
-  addCaseNote,
-  underlesseeMortgageeEntitledToClaimRelief,
-  wantToUploadDocuments,
+  addCaseNote
 } from '@data/page-data-figma';
 import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
 import {checkYourAnswersCaseNote} from '@data/page-data/checkYourAnswersCaseNote.page.data';
@@ -68,14 +34,49 @@ import {formatCaseStateText, formatCurrency, formatDate, formatDateTime, formatU
 import {somethingWentWrong} from "@data/page-data-figma/page-data-legalRepresentative/somethingWentWrong.page.data";
 // Welsh data when RUN_E2E_IN_WELSH=true, English otherwise (pages with no Welsh file stay English).
 import {
+  additionalReasonsForPossession,
+  addressCheckYourAnswers,
+  addressDetails,
+  alternativesToPossession,
   caseSummary,
   checkAndSubmit,
+  checkYourAnswers,
+  checkingNotice,
+  claimLanguageUsed,
+  claimType,
+  claimantCircumstances,
+  claimantInformation,
+  claimantType,
   clientDetails,
+  completingYourClaim,
+  confirm,
+  contactPreferences,
+  createCase,
+  defendantCircumstances,
+  defendantDetails,
+  generalApplication,
+  groundsForPossession,
   home,
+  housingPossessionClaim,
+  mediationAndSettlement,
+  moneyJudgment,
   noc,
-  noticeOfChangeSuccessful
+  noticeOfChangeSuccessful,
+  preactionProtocol,
+  provideMoreDetailsOfClaim,
+  reasonsForPossession,
+  rentArrears,
+  rentDetails,
+  resumeClaim,
+  resumeClaimOptions,
+  statementOfTruth,
+  tenancyLicenceDetails,
+  underlesseeMortgageeEntitledToClaimRelief,
+  wantToUploadDocuments,
+  whatAreYourGroundsForPossession
 } from '@data/index.selector.commonComponent';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { reloadWhileTranslationInProgress, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
 export let caseNumber: string;
 export let claimantsName: string;
@@ -100,7 +101,7 @@ export class CreateCaseAction implements IAction {
       ['selectResumeClaimOption', () => this.selectResumeClaimOption(fieldName)],
       ['extractCaseIdFromAlert', () => this.extractCaseIdFromAlert(page)],
       ['selectClaimantType', () => this.selectClaimantType(fieldName)],
-      ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName)],
+      ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName, page)],
       ['addDefendantDetails', () => this.addDefendantDetails(page, fieldName as actionRecord)],
       ['selectJurisdictionCaseTypeEvent', () => this.selectJurisdictionCaseTypeEvent(page)],
       ['enterTestAddressManually', () => this.enterTestAddressManually(page, fieldName as actionRecord)],
@@ -192,6 +193,7 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectJurisdictionCaseTypeEvent(page: Page) {
+    await reloadWhileTranslationInProgress(page);
     await performActions('Case option selection'
       , ['select', createCase.jurisdictionLabel, createCase.possessionsJurisdiction]
       , ['select', createCase.caseTypeLabel, createCase.caseType.civilPossessions]
@@ -233,15 +235,15 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectResumeClaimOption(caseData: actionData) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: resumeClaimOptions.resumeClaimQuestion, option: caseData });
     await performAction('clickButtonAndVerifyPageNavigation', resumeClaimOptions.continue, claimantInformation.mainHeader);
   }
 
   private async selectClaimantType(caseData: actionData) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: claimantType.whoIsTheClaimantQuestion, option: caseData });
     if (caseData === claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption || caseData === claimantType.walesCommunityLandlordDynamicRadioOption) {
       await performAction('clickButtonAndVerifyPageNavigation', claimantType.continueButton, claimType.mainHeader);
@@ -252,8 +254,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectClaimType(caseData: actionData) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: claimType.isThisAClaimAgainstQuestion, option: caseData });
     if (caseData === claimType.yesRadioOption) {
       await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, userIneligible.mainHeader);
@@ -270,8 +272,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectGroundsForPossession(possessionGrounds: actionRecord) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     let groundsForPossessionQuestion = groundsForPossession.areYouClaimingPossessionQuestion;
     if (possessionGrounds.rentArrears == groundsForPossession.noRadioOption) {
       groundsForPossessionQuestion = introductoryDemotedOrOtherGroundsForPossession.doYouHaveGroundsForPossessionQuestion;
@@ -289,8 +291,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectPreActionProtocol(caseData: actionData) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: preactionProtocol.haveYouFollowedThePreactionQuestion, option: caseData });
     if (caseData === 'No' && addressInfo.townCity !== addressDetails.walesTownOrCityTextInput) {
       await performAction('inputText', preactionProtocol.explainWhyYouHaveNoFollowedHiddenTextLabel, preactionProtocol.explainWhyYouHaveNoFollowedHiddenTextInput);
@@ -299,8 +301,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectNoticeOfYourIntention(caseData: actionRecord) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: caseData.question, option: caseData.option });
     if (caseData.option === checkingNotice.yesRadioOption && caseData.typeOfNotice) {
       await performAction('inputText', checkingNotice.typeOfNoticeHiddenTextLabel, checkingNotice.typeOfNoticeHiddenTextInput);
@@ -314,8 +316,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectClaimantName(page: Page, caseData: actionData) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: claimantInformation.IsCorrectClaimantNameQuestion, option: caseData });
     if (caseData == claimantInformation.noRadioOption) {
       await performAction('inputText', claimantInformation.whatIsCorrectClaimantNameHiddenQuestion, claimantInformation.ClaimantNameTextInput);
@@ -325,8 +327,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectContactPreferences(preferences: actionRecord) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     const prefData = preferences as {
       notifications: string;
       correspondenceAddress: string;
@@ -364,8 +366,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async addDefendantDetails(page: Page, defendantData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
       question: defendantDetails.doYouKnowTheDefendantsNameQuestion,
       option: defendantData.nameOption,
@@ -441,16 +443,16 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectRentArrearsPossessionGround(rentArrearsPossession: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('check', {question: groundsForPossessionRentArrears.whatAreYourGroundsForPossessionQuestion, option: rentArrearsPossession.rentArrears});
     await performAction('clickRadioButton', {question: groundsForPossessionRentArrears.doYouHaveAnyOtherAdditionalDynamicQuestion, option: rentArrearsPossession.otherGrounds});
     await performAction('clickButton', groundsForPossessionRentArrears.continueButton);
   }
 
   private async selectTenancyOrLicenceDetails(tenancyData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: tenancyLicenceDetails.whatTypeOfTenancyOrQuestion, option: tenancyData.tenancyOrLicenceType});
     if (tenancyData.tenancyOrLicenceType === tenancyLicenceDetails.otherRadioOption) {
       await performAction('inputText', tenancyLicenceDetails.giveDetailsOfTheTypeHiddenTextLabel, tenancyLicenceDetails.detailsOfLicenceTextInput);
@@ -473,8 +475,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectYourPossessionGrounds(possessionGrounds: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     if (!possessionGrounds) {
       await performAction('clickButton', whatAreYourGroundsForPossession.continueButton);
       return;
@@ -512,8 +514,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectRentArrearsOrBreachOfTenancy(grounds: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     const rentArrearsOrBreachOfTenancyGrounds = grounds as {
       rentArrearsOrBreach: string[];
     }
@@ -522,8 +524,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async enterReasonForPossession(reasons: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     if (!Array.isArray(reasons)) {
       throw new Error(`EnterReasonForPossession expected an array, but received ${typeof reasons}`);
     }
@@ -538,8 +540,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectMediationAndSettlement(mediationSettlement: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
       question: mediationAndSettlement.haveYouAttemptedMediationWithQuestion,
       option: mediationSettlement.attemptedMediationWithDefendantsOption
@@ -552,8 +554,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectNoticeDetails(noticeData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: noticeDetails.howDidYouServeTheQuestion, option: noticeData.howDidYouServeNotice});
     if (noticeData.explanationLabel && noticeData.explanation) {
       await performAction('inputText', noticeData.explanationLabel, noticeData.explanation);
@@ -583,8 +585,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectNoticeDetailsWales(noticeData: actionRecord) {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performAction('clickRadioButton', { question: noticeData.question, option: noticeData.haveYouServedNoticeToQuestion });
     if (noticeData.haveYouServedNoticeToQuestion === checkingNoticeWales.noRadioOption) {
       await performValidation('text', { "text": checkingNoticeWales.ifThisIsAPossessionParagraph, "elementType": "paragraph" });
@@ -600,8 +602,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async provideRentDetails(rentFrequency: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('inputText', rentDetails.howMuchIsTheRentQuestion, rentFrequency.rentAmount);
     await performAction('clickRadioButton', {question: rentDetails.howFrequentlyShouldRentBePaidQuestion, option: rentFrequency.rentFrequencyOption});
     if(rentFrequency.rentFrequencyOption == rentDetails.otherRadioOption){
@@ -612,8 +614,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectDailyRentAmount(dailyRentAmountData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performValidation('text', {
       text: dailyRentAmount.basedOnYourPreviousAnswersParagraph + `${dailyRentAmountData.calculateRentAmount}`,
       elementType: 'paragraph'
@@ -626,8 +628,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectClaimantCircumstances(claimantCircumstance: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     const nameClaimant = claimantsName.substring(claimantsName.length - 1) == 's' ? `${claimantsName}’` : `${claimantsName}’s`;
     await performAction('clickRadioButton', {
       question: claimantCircumstances.isThereAnyInfoDynamicQuestion.replace("claimant", nameClaimant),
@@ -645,8 +647,8 @@ export class CreateCaseAction implements IAction {
   ) {
     const hasAdditionalDefendants = defendantDetails.additionalDefendants === true;
 
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
 
     const config = hasAdditionalDefendants
       ? {question: defendantCircumstances.isThereAnyInformationMultipleDefendantsCircumstancesDynamicQuestion,
@@ -668,8 +670,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async provideDetailsOfRentArrears(rentArrearsData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('uploadFile', rentArrearsData.files);
     await performAction('inputText', rentArrears.totalRentArrearsTextLabel, rentArrearsData.rentArrearsAmountOnStatement);
     await performAction('clickRadioButton', {
@@ -684,15 +686,15 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectMoneyJudgment(option: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: moneyJudgment.doYouWantTheCourtQuestion, option: option});
     await performAction('clickButton', moneyJudgment.continueButton);
   }
 
   private async selectAlternativesToPossession(alternatives: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     if(alternatives){
       await performAction('check', {question: alternatives.question, option: alternatives.option});
     }
@@ -700,8 +702,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectHousingAct(housingAct: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     if(Array.isArray(housingAct)) {
       for (const act of housingAct) {
         await performAction('clickRadioButton', {question: act.question, option: act.option});
@@ -711,8 +713,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectStatementOfExpressTerms(option: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
       question: statementOfExpressTerms.haveYouServedStatementQuestion,
       option: option
@@ -724,37 +726,37 @@ export class CreateCaseAction implements IAction {
   }
 
   private async enterReasonForDemotionOrder(reason: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('inputText', reason, demotionOfTenancyOrderReason.whyAreYouRequestingDemotionOrderInputText);
     await performAction('clickButton', demotionOfTenancyOrderReason.continueButton);
   }
 
   private async enterReasonForSuspensionOrder(reason: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('inputText', reason, suspensionOfRightToBuyOrderReason.whyAreYouRequestingSuspensionOrderInputText);
     await performAction('clickButton', suspensionOfRightToBuyOrderReason.continueButton);
   }
 
   private async enterReasonForSuspensionAndDemotionOrder(reason: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('inputText', reason.suspension, suspensionOfRightToBuyOrderReason.whyAreYouRequestingSuspensionOrderInputText);
     await performAction('inputText', reason.demotion, demotionOfTenancyOrderReason.whyAreYouRequestingDemotionOrderInputText);
     await performAction('clickButton', suspensionToBuyDemotionOfTenancyOrderReasons.continueButton);
   }
 
   private async selectApplications(option: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: generalApplication.areYouPlanningToMakeQuestion, option: option});
     await performAction('clickButton', generalApplication.continueButton);
   }
 
   private async wantToUploadDocuments(documentsData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
       question: documentsData.question,
       option: documentsData.option
@@ -763,8 +765,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async uploadAdditionalDocs(documentsData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('removeFile');
     if (Array.isArray(documentsData.documents)) {
       for (let fileIndex = 0; fileIndex < documentsData.documents.length; fileIndex++) {
@@ -780,22 +782,22 @@ export class CreateCaseAction implements IAction {
   }
 
   private async completingYourClaim(option: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: completingYourClaim.whatWouldYouLikeToDoNextQuestion, option: option});
     await performAction('clickButton', completingYourClaim.continueButton);
   }
 
   private async selectLanguageUsed(languageDetails: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: languageDetails.question, option: languageDetails.option});
     await performAction('clickButton', claimLanguageUsed.continueButton);
   }
 
   private async claimSaved() {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
-    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ` + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     await performValidation('mainHeader', confirm.makeAClaimDynamicHeader);
     await performValidation('text', { elementType: 'span', text: confirm.claimSavedDynamicLabel });
     await performValidation('text', { elementType: 'paragraph', text: confirm.aDraftOfYourClaimDynamicParagraph });
@@ -807,8 +809,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async payClaimFee(params?: { clickLink?: boolean }) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performValidation('mainHeader',confirm.makeAClaimDynamicHeader);
     await performValidation('text', {elementType: 'subHeader', text: confirm.makeAPaymentDynamicSubHeader});
     await performValidation('text', {elementType: 'span', text: confirm.pay415ClaimFeeDynamicParagraph});
@@ -839,8 +841,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async provideMoreDetailsOfClaim(page: Page) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await expect(async () => {
         await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Next%20steps`);
       }).toPass({
@@ -850,8 +852,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectAdditionalReasonsForPossession(reasons: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: additionalReasonsForPossession.isThereAnyOtherInformationQuestion, option: reasons});
     if(reasons == additionalReasonsForPossession.yesRadioOption){
       await performAction('inputText', additionalReasonsForPossession.additionalReasonsForPossessionHiddenTextLabel, additionalReasonsForPossession.additionalReasonsForPossessionHiddenTextInput);
@@ -860,8 +862,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectUnderlesseeOrMortgageeEntitledToClaim(underlesseeOrMortgageeData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
       question: underlesseeOrMortgageeData.question,
       option: underlesseeOrMortgageeData.option
@@ -870,8 +872,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectUnderlesseeMortgageeDetails(page: Page, underlesseeOrMortgageeDetail: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} `+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
       question: underlesseeMortgageeDetails.doYouKnowTheNameQuestion,
       option: underlesseeOrMortgageeDetail.nameOption
@@ -929,10 +931,10 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectStatementOfTruth(claimantDetails: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} `+caseNumber});
     await performValidation('text', {
       elementType: 'paragraph',
-      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+      text: `${caseSummary.propertyAddressLabel} ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     });
     await performAction('clickRadioButton', {
       question: statementOfTruth.completedByLabel,
@@ -952,17 +954,18 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', statementOfTruth.continueButton);
   }
 
-  private async reloginAndFindTheCase(userInfo: actionData) {
+  private async reloginAndFindTheCase(userInfo: actionData, page: Page) {
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', userInfo);
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${caseNumber.replace(/-/g, '')}#Next%20steps`);
     //Skipping Find Case search as per the decision taken on https://tools.hmcts.net/jira/browse/HDPI-3317
     //await performAction('searchCaseFromFindCase', caseNumber);
   }
 
   private async addCaseNotes(page: Page, caseNote: actionRecord){
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
-    await performValidation('text', {elementType: 'paragraph', text: `Property address: ${addressInfoCaseTab.buildingStreet}, ${addressInfoCaseTab.townCity}, ${addressInfoCaseTab.engOrWalPostcode}`});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.caseNumberLabel} ` + caseInfo.fid});
+    await performValidation('text', {elementType: 'paragraph', text: `${caseSummary.propertyAddressLabel} ${addressInfoCaseTab.buildingStreet}, ${addressInfoCaseTab.townCity}, ${addressInfoCaseTab.engOrWalPostcode}`});
     await performAction('inputText', caseNote.label, caseNote.input);
     const checkYourAnswers = page.locator('h2', { hasText: checkYourAnswersCaseNote.header }).first();
     let attempt = 0;
@@ -2058,7 +2061,7 @@ export class CreateCaseAction implements IAction {
     });
     await performValidation('mainHeader', addressCheckYourAnswers.mainHeader)
     await performAction('submitAddressCheckYourAnswers');
-    await performValidation('bannerAlert', 'Case #.* has been created.');
+    await performValidation('bannerAlert', addressCheckYourAnswers.caseCreatedBanner);
     await performAction('extractCaseIdFromAlert');
     await performAction('provideMoreDetailsOfClaim');
     await performAction('selectClaimantName', claimantInformation.yesRadioOption);
@@ -2117,7 +2120,7 @@ export class CreateCaseAction implements IAction {
       option: checkingNotice.noRadioOption
     });
     await performValidation('mainHeader', rentDetails.mainHeader);
-    await performAction('provideRentDetails', { rentFrequencyOption: 'Weekly', rentAmount: '800' });
+    await performAction('provideRentDetails', { rentFrequencyOption: rentDetails.weeklyRadioOption, rentAmount: '800' });
     await performValidation('mainHeader', rentArrears.mainHeader);
     await performAction('provideDetailsOfRentArrears', {
       files: ['rentArrears.pdf'],
@@ -2164,7 +2167,7 @@ export class CreateCaseAction implements IAction {
     });
     await performAction('clickButton', checkYourAnswers.submitClaim);
     await performAction('payClaimFee');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Make a claim');
+    await performValidation('bannerAlert', checkYourAnswers.makeAClaimSuccessBanner);
 
   }
   private async checkFolderCount(page: Page) {

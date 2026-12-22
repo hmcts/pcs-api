@@ -1,0 +1,21 @@
+export const rentDetails = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Manylion rhent`,
+  howMuchIsTheRentQuestion: `Faint yw'r rhent?`,
+  howFrequentlyShouldRentBePaidQuestion: `Sut caiff y rhent ei gyfrifo?`,
+  weeklyRadioOption: `Pob wythnos`,
+  fortnightlyRadioOption: `Pob pythefnos`,
+  monthlyRadioOption: `Pob mis`,
+  otherRadioOption: `Arall`,
+  enterFrequencyHiddenTextLabel: ``,
+  enterFrequencyHiddenTextInput: `fortnightly`,
+  enterTheAmountPerDayHiddenTextLabel: ``,
+  iWantToSaveThisApplicationAndReturnToItLaterLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  ifYouWantToSaveYourApplicationAndReturnToItLaterHiddenParagraph: ``,
+  chooseContinueHiddenParagraph: ``,
+  onTheNextPageChooseCancelHiddenParagraph: ``,
+  thisWillSaveYourProgressHiddenParagraph: ``,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`
+};

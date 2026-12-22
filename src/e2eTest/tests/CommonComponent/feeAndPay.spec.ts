@@ -23,7 +23,7 @@ import {
 import {BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';
-import { clearCookiesAfterSignOutIfWelsh, reloadAfterSessionClearIfWelsh, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
+import { reloadAfterSessionClearIfWelsh, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 const CALLBACK_TIMEOUT = 5 * 60 * 1000;
@@ -248,7 +248,6 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
     //The Refund button is enabled only when the payment is at least 6 days old.
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
@@ -259,7 +258,6 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     await performAction('requestRemission');
     await performValidation('mainHeader', serviceRequest.refundSubmittedHeader);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.approverEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
     await switchToWelshIfEnabled(page);
@@ -282,7 +280,6 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
     //The Refund button is enabled only when the payment is at least 6 days old.
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
@@ -293,7 +290,6 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     await performAction('requestRefund');
     await performValidation('mainHeader', serviceRequest.refundSubmittedHeader);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.approverEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
     await switchToWelshIfEnabled(page);
@@ -316,7 +312,6 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
     //The Refund button is enabled only when the payment is at least 6 days old.
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
@@ -327,7 +322,6 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     await performAction('requestRefund');
     await performValidation('mainHeader', serviceRequest.refundSubmittedHeader);
     await performAction('signOut');
-    await clearCookiesAfterSignOutIfWelsh(page);
     await performAction('login', { email: refundAndRemission.approverEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
     await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
