@@ -4,7 +4,7 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { home } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import { Page, BrowserContext } from '@playwright/test';
 import { users } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';

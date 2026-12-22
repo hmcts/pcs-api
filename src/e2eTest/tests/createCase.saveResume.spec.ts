@@ -15,7 +15,9 @@ import {
   resumeClaimOptions,
   user,
   whatAreYourGroundsForPossession,
-  home,
+  home
+} from '@data/page-data';
+import {
   claimantType,
   claimType,
   claimantInformation,

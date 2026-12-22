@@ -1,7 +1,7 @@
 import {expect, Page} from '@playwright/test';
 import {IAction} from '@utils/interfaces/action.interface';
 import {performAction} from '@utils/controller';
-import {home} from '@data/page-data-figma/home.page.data';
+import {home} from '@data/page-data/home.page.data';
 import {LONG_TIMEOUT, SHORT_TIMEOUT} from '../../../playwright.config';
 
 export class signOutAction implements IAction {

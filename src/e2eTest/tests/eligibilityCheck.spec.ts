@@ -5,7 +5,9 @@ import {
   borderPostcode,
   propertyIneligible,
   userIneligible,
-  home,
+  home
+} from '@data/page-data';
+import {
   claimantInformation,
   claimantType,
   claimType,

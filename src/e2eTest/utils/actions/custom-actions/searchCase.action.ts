@@ -1,7 +1,7 @@
 import { Page } from '@playwright/test';
 import { performAction } from '../../controller';
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
-import { caseList, home } from '@data/page-data-figma';
+import { caseList, home } from '@data/page-data';
 import { waitForPageRedirectionTimeout } from 'playwright.config';
 import {caseInfo} from "@utils/actions/custom-actions/createCaseAPI.action";
 

@@ -36,7 +36,7 @@ import {
   checkYourAnswersEnforcement,
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
-import { serviceRequest } from '@data/page-data-figma';
+import { serviceRequest } from '@data/page-data';
 
 import {payTheClaimFeeConfirm,
 } from '@data/page-data-figma/page-data-enforcement-figma';

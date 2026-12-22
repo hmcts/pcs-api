@@ -2,11 +2,11 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data-figma';
+import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
 import {
-  hCEOfficerDetails,
+  yourHCEO,
   theNICEWillChoose
-} from '@data/page-data-figma/page-data-enforcement-figma';
+} from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
@@ -176,16 +176,16 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('selectHaveHiredHCEO', {
           question: confirmHCEOfficer.haveYouHiredHCEOQuestion,
           option: confirmHCEOfficer.yesRadioOption,
-          nextPage: hCEOfficerDetails.mainHeader
+          nextPage: yourHCEO.mainHeader
         });
       });
 
       await test.step(`Then the user provide name of HCEO`, async () => {
-        await performValidation('mainHeader', hCEOfficerDetails.mainHeader);
-        await performAction('errorValidationYourHCEOPage', hCEOfficerDetails.errorValidation);
+        await performValidation('mainHeader', yourHCEO.mainHeader);
+        await performAction('errorValidationYourHCEOPage', yourHCEO.errorValidation);
         await performAction('nameYourHCEO', {
-          label: hCEOfficerDetails.nameOfYourHCEOTextLabel,
-          input: hCEOfficerDetails.nameOfYourHCEOTextInput,
+          label: yourHCEO.nameOfYourHCEOTextLabel,
+          input: yourHCEO.nameOfYourHCEOTextInput,
           nextPage: languageUsed.mainHeader
         });
       });

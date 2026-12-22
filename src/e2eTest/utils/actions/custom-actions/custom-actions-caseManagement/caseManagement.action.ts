@@ -6,7 +6,7 @@ import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { performAction, performValidation } from '@utils/controller-caseManagement';
 import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT, actionRetries, waitForPageRedirectionTimeout } from 'playwright.config';
-import { caseSummary, home } from '@data/page-data-figma';
+import { caseSummary, home } from '@data/page-data';
 import { formatDateTimeNonBST, generateRandomString } from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
 import {

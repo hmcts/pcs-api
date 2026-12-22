@@ -1,7 +1,7 @@
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
 import test, { BrowserContext, expect, Page } from '@playwright/test';
-import { caseSummary } from '@data/page-data-figma/caseSummary.page.data';
+import { caseSummary } from '@data/page-data/caseSummary.page.data';
 import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { allPartyDetails, caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
@@ -17,7 +17,7 @@ import {
 } from "@data/page-data-figma/page-data-legalRepresentative/checkYourAnswersUploadAdditionalDocs.page.data";
 import { FieldsStore } from '@utils/actions/custom-actions/recordAnsweredFields.action';
 import { getFormattedDate } from '@utils/common/string.utils';
-import { home } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 

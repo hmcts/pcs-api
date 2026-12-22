@@ -8,8 +8,8 @@ import {
   noResultFound,
   searchResults,
   whyDoYouNeedToAccessThisCase,
-  home,
 } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import { LONG_TIMEOUT, SHORT_TIMEOUT } from 'playwright.config';
 import { completeJudgeBooking } from '@utils/common/judgeBooking.utils';
 import { waitForInteractive } from '@utils/common/locator.utils';

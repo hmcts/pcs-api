@@ -2,9 +2,10 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import { allPartyDetails, caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { expect, test } from '@utils/test-fixtures';
 import { createCaseApiData, paymentApiData, submitCaseApiData } from '@data/api-data';
+import { caseSummary, user } from '@data/page-data';
+import { staffUsers } from '@data/user-data/staff.user.data';
+import { judicial, judicialUsers } from '@data/user-data/judicial.user.data';
 import {
-  caseSummary,
-  user,
   addCommentsForFlag,
   manageCaseFlags,
   reviewFlagDetails,
@@ -16,10 +17,8 @@ import {
   confirmStatusForFlag,
   whyDoYouNeedToAccessThisCase,
   challengedCaseDetails,
-  challengedAccessSuccess,
+  challengedAccessSuccess
 } from '@data/page-data-figma';
-import { staffUsers } from '@data/user-data/staff.user.data';
-import { judicial, judicialUsers } from '@data/user-data/judicial.user.data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { BrowserContext, Page } from '@playwright/test';
 import { logUserTestResultsAndAssert, recordUserTestFailure, UserTestResult } from '@utils/common/userTestResults.utils';

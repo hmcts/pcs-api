@@ -1,7 +1,7 @@
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
 import test, { BrowserContext, expect, Page } from '@playwright/test';
-import { caseSummary } from '@data/page-data-figma/caseSummary.page.data';
+import { caseSummary } from '@data/page-data/caseSummary.page.data';
 import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { allPartyDetails, caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
@@ -19,7 +19,7 @@ import {
 import { FieldsStore } from '@utils/actions/custom-actions/recordAnsweredFields.action';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { getFormattedDate } from '@utils/common/string.utils';
-import { home } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import {
   confirmIfTheseDocumentsRelateToCounterClaim
 } from "@data/page-data-figma/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";

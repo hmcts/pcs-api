@@ -24,7 +24,7 @@ import { caseInfo } from '../createCaseAPI.action';
 import { createCaseApiData, GEN_APP_DRAFT_ORDER_WORDING } from '@data/api-data';
 import {performActions} from "@utils/controller";
 import { SHORT_TIMEOUT } from '../../../../playwright.config';
-import {caseSummary, home} from "@data/page-data-figma";
+import {caseSummary, home} from "@data/page-data";
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../../playwright.config";
 

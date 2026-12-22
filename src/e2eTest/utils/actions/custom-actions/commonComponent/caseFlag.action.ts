@@ -2,7 +2,7 @@ import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { Page } from '@playwright/test';
 import { performAction, performValidation } from '@utils/controller';
 import { expect } from "@utils/test-fixtures";
-import { caseSummary, caseList } from "@data/page-data-figma";
+import { caseSummary, caseList } from "@data/page-data";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import {
   specialMeasureForFlag,

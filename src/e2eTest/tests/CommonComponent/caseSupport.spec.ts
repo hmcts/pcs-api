@@ -2,7 +2,7 @@ import {initializeExecutor, performAction, performValidation} from '@utils/contr
 import {allPartyDetails, caseNumber} from '@utils/actions/custom-actions/createCase.action';
 import {test} from '@utils/test-fixtures';
 import {createCaseApiData, submitCaseApiData} from '@data/api-data';
-import {caseSummary, home, user} from '@data/page-data-figma';
+import {caseSummary, home, user} from '@data/page-data';
 import {reviewSupport} from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {dismissCookieBanner} from '@config/cookie-banner';
 import {BrowserContext, Page} from '@playwright/test';

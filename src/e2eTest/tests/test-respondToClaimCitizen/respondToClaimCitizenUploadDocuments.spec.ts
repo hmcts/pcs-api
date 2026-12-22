@@ -6,7 +6,7 @@ import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { user } from '@data/user-data';
-import { home } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import { respondPossessionClaimCitizenApiData } from '@data/api-data/respondPossessionClaimCitizen.api.data';
 
 test.use({ storageState: undefined });

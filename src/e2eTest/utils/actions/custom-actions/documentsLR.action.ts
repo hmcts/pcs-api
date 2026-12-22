@@ -12,7 +12,7 @@ import { IAction, actionRecord } from '../../interfaces';
 import {uploadAdditionalDocumentsInformation} from "@data/page-data-figma/page-data-legalRepresentative";
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../playwright.config";
-import {home} from "@data/page-data-figma";
+import {home} from "@data/page-data";
 import {caseInfo} from "@utils/actions/custom-actions/createCaseAPI.action";
 import {createCaseApiData} from "@data/api-data";
 import {compareMaps} from "@utils/common/compareMaps.util";

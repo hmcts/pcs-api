@@ -6,11 +6,11 @@ import {
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
-import { caseSummary, user } from '@data/page-data-figma';
-import { beforeYouStart } from '@data/page-data-figma/beforeYouStart.page.data';
-import { selectCasesToLink } from '@data/page-data-figma/selectCasesToLink.page.data';
-import { selectCasesToUnLink } from '@data/page-data-figma/selectCasesToUnLink.page.data';
-import { checkYourAnswersCaseLinking } from '@data/page-data-figma/checkYourAnswersCaseLinking.page.data';
+import { caseSummary, user } from '@data/page-data';
+import { beforeYouStart } from '@data/page-data/beforeYouStart.page.data';
+import { selectCasesToLink } from '@data/page-data/selectCaseToLink.page.data';
+import { selectCasesToUnLink } from '@data/page-data/selectCasesToUnLink.page.data';
+import { checkYourAnswersCaseLinking } from '@data/page-data/checkYourAnswersCaseLinking.page.data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { staff } from '@data/user-data/staff.user.data';
 import { judicial } from '@data/user-data/judicial.user.data';
