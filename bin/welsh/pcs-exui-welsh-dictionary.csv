@@ -8153,3 +8153,228 @@ atebion fel y gallwch ddychwelyd atynt nes ymlaen.</p>
         anfonwch y ffurflen wedi’i llenwi i’r llys
     </li>
 </ul>"
+Police visits to the property,Ymweliadau gan yr heddlu i’r eiddo
+Their history of police visits to the property,Eu hanes o ymweliadau gan yr heddlu i’r eiddo
+Why did the police visit the property?,Pam wnaeth yr heddlu ymweld â’r eiddo?
+Is the defendant in a Breathing Space moratorium?,A yw'r diffynnydd mewn moratoriwm Lle i Anadlu?
+Missed payments,Taliadau a fethwyd
+"<h3 class=""govuk-heading-s"">Check the name and address for the eviction</h3>","<h3 class=""govuk-heading-s"">Gwiriwch yr enw a’r cyfeiriad ar gyfer y troi allan</h3>"
+"<p class=""govuk-body govuk-!-font-weight-bold"">Defendants</p>","<p class=""govuk-body govuk-!-font-weight-bold"">Diffynyddion</p>"
+"<p class=""govuk-body govuk-!-font-weight-bold"">Address</p>","<p class=""govuk-body govuk-!-font-weight-bold"">Cyfeiriad</p>"
+"<div class=""govuk-!-margin-bottom-2"">Person(s) unknown</div>","<div class=""govuk-!-margin-bottom-2"">Unigolyn/Unigolion anhysbys</div>"
+Have you hired a High Court Enforcement Officer?,A ydych wedi llogi swyddog gorfodi yr Uchel Lys?
+Confirm if you have already hired a High Court Enforcement Officer,Cadarnhewch a ydych eisoes wedi llogi swyddog gorfodi yr Uchel Lys
+"<details class=""govuk-details"">
+ <summary class=""govuk-details__summary"">
+ <span class=""govuk-details__summary-text"">
+ I do not know if I need to hire a High Court Enforcement Officer
+ </span>
+ </summary>
+ <div class=""govuk-details__text"">
+ <p class=""govuk-body"">A High Court Enforcement Officer (HCEO) is a type of bailiff. If your
+ application for a writ is successful, a High Court Enforcement Officer will carry out the
+ eviction.
+ </p>
+ <p class=""govuk-body"">You can either choose your own HCEO, or we will choose one for you.
+ The cost is the same, but if you have not chosen one then you will need to send a copy of
+ your writ to the National Enforcement Office (we’ll send you an email explaining where to
+ send it to).
+ </p>
+ <p class=""govuk-body govuk-!-font-weight-bold"">If you want to choose your own High Court
+ Enforcement Officer
+ </p>
+ <p class=""govuk-body"">It usually costs around £1000.00 to hire a High Court Enforcement
+ Officer to do an eviction.
+ </p>
+ <p class=""govuk-body govuk-!-margin-bottom-1"">You may need to pay additional fees for things
+ like:</p>
+ <ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">hiring a dog handler (if you are trying to evict someone
+ who owns an aggressive dog)
+ </li>
+ <li class=""govuk-!-font-size-19 govuk-!-padding-bottom-1"">hiring a locksmith to secure the
+ property
+ </li>
+ </ul>
+ <p class=""govuk-body govuk-!-margin-bottom-1"">You can either:
+ </p>
+ <ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://certificatedbailiffs.justice.gov.uk/searchPublic.do?search""
+ rel=""noreferrer noopener"" target=""_blank"" class=""govuk-link"">search for a High Court
+ Enforcement Officer using your postcode</a>
+ </li>
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://www.hceoa.org.uk/choosing-a-hceo""
+ rel=""noreferrer noopener"" target=""_blank"" class=""govuk-link"">check the full list of High
+ Court Enforcement Officers</a> and choose one in your area
+ </li>
+ <li class=""govuk-!-font-size-19 govuk-!-padding-bottom-1"">search for an HCEO using a
+ search engine
+ </li>
+ </ul>
+ <p class=""govuk-body"">We’ll ask you to provide the name of your High Court Enforcement
+ Officer on the next page.
+ </p>
+ </div>
+</details>","<details class=""govuk-details"">
+    <summary class=""govuk-details__summary"">
+        <span class=""govuk-details__summary-text"">
+           Nid wyf yn gwybod os wyf angen llogi swyddog gorfodi yr Uchel Lys
+        </span>
+    </summary>
+    <div class=""govuk-details__text"">
+        <p class=""govuk-body"">Mae swyddog gorfodi yr Uchel Lys (HCEO) yn fath o feili. Os bydd
+        eich cais am writ yn llwyddiannus, bydd swyddog gorfodi yr Uchel Lys yn gweithredu'r
+        troi allan.
+        </p>
+        <p class=""govuk-body"">Gallwch naill ai ddewis eich HCEO eich hun, neu mi wnawn ni ddewis un i chi.
+        Mae'r gost yr un fath, ond os nad ydych wedi dewis un yna bydd angen i chi anfon copi o'ch
+        writ at y Swyddog Gorfodi Cenedlaethol (byddwn yn anfon e-bost atoch yn egluro ble i'w
+        hanfon).
+        </p>
+        <p class=""govuk-body govuk-!-font-weight-bold"">Os ydych eisiau dewis eich swyddog gorfodi
+         Uchel Lys eich hun
+        </p>
+        <p class=""govuk-body"">Fel arfer, mae'n costio tua £1000.00 i logi swyddog gorfodi Uchel Lys
+         i weithredu troi allan.
+        </p>
+        <p class=""govuk-body govuk-!-margin-bottom-1"">Mae'n bosib y bydd angen i chi dalu ffioedd ychwanegol ar gyfer pethau
+      fel:</p>
+        <ul class=""govuk-list govuk-list--bullet"">
+          <li class=""govuk-!-font-size-19"">llogi triniwr cŵn (os ydych yn ceisio troi rhywun allan
+           sy'n berchen ar gi ymosodol)
+          </li>
+          <li class=""govuk-!-font-size-19 govuk-!-padding-bottom-1"">llogi saer cloeau i ddiogelu'r
+           eiddo
+          </li>
+        </ul>
+        <p class=""govuk-body govuk-!-margin-bottom-1"">Gallwch naill ai:
+        </p>
+        <ul class=""govuk-list govuk-list--bullet"">
+          <li class=""govuk-!-font-size-19"">
+           <a href=""https://certificatedbailiffs.justice.gov.uk/searchPublic.do?search""
+           rel=""noreferrer noopener"" target=""_blank"" class=""govuk-link"">chwilio am
+           swyddog gorfodi Uchel Lys yn defnyddio eich cod post</a>
+          </li>
+          <li class=""govuk-!-font-size-19"">
+           <a href=""https://www.hceoa.org.uk/choosing-a-hceo""
+           rel=""noreferrer noopener"" target=""_blank"" class=""govuk-link"">gwirio'r rhestr lawn o
+           swyddogion gorfodi yr Uchel Lys</a> a dewis un yn eich ardal
+          </li>
+          <li class=""govuk-!-font-size-19 govuk-!-padding-bottom-1"">chwilio am HCEO yn defnyddio
+           peiriant chwilio
+          </li>
+        </ul>
+        <p class=""govuk-body"">Byddwn yn gofyn i chi roi enw eich swyddog gorfodi yr Uchel Lys
+        ar y dudalen nesaf.
+        </p>
+    </div>
+</details>
+"
+Name of your High Court Enforcement Officer,Enw eich Swyddog Gorfodi yr Uchel Lys
+Your High Court Enforcement Officer,Eich Swyddog Gorfodi yr Uchel Lys
+The National Information Centre for Enforcement will choose a High Court Enforcement Officer for you,Bydd y Ganolfan Wybodaeth Genedlaethol ar Orfodi yn dewis Swyddog Gorfodi yr Uchel Lys i chi
+"<p class=""govuk-body govuk-!-margin-bottom-1"">If your application for a writ is
+successful:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">we’ll ask you to send a sealed copy of the writ to
+ the
+ National Information Centre for Enforcement (NICE)
+ </li>
+ <li class=""govuk-!-font-size-19"">NICE will choose a High Court Enforcement Officer
+ (HCEO)
+ for you
+ </li>
+</ul>
+<p class=""govuk-body govuk-!-margin-bottom-1"">NICE will then contact you to tell you:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">the name of your High Court Enforcement Officer
+ </li>
+ <li class=""govuk-!-font-size-19"">how to contact them, if you have any questions about
+ the
+ eviction
+ </li>
+</ul>","<p class=""govuk-body govuk-!-margin-bottom-1"">Os yw eich cais am writ yn
+llwyddiannus:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">byddwn yn gofyn i chi anfon copi wedi'i selio o'r writ
+ i'r
+ Ganolfan Wybodaeth Genedlaethol ar Orfodi (NICE)
+ </li>
+ <li class=""govuk-!-font-size-19"">Bydd NICE yn dewis swyddog gorfodi yr Uchel Lys
+ (HCEO)
+ i chi
+ </li>
+</ul>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Yna bydd NICE yn cysylltu â chi i ddweud wrthych:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">enw'ch swyddog gorfodi yr Uchel Lys
+ </li>
+ <li class=""govuk-!-font-size-19"">sut i gysylltu â nhw, os oes gennych unrhyw gwestiynau am
+ y
+ troi allan
+ </li>
+</ul>"
+"<h2 class=""govuk-heading-l"">Who have you hired to carry out
+your eviction?</p>","<h2 class=""govuk-heading-l"">Pwy ydych chi'n ei ddefnyddio i gyflawni'r troi allan?</p>"
+"<div class=""govuk-!-margin-left-6 govuk-!-margin-top-0"">
+ <ul class=""govuk-list govuk-list--bullet govuk-!-margin-top-0"">
+ <li>
+ The details I have given are correct and that to my knowledge
+ there is no application or other procedure pending.
+ </li>
+ <li>
+ I request an order for enforcement in the High Court by
+ writ of possession.
+ </li>
+ <li>
+ I believe that the facts stated in this form are true.
+ </li>
+ </ul>
+</div>","<div class=""govuk-!-margin-left-6 govuk-!-margin-top-0"">
+ <ul class=""govuk-list govuk-list--bullet govuk-!-margin-top-0"">
+ <li>
+ Y manylion a roddwyd gennyf yn gywir a hyd y gwyddwn nid oes unrhyw gais na gweithdrefn arall yn yr arfaeth.
+ </li>
+ <li>
+ Rwy’n gofyn am orchymyn gorfodi yn yr Uchel Lys drwy writ meddiant.
+ </li>
+ <li>
+Credaf fod y ffeithiau a nodir yn y ffurflen hon yn wir.
+ </li>
+ </ul>
+</div>"
+"<div class=""govuk-!-margin-left-6 govuk-!-margin-top-0"">
+<ul class=""govuk-list govuk-list--bullet"" style=""margin-left: 40px;"">
+ <li>the defendant has not vacated the land as ordered</li>
+ <li>I believe the facts stated in this form are true.</li>
+</ul>
+</div>","<div class=""govuk-!-margin-left-6 govuk-!-margin-top-0"">
+<ul class=""govuk-list govuk-list--bullet"" style=""margin-left: 40px;"">
+ <li>nid yw’r diffynnydd wedi gadael y tir fel y gorchmynnwyd</li>
+ <li>Credaf fod y ffeithiau a nodir yn y ffurflen hon yn wir.</li>
+</ul>
+</div>"
+"<div class=""govuk-!-margin-left-6 govuk-!-margin-top-0"">
+<ul class=""govuk-list govuk-list--bullet govuk-!-margin-top-0"">
+ <li>the defendant has not vacated the land as ordered and has failed to
+ comply with the terms upon which the order was suspended.</li>
+ <li>a statement of the payments due and made under the judgement or order
+ is attached to this request.</li>
+ <li>I believe that the facts stated in this form are true</li>
+</ul>
+</div>","<div class=""govuk-!-margin-left-6 govuk-!-margin-top-0"">
+<ul class=""govuk-list govuk-list--bullet govuk-!-margin-top-0"">
+ <li>nid yw’r diffynnydd wedi gadael y tir fel y gorchmynnwyd ac mae wedi methu â chydymffurfio â thelerau atal y gorchymyn.</li>
+ <li>mae datganiad o’r taliadau sy’n ddyledus ac a wnaed yn sgil y dyfarniad neu’r gorchymyn wedi’i atodi i’r cais hwn.</li>
+ <li>Credaf fod y ffeithiau a nodir yn y ffurflen hon yn wir</li>
+</ul>
+</div>"
+Do you want to tell us anything else that could help with the eviction?,Ydych chi eisiau dweud wrthym am unrhyw beth arall a allai helpu gyda’r troi allan?
+Is the defendant currently in a breathing space?,A yw’r diffynnydd mewn lle i anadlu ar hyn o bryd?
+Have the defendants missed any payments?,A yw’r diffynyddion wedi methu unrhyw daliadau?
