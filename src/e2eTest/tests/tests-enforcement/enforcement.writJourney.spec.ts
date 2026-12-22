@@ -428,4 +428,4 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
 
       await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeaderNewTab);
     });
-     mmm});
+  });
