@@ -7786,3 +7786,370 @@ Are you sure you want to permanently delete this draft response? You will no lon
 <div class=""govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3"">
 <span class=""govuk-panel__title govuk-!-font-size-36"">Achos wedi'i ddileu</span>
 </div>"
+"<p class=""govuk-body"">
+You can ask the court to adjourn (delay) the court hearing (move it to a later date or time).
+This means that you can ask to change the date and time when the hearing is due to take place.
+</p>
+
+<p class=""govuk-body"">
+You will need to provide a good reason to delay the hearing, and you may not be successful.
+</p>
+
+<h2 class=""govuk-heading-m"">What you’ll need to apply</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">
+You’ll need to know:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">why you are asking the court to delay the hearing</li>
+ <li class=""govuk-!-font-size-19"">when you are proposing the hearing be moved to (if applicable)</li>
+</ul>
+<p class=""govuk-body"">You may need to provide some evidence for the court.</p>
+
+<h2 class=""govuk-heading-m"">Before you start</h2>
+<p class=""govuk-body"">Make sure that you have all of the evidence you need to apply.</p>
+<p class=""govuk-body"">Once you start the application, you cannot save your progress as a draft.</p>
+<p class=""govuk-body"">This means that if you leave the application before submitting, we will not save your
+answers so that you can return to them later.</p>
+
+<h2 class=""govuk-heading-m"">How long it takes</h2>
+<p class=""govuk-body"">Your application will be assessed on an urgency basis and will be considered
+by a judge before the hearing date.</p>
+
+<h2 class=""govuk-heading-m"">How much it will cost</h2>
+<p class=""govuk-body"">It’s free to apply if the court hearing is at least 14 days away.</p>
+<p class=""govuk-body"">If your court hearing is sooner, you will need to
+pay £126.</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">The fee will increase to £321 if:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">you have already told the other party that you are making
+ this application, and</li>
+ <li class=""govuk-!-font-size-19"">the other party did not agree to it
+ (this means that they objected to it)</li>
+</ul>
+<p class=""govuk-body"">You’ll see the final application fee before you pay.</p>
+<h2 class=""govuk-heading-m"">Apply by post</h2>
+<p class=""govuk-body"">You cannot apply to suspend (stop or delay) the eviction online.</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">You must apply by post:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://www.gov.uk/government/publications/form-n244-application-notice""
+ target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">fill in the N244 form</a>
+ </li>
+ <li class=""govuk-!-font-size-19""><a href=""https://www.gov.uk/find-court-tribunal"" target=""_blank""
+ rel=""noopener noreferrer"" class=""govuk-link"">find your local court</a>
+ </li>
+ <li class=""govuk-!-font-size-19"">
+ send the completed form to the court
+ </li>
+</ul>","<p class=""govuk-body"">
+Gallwch ofyn i'r llys ohirio (oedi) y gwrandawiad llys (ei symud i ddyddiad neu amser diweddarach).
+Mae hyn yn golygu y gallwch ofyn i newid dyddiad ac amser y gwrandawiad.
+</p>
+
+<p class=""govuk-body"">
+Bydd angen i chi roi rheswm da dros ohirio'r gwrandawiad, ac efallai na fyddwch yn llwyddiannus.
+</p>
+
+<h2 class=""govuk-heading-m"">Beth sydd ei angen arnoch i wneud cais</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">
+Bydd arnoch angen gwybod:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+  <li class=""govuk-!-font-size-19"">pam eich bod yn gofyn i'r llys ohirio'r gwrandawiad</li>
+  <li class=""govuk-!-font-size-19"">i pryd ydych chi'n cynnig bod y gwrandawiad yn cael ei symud (os yn berthnasol)</li>
+</ul>
+<p class=""govuk-body"">Efallai y bydd angen i chi ddarparu tystiolaeth i'r llys.</p>
+
+<h2 class=""govuk-heading-m"">Cyn ichi ddechrau</h2>
+<p class=""govuk-body"">Gwnewch yn siŵr fod gennych yr holl dystiolaeth rydych ei hangen i wneud cais.</p>
+<p class=""govuk-body"">Unwaith y byddwch wedi dechrau'r cais, ni allwch ei gadw fel drafft.</p>
+<p class=""govuk-body"">Mae hyn yn golygu os byddwch yn gadael y cais cyn ei gyflwyno, ni fyddwn yn cadw eich
+atebion fel y gallwch ddychwelyd atynt nes ymlaen.</p>
+
+<h2 class=""govuk-heading-m"">Pa mor hir fydd yn cymryd</h2>
+<p class=""govuk-body"">Bydd eich cais yn cael ei asesu ar pa mor frys ydyw a bydd yn cael ei ystyried
+gan farnwr cyn dyddiad y gwrandawiad.</p>
+
+<h2 class=""govuk-heading-m"">Beth fydd y gost</h2>
+<p class=""govuk-body"">Gellir gwneud cais am ddim os yw'r gwrandawiad llys o leiaf 14 diwrnod i ffwrdd.</p>
+<p class=""govuk-body"">Os yw eich gwrandawiad llys yn gynt, byddwch angen
+talu £126.</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Bydd y ffi yn cynyddu i £321 os:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+  <li class=""govuk-!-font-size-19"">ydych eisoes wedi dweud wrth y parti arall eich bod yn gwneud
+  y cais hwn, ac</li>
+  <li class=""govuk-!-font-size-19"">ni wnaeth y parti arall gytuno iddo
+  (mae hyn yn golygu eu bod wedi ei wrthwynebu)</li>
+</ul>
+<p class=""govuk-body"">Byddwch yn gweld y ffi derfynol ar gyfer gwneud cais cyn i chi dalu.</p>
+<h2 class=""govuk-heading-m"">Gwneud cais drwy’r post</h2>
+<p class=""govuk-body"">Ni allwch wneud cais i atal (stopio neu ohirio) y troi allan ar-lein.</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Rhaid i chi wneud cais drwy'r post:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+    <li class=""govuk-!-font-size-19"">
+        <a href=""https://www.gov.uk/government/publications/form-n244-application-notice.cy""
+        target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">llenwch ffurflen N244</a>
+    </li>
+    <li class=""govuk-!-font-size-19""><a href=""https://www.gov.uk/chwilio-am-lys-neu-dribiwnlys"" target=""_blank""
+        rel=""noopener noreferrer"" class=""govuk-link"">chwiliwch am fanylion eich llys lleol</a>
+    </li>
+    <li class=""govuk-!-font-size-19"">
+        anfonwch y ffurflen wedi’i llenwi i’r llys
+    </li>
+</ul>"
+"<p class=""govuk-body"">
+You can ask the court to set aside (cancel) an order if you have a good reason.
+</p>
+
+<p class=""govuk-body"">
+You will need to provide a good reason to ask the court to set aside the order, and you may not be successful.
+</p>
+
+<h2 class=""govuk-heading-m"">What you’ll need to apply</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">
+You’ll need to know:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">why you are asking the court to set aside the original decision</li>
+</ul>
+<p class=""govuk-body"">You may need to provide some evidence for the court.</p>
+
+<h2 class=""govuk-heading-m"">Before you start</h2>
+<p class=""govuk-body"">Make sure that you have all of the evidence you need to apply.</p>
+<p class=""govuk-body"">Once you start the application, you cannot save your progress as a draft.</p>
+<p class=""govuk-body"">This means that if you leave the application before submitting, we will not save your
+answers so that you can return to them later.</p>
+
+<h2 class=""govuk-heading-m"">How much it will cost</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">It usually costs £126 to apply. The fee will
+increase to £321 if:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">you have already told the other party that you are making
+ this application, and</li>
+ <li class=""govuk-!-font-size-19"">the other party did not agree to it
+ (this means that they objected to it)</li>
+</ul>
+<p class=""govuk-body"">You’ll see the final application fee before you pay.</p>
+
+<h2 class=""govuk-heading-m"">Apply by post</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">If you’d prefer to respond by post:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://www.gov.uk/government/publications/form-n244-application-notice""
+ target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">fill in the N244 form</a>
+ </li>
+ <li class=""govuk-!-font-size-19""><a href=""https://www.gov.uk/find-court-tribunal"" target=""_blank""
+ rel=""noopener noreferrer"" class=""govuk-link"">find your local court</a>
+ </li>
+ <li class=""govuk-!-font-size-19"">
+ send the completed form to the court
+ </li>
+</ul>","<p class=""govuk-body"">
+Gallwch ofyn i'r llys roi gorchymyn o'r naill du (ei ganslo) os oes gennych reswm da.
+</p>
+
+<p class=""govuk-body"">
+Bydd angen i chi roi rheswm da dros ofyn i'r llys roi'r gorchymyn o'r naill du, ac efallai na fyddwch yn llwyddiannus.
+</p>
+
+<h2 class=""govuk-heading-m"">Beth sydd ei angen arnoch i wneud cais</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">
+Bydd arnoch angen gwybod:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+  <li class=""govuk-!-font-size-19"">pam eich bod yn gofyn i'r llys roi'r penderfyniad gwreiddiol o'r naill du</li>
+</ul>
+<p class=""govuk-body"">Efallai y bydd angen i chi ddarparu tystiolaeth i'r llys.</p>
+
+<h2 class=""govuk-heading-m"">Cyn ichi ddechrau</h2>
+<p class=""govuk-body"">Gwnewch yn siŵr fod gennych yr holl dystiolaeth rydych ei hangen i wneud cais.</p>
+<p class=""govuk-body"">Unwaith y byddwch wedi dechrau'r cais, ni allwch ei gadw fel drafft.</p>
+<p class=""govuk-body"">Mae hyn yn golygu os byddwch yn gadael y cais cyn ei gyflwyno, ni fyddwn yn cadw eich
+atebion fel y gallwch ddychwelyd atynt nes ymlaen.</p>
+
+<h2 class=""govuk-heading-m"">Beth fydd y gost</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Fel arfer mae'n costio £126 i wneud cais. Bydd y ffi yn
+cynyddu i £321 os:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+  <li class=""govuk-!-font-size-19"">ydych eisoes wedi dweud wrth y parti arall eich bod yn gwneud
+  y cais hwn, ac</li>
+  <li class=""govuk-!-font-size-19"">ni wnaeth y parti arall gytuno iddo
+  (mae hyn yn golygu eu bod wedi ei wrthwynebu)</li>
+</ul>
+<p class=""govuk-body"">Byddwch yn gweld y ffi derfynol ar gyfer gwneud cais cyn i chi dalu.</p>
+
+<h2 class=""govuk-heading-m"">Gwneud cais drwy’r post</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Os byddai'n well gennych ymateb drwy'r post:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+    <li class=""govuk-!-font-size-19"">
+        <a href=""https://www.gov.uk/government/publications/form-n244-application-notice.cy""
+        target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">llenwch ffurflen N244</a>
+    </li>
+    <li class=""govuk-!-font-size-19""><a href=""https://www.gov.uk/chwilio-am-lys-neu-dribiwnlys"" target=""_blank""
+        rel=""noopener noreferrer"" class=""govuk-link"">chwiliwch am fanylion eich llys lleol</a>
+    </li>
+    <li class=""govuk-!-font-size-19"">
+        anfonwch y ffurflen wedi’i llenwi i’r llys
+    </li>
+</ul>"
+"<p class=""govuk-body"">
+You can ask the court to make a decision at any point during your case.
+This is called an application.
+</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">For example, you can use this to:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+<li class=""govuk-!-font-size-19"">add someone as an extra party to your claim</li>
+<li class=""govuk-!-font-size-19"">ask the court not to punish you for
+ breaching an order (relief from sanctions)</li>
+<li class=""govuk-!-font-size-19"">serve a claim outside England & Wales</li>
+<li class=""govuk-!-font-size-19"">transfer to the High Court for enforcement by a writ of possession</li>
+</ul>
+
+<div class=""govuk-warning-text govuk-!-margin-bottom-1"">
+ <span class=""govuk-warning-text__icon"" aria-hidden=""true"">!</span>
+ <strong class=""govuk-warning-text__text"">
+ <span class=""govuk-visually-hidden"">Warning</span>
+ You cannot apply to suspend (stop or delay) the eviction online.
+ </strong>
+</div>
+
+<p class=""govuk-body govuk-!-margin-bottom-1"">To apply by post:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://www.gov.uk/repossession/delay-eviction"" target=""_blank"" rel=""noopener noreferrer""
+ class=""govuk-link"">read the guidance explaining how to suspend an eviction
+ (GOV.UK, opens in a new tab)</a>
+ </li>
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://www.gov.uk/government/publications/form-n244-application-notice""
+ target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">fill in the N244 form</a>
+ </li>
+</ul>
+
+<h2 class=""govuk-heading-m"">What you’ll need to apply</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">
+You’ll need to know:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">what you want the court to do</li>
+ <li class=""govuk-!-font-size-19"">why you are asking the court to do it, for example any evidence
+ you have to support your application</li>
+</ul>
+
+<p class=""govuk-body"">You may need to provide some evidence for the court.</p>
+
+<h2 class=""govuk-heading-m"">Before you start</h2>
+<p class=""govuk-body"">Make sure that you have all of the evidence you need to apply.</p>
+<p class=""govuk-body"">Once you start the application, you cannot save your progress as a draft.</p>
+<p class=""govuk-body"">This means that if you leave the application before submitting, we will not save your
+answers so that you can return to them later.</p>
+
+<h2 class=""govuk-heading-m"">How much it will cost</h2>
+<p class=""govuk-body"">It usually costs £126 to apply.</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">The fee will increase to £321 if:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">you have already told the other party that you are making
+ this application, and</li>
+ <li class=""govuk-!-font-size-19"">the other party did not agree to it
+ (this means that they objected to it)</li>
+</ul>
+<p class=""govuk-body"">You’ll see the final application fee before you pay.</p>
+
+<h2 class=""govuk-heading-m"">Apply by post</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">If you’d prefer to respond by post:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+ <li class=""govuk-!-font-size-19"">
+ <a href=""https://www.gov.uk/government/publications/form-n244-application-notice""
+ target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">fill in the N244 form</a>
+ </li>
+ <li class=""govuk-!-font-size-19""><a href=""https://www.gov.uk/find-court-tribunal"" target=""_blank""
+ rel=""noopener noreferrer"" class=""govuk-link"">find your local court</a>
+ </li>
+ <li class=""govuk-!-font-size-19"">
+ send the completed form to the court
+ </li>
+</ul>","<p class=""govuk-body"">
+Gallwch ofyn i'r llys wneud penderfyniad ar unrhyw bwynt yn ystod eich achos.
+Gelwir hyn yn gais.
+</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Er enghraifft, gallwch ddefnyddio hwn i:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+<li class=""govuk-!-font-size-19"">ychwanegu rhywun fel parti ychwanegol i'ch hawliad</li>
+<li class=""govuk-!-font-size-19"">gofyn i'r llys beidio â'ch cosbi am
+   dorri gorchymyn (rhyddhad o sancsiynau)</li>
+<li class=""govuk-!-font-size-19"">cyflwyno hawliad y tu allan i Gymru a Lloegr</li>
+<li class=""govuk-!-font-size-19"">trosglwyddo'r achos i'r Uchel Lys ar gyfer gorfodi drwy writ meddiant</li>
+</ul>
+
+<div class=""govuk-warning-text govuk-!-margin-bottom-1"">
+  <span class=""govuk-warning-text__icon"" aria-hidden=""true"">!</span>
+  <strong class=""govuk-warning-text__text"">
+    <span class=""govuk-visually-hidden"">Rhybudd</span>
+    Ni allwch wneud cais i atal (stopio neu ohirio) y troi allan ar-lein.
+  </strong>
+</div>
+
+<p class=""govuk-body govuk-!-margin-bottom-1"">I wneud cais drwy'r post:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+    <li class=""govuk-!-font-size-19"">
+        <a href=""https://www.gov.uk/repossession/delay-eviction"" target=""_blank"" rel=""noopener noreferrer""
+        class=""govuk-link"">darllenwch y canllawiau yn egluro sut i ohirio troi allan
+         (GOV.UK,  yn agor mewn tab newydd)</a>
+    </li>
+    <li class=""govuk-!-font-size-19"">
+        <a href=""https://www.gov.uk/government/publications/form-n244-application-notice.cy""
+        target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">llenwch ffurflen N244</a>
+    </li>
+</ul>
+
+<h2 class=""govuk-heading-m"">Beth sydd ei angen arnoch i wneud cais</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">
+Bydd arnoch angen gwybod:
+</p>
+<ul class=""govuk-list govuk-list--bullet"">
+  <li class=""govuk-!-font-size-19"">beth rydych eisiau i’r llys ei wneud</li>
+  <li class=""govuk-!-font-size-19"">pam ydych chi'n gofyn i'r llys ei wneud, er enghraifft unrhyw dystiolaeth
+  sydd gennych i gefnogi eich cais</li>
+</ul>
+
+<p class=""govuk-body"">Efallai y bydd angen i chi ddarparu tystiolaeth i'r llys.</p>
+
+<h2 class=""govuk-heading-m"">Cyn ichi ddechrau</h2>
+<p class=""govuk-body"">Gwnewch yn siŵr fod gennych yr holl dystiolaeth rydych ei hangen i wneud cais.</p>
+<p class=""govuk-body"">Unwaith y byddwch wedi dechrau'r cais, ni allwch ei gadw fel drafft.</p>
+<p class=""govuk-body"">Mae hyn yn golygu os byddwch yn gadael y cais cyn ei gyflwyno, ni fyddwn yn cadw eich
+atebion fel y gallwch ddychwelyd atynt nes ymlaen.</p>
+
+<h2 class=""govuk-heading-m"">Beth fydd y gost</h2>
+<p class=""govuk-body"">Fel arfer mae'n costio £126 i wneud cais.</p>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Bydd y ffi yn cynyddu i £321 os:</p>
+<ul class=""govuk-list govuk-list--bullet"">
+  <li class=""govuk-!-font-size-19"">ydych eisoes wedi dweud wrth y parti arall eich bod yn gwneud
+  y cais hwn, ac</li>
+  <li class=""govuk-!-font-size-19"">ni wnaeth y parti arall gytuno iddo
+  (mae hyn yn golygu eu bod wedi ei wrthwynebu)</li>
+</ul>
+<p class=""govuk-body"">Byddwch yn gweld y ffi derfynol ar gyfer gwneud cais cyn i chi dalu.</p>
+
+<h2 class=""govuk-heading-m"">Gwneud cais drwy’r post</h2>
+<p class=""govuk-body govuk-!-margin-bottom-1"">Os byddai'n well gennych ymateb drwy'r post:</p>
+
+<ul class=""govuk-list govuk-list--bullet"">
+    <li class=""govuk-!-font-size-19"">
+        <a href=""https://www.gov.uk/government/publications/form-n244-application-notice.cy""
+        target=""_blank"" rel=""noopener noreferrer"" class=""govuk-link"">llenwch ffurflen N244</a>
+    </li>
+    <li class=""govuk-!-font-size-19""><a href=""https://www.gov.uk/chwilio-am-lys-neu-dribiwnlys"" target=""_blank""
+        rel=""noopener noreferrer"" class=""govuk-link"">chwiliwch am fanylion eich llys lleol</a>
+    </li>
+    <li class=""govuk-!-font-size-19"">
+        anfonwch y ffurflen wedi’i llenwi i’r llys
+    </li>
+</ul>"
