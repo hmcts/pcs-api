@@ -36,4 +36,5 @@ export const cyaIgnoreQuestions = [
   'Creda’r hawlydd fod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir. Fe’m hawdurdodir gan yr hawlydd i lofnodi’r datganiad hwn.',
   'TEMPORARY TEST ONLY - Has the claim been transferred to the High Court?',
   'TEMPORARY TEST ONLY - Was the general application to transfer to the High Court successful?',
+  "PRAWF DROS DRO YN UNIG - A yw'r hawliad wedi'i drosglwyddo i'r Uchel Lys?",
 ];

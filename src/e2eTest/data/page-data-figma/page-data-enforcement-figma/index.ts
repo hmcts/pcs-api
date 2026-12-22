@@ -44,3 +44,4 @@ export * from 'data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeCo
 export * from 'data/page-data-figma/page-data-enforcement-figma/checkYourAnswersEnforcement.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
+export { theNICEWillChoose } from '@data/page-data/page-data-enforcement/theNICEWillChooseHCEO.page.data';

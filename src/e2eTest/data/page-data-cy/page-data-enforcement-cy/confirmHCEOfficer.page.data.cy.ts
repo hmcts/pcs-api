@@ -5,7 +5,7 @@ export const confirmHCEOfficer = {
   haveYouHiredHCEOQuestion: `A ydych wedi llogi swyddog gorfodi yr Uchel Lys?`,
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,
-  summarySaveApplicationLink: `Rwyf eisiau gadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  summarySaveApplicationLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
   previousButton: `Yn ôl`,
   continueButton: `Parhau`,
   cancelLink: `Canslo`,

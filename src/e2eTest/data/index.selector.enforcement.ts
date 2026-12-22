@@ -36,6 +36,7 @@ export const {
   deleteThisDraftApplication,
   draftApplicationDeleted,
   payTheClaimFeeConfirm,
+  theNICEWillChoose,
   moneyOwed,
   nameAndAddressForEviction,
   peopleWhoWillBeEvicted,

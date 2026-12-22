@@ -1,7 +1,7 @@
 import { serviceRequest as serviceRequestEnglish } from '@data/page-data/serviceRequest.page.data';
 
-// Welsh text taken from the Service Request tab on a Welsh session. Keys not listed here have not been
-// seen in Welsh yet (the PBA payment could not complete on the test account), so they keep the English text.
+// Welsh text taken from the Service Request tab and payment pages on a Welsh session. Keys not listed here
+// have not been seen in Welsh yet, so they keep the English text.
 export const serviceRequest = {
   ...serviceRequestEnglish,
   amountToPayLabel: `Swm i’w dalu`,
@@ -12,6 +12,7 @@ export const serviceRequest = {
   continueButton: `Parhau`,
   confirmPaymentButton: `Cadarnhau’r taliad`,
   notPaidStatus: `Heb dalu`,
+  paymentSuccessMainHeader: `Taliad yn llwyddiannus`,
   payNowLink: `Talwch nawr`,
   reviewLink: `Adolygu`,
   // On a new case the app can show this placeholder until the Welsh translation has loaded

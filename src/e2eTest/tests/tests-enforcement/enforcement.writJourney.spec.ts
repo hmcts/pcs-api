@@ -2,17 +2,13 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
-import {
-  yourHCEO,
-  theNICEWillChoose
-} from '@data/page-data/page-data-enforcement';
+import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/index.selector';
+import { yourHCEO } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { payTheClaimFeeConfirm } from '@data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
 import {
   checkYourAnswersEnforcement,
   cannotApplyForWritInfo,
@@ -22,8 +18,8 @@ import {
   enforcementApplication,
   languageUsed, missedPayments,
   nameAndAddressForEviction, statementOfTruth, caseSummary,
+  hCEOfficerDetails, payTheClaimFeeConfirm, theNICEWillChoose,
 } from '@data/index.selector.enforcement';
-import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
 import { chooseAnApplication } from '@data/index.selector.genApps';
 
@@ -79,6 +75,15 @@ test.beforeEach(async ({ page }, testInfo) => {
 
   await page.waitForLoadState();
 
+  payClaimFeeWrit = payTheClaimFeeConfirm(test.info().title);
+  sotWrit = statementOfTruth(test.info().title);
+
+  if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    await performAction('clickButton', home.cymraegLink);
+    // Switching language can reload the case on its first tab, so select Summary again
+    await performAction('clickTab', caseSummary.mainHeader);
+  }
+
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
     timeout: VERY_LONG_TIMEOUT,
@@ -86,12 +91,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
   await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
   await page.locator('.spinner-container').waitFor({ state: 'detached' });
-  payClaimFeeWrit = payTheClaimFeeConfirm(test.info().title);
-  sotWrit = statementOfTruth(test.info().title);
-
-  if (process.env.RUN_E2E_IN_WELSH === 'true') {
-    await performAction('clickButton', home.cymraegLink);
-  }
 });
 
 test.afterEach(async () => {
@@ -176,16 +175,16 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('selectHaveHiredHCEO', {
           question: confirmHCEOfficer.haveYouHiredHCEOQuestion,
           option: confirmHCEOfficer.yesRadioOption,
-          nextPage: yourHCEO.mainHeader
+          nextPage: hCEOfficerDetails.mainHeader
         });
       });
 
       await test.step(`Then the user provide name of HCEO`, async () => {
-        await performValidation('mainHeader', yourHCEO.mainHeader);
+        await performValidation('mainHeader', hCEOfficerDetails.mainHeader);
         await performAction('errorValidationYourHCEOPage', yourHCEO.errorValidation);
         await performAction('nameYourHCEO', {
-          label: yourHCEO.nameOfYourHCEOTextLabel,
-          input: yourHCEO.nameOfYourHCEOTextInput,
+          label: hCEOfficerDetails.nameOfYourHCEOTextLabel,
+          input: hCEOfficerDetails.nameOfYourHCEOTextInput,
           nextPage: languageUsed.mainHeader
         });
       });
@@ -345,10 +344,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     });
     await performAction('clickButton', checkYourAnswersEnforcement.submitApplication);
     await performAction('payEnforcementFee', {
-      headerName: confirm.mainHeader,
+      headerName: payClaimFeeWrit.mainHeader,
       applicationType: enforcementApplication.writOfPossessionRadioOption,
-      feePayText: confirm.pay82ApplicationFeeParagraph,
-      payLink: confirm.payYourApplicationFeeLink,
+      feePayText: payClaimFeeWrit.payHMCTSTextLabel,
+      payLink: payClaimFeeWrit.payYourApplicationFeeLink,
       serviceTab: caseSummary.serviceRequestTab
     });
     await performAction('selectPaymentByCard', {
@@ -391,6 +390,9 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     });
     await performAction('clickButton', cannotApplyForWritInfo.continueButton);
     await performValidation('errorMessage', { header: cannotApplyForWritInfo.errorMessageHeader, message: cannotApplyForWritInfo.errMessage });
+    // The page content is first checked straight after the click, which can be before the error is shown;
+    // check it again now that the error is on screen
+    await performValidation('autoValidatePageContent');
   });
 
   test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {
@@ -424,6 +426,6 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       await performAction('clickButton', changeNameAddress.continueButton);
       await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
 
-      await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
+      await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeaderNewTab);
     });
-});
+     mmm});

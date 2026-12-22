@@ -7,5 +7,7 @@ const data = selectedData as typeof englishData;
 
 export const {
   home,
-  serviceRequest
+  serviceRequest,
+  enterPaymentDetails,
+  confirmYourPayment
 } = data;

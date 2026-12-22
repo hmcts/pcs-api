@@ -2,10 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import path from 'path';
 import { performAction, performActions, performValidation } from '@utils/controller-enforcement';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
-import {
-  yourHCEO,
-  evidenceUpload
-} from '@data/page-data/page-data-enforcement';
+import { evidenceUpload } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import {
   createCaseApiData,
@@ -14,8 +11,7 @@ import {
 } from '@data/api-data';
 import {actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT} from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { enterPaymentDetails } from '@data/page-data';
-import { serviceRequest } from '@data/index.selector';
+import { enterPaymentDetails, serviceRequest } from '@data/index.selector';
 import { serviceRequest as serviceRequestEnglish } from '@data/page-data/serviceRequest.page.data';
 import { reviewSupport } from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {
@@ -43,7 +39,8 @@ import {
   draftApplicationDeleted,
   confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
   cannotApplyForWarrantInfo,
-  violentAggressiveRisk
+  violentAggressiveRisk,
+  hCEOfficerDetails
 } from '@data/index.selector.enforcement';
 import Axios from "axios";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
@@ -279,7 +276,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('inputText', nameHCEO.label, nameHCEO.input);
-    await performAction('reTryOnCallBackError', yourHCEO.continueButton, nameHCEO.nextPage as string);
+    await performAction('reTryOnCallBackError', hCEOfficerDetails.continueButton, nameHCEO.nextPage as string);
   }
 
   private async selectNameAndAddressForEviction(nameAndAddress: actionRecord, page: Page) {
@@ -554,13 +551,14 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(claimantSOT);
     await performAction('check', claimantSOT.option1);
     await performAction('clickRadioButton', { option:claimantSOT.option } );
-    if (claimantSOT.option === 'Claimant') {
+    const sotOptions = statementOfTruth('');
+    if (claimantSOT.option === sotOptions.claimantRadioOption) {
       await performAction('check', claimantSOT.option1);
       await performAction('inputText', claimantSOT.label, !claimantSOT.input ? submitCaseApiData.submitCasePayload().claimantName : claimantSOT.input);
       await performAction('inputText', claimantSOT.label1, claimantSOT.input1);
       await performAction('check', claimantSOT.iBelieveCheckBox);
     }
-    if (claimantSOT.option === 'Claimant’s legal representative (as defined by CPR 2.3 (1))') {
+    if (claimantSOT.option === sotOptions.claimantLegalRepresentativeRadioOption) {
       await performAction('inputText', claimantSOT.label, claimantSOT.input);
       await performAction('inputText', claimantSOT.label1, claimantSOT.input1);
       await performAction('inputText', claimantSOT.label2, claimantSOT.input2);
@@ -875,7 +873,7 @@ export class EnforcementAction implements IAction{
     if (typeof expectedAmount === 'string' && expectedAmount !== '') {
       await expect(page.getByText(expectedAmount, { exact: true })).toBeVisible();
     }
-    await performAction('clickRadioButton', { option: paymentOptions.payByOption });
+    await performAction('clickRadioButton', { option: await this.resolveTranslatedLabel(page, paymentOptions.payByOption as string) });
     await performAction('clickButton', paymentOptions.continueButton);
   }
 
