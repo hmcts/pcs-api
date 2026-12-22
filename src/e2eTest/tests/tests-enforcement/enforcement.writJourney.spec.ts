@@ -22,6 +22,9 @@ import {
   enforcementApplication,
   languageUsed, missedPayments,
   nameAndAddressForEviction, statementOfTruth, caseSummary,
+  breathingSpaceNotSureWrit,
+  uploadStatement,
+  generalApplication,
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
@@ -79,6 +82,12 @@ test.beforeEach(async ({ page }, testInfo) => {
 
   await page.waitForLoadState();
 
+  if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    await performAction('clickButton', home.cymraegLink);
+    // Switching language can reopen the case on its first tab (Case Parties), so select the Summary tab again
+    await performAction('clickTab', caseSummary.mainHeader);
+  }
+
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
     timeout: VERY_LONG_TIMEOUT,
@@ -88,10 +97,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.locator('.spinner-container').waitFor({ state: 'detached' });
   payClaimFeeWrit = payTheClaimFeeConfirm(test.info().title);
   sotWrit = statementOfTruth(test.info().title);
-
-  if (process.env.RUN_E2E_IN_WELSH === 'true') {
-    await performAction('clickButton', home.cymraegLink);
-  }
 });
 
 test.afterEach(async () => {
@@ -107,10 +112,12 @@ test.afterEach(async () => {
 test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   test('Writ - Apply for a Writ of Possession - Have you hired HCEO [Yes] - Repayment [SOME] - ClaimantSOT',
     {
-      tag: ['@enforcement', '@regression','@writ'],
+      tag: ['@enforcement', '@WelshEnabled', '@regression','@writ'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-3816` },
         { type: 'ac', description: 'AC1, AC2' },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
+        { type: 'ac', description: 'HDPI-9502 AC01, AC02, AC08, AC09, AC11 (Welsh pass, @WelshEnabled). Fee amounts are matched as £ patterns because they come from the fees register. Out of scope: missed payments No path (HDPI-9685) and statement of truth pages (HDPI-9687). Known Welsh issue: warrant of restitution text not verified (tracker row 111). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
       ],
     },
     async () => {
@@ -124,10 +131,33 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('validateWritOrWarrantFeeAmount', {
           journey: enforcementApplication.writOfPossessionRadioOption,
           type: enforcementApplication.summaryWritOrWarrantLink,
-          label1: enforcementApplication.warrantFeeValidationLabelHidden,
+          label1: enforcementApplication.warrantFeeValidationParagraphHidden,
           text1: enforcementApplication.warrantFeeValidationTextHidden,
-          label2: enforcementApplication.writFeeValidationLabelHidden,
+          label2: enforcementApplication.writFeeValidationParagraphHidden,
           text2: enforcementApplication.writFeeValidationTextHidden
+        });
+      });
+
+      await test.step(`And the user validates the warrant or writ hint text and the Get quote from Bailiff link (HDPI-9502 AC01)`, async () => {
+        await performAction('validateGetQuoteFromBailiffLink', {
+          type: enforcementApplication.summaryWritOrWarrantLink,
+          newPage: enforcementApplication.hceoPageTitleHidden,
+          hiddenElements: [
+            { elementType: 'paragraph', text: enforcementApplication.youCanUseParagraphHidden },
+            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.ifYouChooseParagraphHidden },
+            { elementType: 'listItem', text: enforcementApplication.itsFreeListItemHidden },
+            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.ifyouAskJudgeForAWritParagraphHidden },
+            { elementType: 'paragraph', text: enforcementApplication.youNeedToParagraphHidden },
+            { elementType: 'listItem', text: enforcementApplication.applyToTransferEnforcementHiddenListItem },
+            { elementType: 'listItem', text: enforcementApplication.askTheJudgeForAWritHiddenListItem },
+            { elementType: 'listItem', text: enforcementApplication.hireAPrivateListHidden },
+            { elementType: 'p', text: enforcementApplication.theyUsuallyChargeByTheHourListItemHidden },
+            { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
+            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.theAdditionalEvidenceParagraphHidden },
+            { elementType: 'paragraph', text: enforcementApplication.youllNeedToProvideReasonsParagraphHidden },
+            { elementType: 'paragraph', text: enforcementApplication.theJudgeWillConsiderParagraphHidden },
+            { elementType: 'paragraph', text: enforcementApplication.youCanContactALawyerParagraphHidden },
+          ],
         });
       });
 
@@ -155,7 +185,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         });
       });
 
-      await test.step(`The user provides breathing space information`, async () => {
+      await test.step(`The user provides breathing space information (HDPI-9502 AC02)`, async () => {
         await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.noRadioOption,
@@ -163,10 +193,17 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         });
       });
 
-      await test.step(`The user provides missed payment details`, async () => {
+      await test.step(`The user provides missed payment details (HDPI-9502 AC08)`, async () => {
         await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
         await performAction('missedPayments', {
           option: missedPayments.yesRadioOption,
+          nextPage: uploadStatement.mainHeader
+        });
+      });
+
+      await test.step(`And the user continues from the upload statement page (HDPI-9502 AC09)`, async () => {
+        await performAction('uploadStatement', {
+          continueButton: uploadStatement.continueButton,
           nextPage: confirmHCEOfficer.mainHeader
         });
       });
@@ -237,9 +274,9 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.writOfPossessionRadioOption,
       type: enforcementApplication.summaryWritOrWarrantLink,
-      label1: enforcementApplication.warrantFeeValidationLabelHidden,
+      label1: enforcementApplication.warrantFeeValidationParagraphHidden,
       text1: enforcementApplication.warrantFeeValidationTextHidden,
-      label2: enforcementApplication.writFeeValidationLabelHidden,
+      label2: enforcementApplication.writFeeValidationParagraphHidden,
       text2: enforcementApplication.writFeeValidationTextHidden
     });
     await performAction('selectApplicationType', {
@@ -295,9 +332,9 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.writOfPossessionRadioOption,
       type: enforcementApplication.summaryWritOrWarrantLink,
-      label1: enforcementApplication.warrantFeeValidationLabelHidden,
+      label1: enforcementApplication.warrantFeeValidationParagraphHidden,
       text1: enforcementApplication.warrantFeeValidationTextHidden,
-      label2: enforcementApplication.writFeeValidationLabelHidden,
+      label2: enforcementApplication.writFeeValidationParagraphHidden,
       text2: enforcementApplication.writFeeValidationTextHidden
     });
     await performAction('selectApplicationType', {
@@ -393,37 +430,129 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     await performValidation('errorMessage', { header: cannotApplyForWritInfo.errorMessageHeader, message: cannotApplyForWritInfo.errMessage });
   });
 
-  test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {
-    annotation: {
-      type: 'issue',
-      description: 'General application journey is a placeholder for now, this test will be fully etched out when this is ready to be developed',
-    },
+  test('Writ - Change name and address: claimant needs permission from a judge and cannot continue past the general application page', {
+    tag: ['@enforcement', '@WelshEnabled', '@regression', '@writ'],
+    annotation: [
+      { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
+      { type: 'ac', description: 'AC10, AC11 (Welsh pass, @WelshEnabled). Known Welsh issue: the judge permission page body is not yet translated (tracker row 106; this page is not in AC11 scope). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+    ],
   },
     async () => {
-      await performAction('selectEventAndGo', {
-        eventType: caseSummary.enforceTheOrderEvent,
-        nextPage: enforcementApplication.mainHeader
+      await test.step('Given the claimant starts a writ of possession application (HDPI-9502 AC10)', async () => {
+        await performAction('selectEventAndGo', {
+          eventType: caseSummary.enforceTheOrderEvent,
+          nextPage: enforcementApplication.mainHeader
+        });
+        await performAction('selectApplicationType', {
+          question: enforcementApplication.typeOfApplicationQuestion,
+          option: enforcementApplication.writOfPossessionRadioOption,
+          question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
+          question2: enforcementApplication.genAppSuccessfulQuestionHidden,
+          option1: enforcementApplication.yesRadioOptionHidden,
+          nextPage: nameAndAddressForEviction.mainHeader
+        });
       });
-      await performValidation('mainHeader', enforcementApplication.mainHeader);
-      await performAction('selectApplicationType', {
-        question: enforcementApplication.typeOfApplicationQuestion,
-        option: enforcementApplication.writOfPossessionRadioOption,
-        question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
-        question2: enforcementApplication.genAppSuccessfulQuestionHidden,
-        option1: enforcementApplication.yesRadioOptionHidden,
-        nextPage: nameAndAddressForEviction.mainHeader
+      await test.step('When the claimant says the name and address for the eviction are not correct (HDPI-9502 AC10)', async () => {
+        await performAction('selectNameAndAddressForEviction', {
+          journey: enforcementApplication.writOfPossessionRadioOption,
+          question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+          option: nameAndAddressForEviction.noRadioOption,
+          defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+          nextPage: changeNameAddress.mainHeader
+        });
       });
-      await performAction('selectNameAndAddressForEviction', {
-        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-        option: nameAndAddressForEviction.noRadioOption,
-        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: changeNameAddress.mainHeader,
-        journey: enforcementApplication.writOfPossessionRadioOption
+      await test.step('Then the ask the judge link opens the make an application page in a new tab (HDPI-9502 AC10)', async () => {
+        await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeLink, chooseAnApplication.mainHeader);
       });
-      await performValidation('mainHeader', changeNameAddress.mainHeader);
-      await performAction('clickButton', changeNameAddress.continueButton);
-      await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
+      await test.step('And Continue goes to the general application page (HDPI-9502 AC10)', async () => {
+        await performAction('youNeedPermissionFromAJudge', {
+          continueButton: changeNameAddress.continueButton,
+          nextPage: generalApplication.mainHeader
+        });
+      });
+      await test.step('And the general application page shows the case details (HDPI-9502 AC10)', async () => {
+        await performAction('validateGeneralApplicationPage');
+      });
+      await test.step('And the claimant cannot continue the application (HDPI-9502 AC10)', async () => {
+        await performAction('clickButton', generalApplication.continueButton);
+        await performValidation('errorMessage', {
+          header: generalApplication.eventCouldNotBeCreatedErrorMessageHeader,
+          message: generalApplication.errMessageDynamic
+        });
+      });
+    });
 
-      await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
+  test('Writ - Breathing space: claimant who is not sure sees the not sure page and cannot continue',
+    {
+      tag: ['@enforcement', '@WelshEnabled', '@regression', '@writ'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
+        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (agreed 22 Dec 2026). Known Welsh issues: the writ not sure page body is not yet translated (tracker row 108); Cancel returns to Partïon achos instead of Crynodeb (ExUI, tracker row 110). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+      ],
+    },
+    async () => {
+      await test.step('Given the claimant reaches the breathing space page of a writ of possession application', async () => {
+        await performAction('selectEventAndGo', {
+          eventType: caseSummary.enforceTheOrderEvent,
+          nextPage: enforcementApplication.mainHeader
+        });
+        await performAction('selectApplicationType', {
+          question: enforcementApplication.typeOfApplicationQuestion,
+          option: enforcementApplication.writOfPossessionRadioOption,
+          question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
+          question2: enforcementApplication.genAppSuccessfulQuestionHidden,
+          option1: enforcementApplication.yesRadioOptionHidden,
+          nextPage: nameAndAddressForEviction.mainHeader
+        });
+        await performAction('selectNameAndAddressForEviction', {
+          journey: enforcementApplication.writOfPossessionRadioOption,
+          question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+          option: nameAndAddressForEviction.yesRadioOption,
+          defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+          nextPage: defendantInBreathingSpace.mainHeader
+        });
+      });
+      await test.step(`When the claimant selects I'm not sure, then the not sure page is shown (AC03, AC04)`, async () => {
+        await performAction('isDefendantInBreathingSpace', {
+          option: defendantInBreathingSpace.imNotSureRadioOption,
+          nextPage: breathingSpaceNotSureWrit.mainHeader
+        });
+        await performAction('validateBreathingSpaceNotSurePage', {
+          hiddenElements: [
+            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.whatYouShouldDoParagraph },
+            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.ifTheInsolvencyServiceParagraph },
+            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.contactTheCourtByEmailParagraph },
+            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.contactTheCourtByTelParagraph },
+            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.ifTheInsolvencyServiceConfirmsParagraph },
+            { elementType: `a[href="${breathingSpaceNotSureWrit.insolvencyServiceLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSureWrit.contactTheInsolvencyLink },
+            { elementType: `a[href="${breathingSpaceNotSureWrit.findACourtLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSureWrit.findACourtLink },
+            { elementType: `a[href="${breathingSpaceNotSureWrit.callChargesLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSureWrit.findOutAboutCallChargesLink },
+          ],
+        });
+      });
+      await test.step('And the three help links open in a new tab (AC04)', async () => {
+        await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSureWrit.contactTheInsolvencyLink, breathingSpaceNotSureWrit.insolvencyServiceNewTabHeader);
+        await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSureWrit.findACourtLink, breathingSpaceNotSureWrit.findACourtNewTabHeader);
+        await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSureWrit.findOutAboutCallChargesLink, breathingSpaceNotSureWrit.callChargesNewTabHeader);
+      });
+      await test.step('And Previous returns to the breathing space page (AC07)', async () => {
+        await performAction('clickButton', breathingSpaceNotSureWrit.previousButton);
+        await performValidation('mainHeader', defendantInBreathingSpace.mainHeader);
+      });
+      await test.step('And Continue on the not sure page shows an error and the claimant cannot continue (AC06)', async () => {
+        await performAction('isDefendantInBreathingSpace', {
+          option: defendantInBreathingSpace.imNotSureRadioOption,
+          nextPage: breathingSpaceNotSureWrit.mainHeader
+        });
+        await performAction('clickButton', breathingSpaceNotSureWrit.continueButton);
+        await performValidation('errorMessage', {
+          header: breathingSpaceNotSureWrit.eventCouldNotBeCreatedErrorMessageHeader,
+          message: breathingSpaceNotSureWrit.errorMessageDynamic
+        });
+      });
+      await test.step('And Cancel returns to the case summary (AC05)', async () => {
+        await performAction('clickButton', breathingSpaceNotSureWrit.cancelButton);
+        await performValidation('mainHeader', caseSummary.mainHeader);
+      });
     });
 });

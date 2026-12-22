@@ -274,7 +274,8 @@ export class PageContentValidation implements IValidation {
 
   private async loadPageDataFile(fileName: string, page: Page, testTitle = ''): Promise<any> {
     const isWelsh = process.env.RUN_E2E_IN_WELSH === 'true';
-    const isEnforcement = testTitle.includes('@enforcement');
+    // test.info().tags covers tags in the title, on describe blocks and in the tag: [...] option
+    const isEnforcement = test.info().tags.includes('@enforcement');
     const suffix = isWelsh ? 'page.data.cy.ts' : 'page.data.ts';
     const cyBaseDir = isEnforcement
       ? path.join(__dirname, '../../../data/page-data-cy/page-data-enforcement-cy')

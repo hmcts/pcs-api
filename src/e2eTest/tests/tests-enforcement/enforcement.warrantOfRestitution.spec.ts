@@ -103,15 +103,24 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfRestitutionRadioOptionDynamic,
         type: enforcementApplication.summaryWritOrWarrantLink,
-        label1: enforcementApplication.warrantFeeValidationLabelHidden,
+        label1: enforcementApplication.warrantFeeValidationParagraphHidden,
         text1: enforcementApplication.warrantFeeValidationTextHidden,
-        label2: enforcementApplication.writFeeValidationLabelHidden,
+        label2: enforcementApplication.writFeeValidationParagraphHidden,
         text2: enforcementApplication.writFeeValidationTextHidden
       });
       await performAction('validateGetQuoteFromBailiffLink', {
         type: enforcementApplication.summaryWritOrWarrantLink,
-        link: enforcementApplication.quoteFromBailiffLinkHidden,
-        newPage: enforcementApplication.hceoPageTitleHidden
+        newPage: enforcementApplication.hceoPageTitleHidden,
+        hiddenElements: [
+          { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
+          { elementType: 'p.govuk-\\!-font-weight-bold', text: enforcementApplication.ifYouChooseRestitutionParagraphHidden },
+          { elementType: 'paragraph', text: enforcementApplication.itIsFreeToApplyRestitutionParagraphHidden },
+          { elementType: 'listItem', text: enforcementApplication.youllNeedAWarrantRestitutionListItemHidden },
+          { elementType: 'listItem', text: enforcementApplication.youCanOnlyUseItRestitutionListItemHidden },
+          { elementType: 'paragraph', text: enforcementApplication.inAWarrantOfRestitutionParagraphHidden },
+          { elementType: 'listItem', text: enforcementApplication.reviewEvidenceRestitutionListItemHidden },
+          { elementType: 'listItem', text: enforcementApplication.makeADecisionRestitutionListItemHidden },
+        ],
       });
       await performAction('expandSummary', enforcementApplication.summarySaveApplicationLink);
       await performAction('errorValidationYourApplicationPage', enforcementApplication.errorValidation);
@@ -199,15 +208,24 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfRestitutionRadioOptionDynamic,
         type: enforcementApplication.summaryWritOrWarrantLink,
-        label1: enforcementApplication.warrantFeeValidationLabelHidden,
+        label1: enforcementApplication.warrantFeeValidationParagraphHidden,
         text1: enforcementApplication.warrantFeeValidationTextHidden,
-        label2: enforcementApplication.writFeeValidationLabelHidden,
+        label2: enforcementApplication.writFeeValidationParagraphHidden,
         text2: enforcementApplication.writFeeValidationTextHidden
       });
       await performAction('validateGetQuoteFromBailiffLink', {
         type: enforcementApplication.summaryWritOrWarrantLink,
-        link: enforcementApplication.quoteFromBailiffLinkHidden,
-        newPage: enforcementApplication.hceoPageTitleHidden
+        newPage: enforcementApplication.hceoPageTitleHidden,
+        hiddenElements: [
+          { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
+          { elementType: 'p.govuk-\\!-font-weight-bold', text: enforcementApplication.ifYouChooseRestitutionParagraphHidden },
+          { elementType: 'paragraph', text: enforcementApplication.itIsFreeToApplyRestitutionParagraphHidden },
+          { elementType: 'listItem', text: enforcementApplication.youllNeedAWarrantRestitutionListItemHidden },
+          { elementType: 'listItem', text: enforcementApplication.youCanOnlyUseItRestitutionListItemHidden },
+          { elementType: 'paragraph', text: enforcementApplication.inAWarrantOfRestitutionParagraphHidden },
+          { elementType: 'listItem', text: enforcementApplication.reviewEvidenceRestitutionListItemHidden },
+          { elementType: 'listItem', text: enforcementApplication.makeADecisionRestitutionListItemHidden },
+        ],
       });
       await performAction('expandSummary', enforcementApplication.summarySaveApplicationLink);
       await performAction('selectApplicationType', {
