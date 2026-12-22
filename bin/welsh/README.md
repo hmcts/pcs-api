@@ -49,4 +49,5 @@ prod, put that master row in the next delta as a replacement.
 | Date | Ticket | Delta | Adds | Replaces | Status |
 | --- | --- | --- | --- | --- | --- |
 | 2026-10-14 | CFTS-7763 | `deltas/2026-10-14-prod-delta.csv` | 498 | 25 | Uploaded |
-| 2026-10-15 | To raise | `deltas/2026-10-15-prod-delta.csv` | 1 | 0 | Pending |
+| 2026-10-15 | Not raised | `deltas/2026-10-15-prod-delta.csv` | 1 | 0 | Not sent: goes in the next delta |
+| 2026-12-10 | CFTS-7844 | `deltas/2026-12-10-prod-delta.csv` | 111 | 0 | Uploaded |
