@@ -6,4 +6,6 @@ export const whereShouldThisFlagBeAdded = {
     respondentHiddenRadioOption: `(defendant)`,
     continueButton: `Continue`,
     cancelButton: `Cancel`,
+    claimantText: `claimant`,
+    claimantOrganisationText: `claimant organisation`,
 };

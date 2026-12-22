@@ -15,11 +15,9 @@ import {
   userIneligible,
   whatAreYourGroundsForPossessionWales,
   addressCheckYourAnswers,
-  home,
   checkYourAnswers,
   resumeClaim,
-  user,
-  caseSummary
+  user
 } from '@data/page-data';
 import {
   claimantType,
@@ -67,13 +65,16 @@ import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
 import {formatCaseStateText, formatCurrency, formatDate, formatDateTime, formatUploadDocName, formatText, formatWord} from '@utils/common/string.utils';
-import {noc} from "@data/page-data-figma/page-data-legalRepresentative/noc.page.data";
-import {clientDetails} from "@data/page-data-figma/page-data-legalRepresentative/clientDetails.page.data";
-import {checkAndSubmit} from "@data/page-data-figma/page-data-legalRepresentative/checkAndSubmit.page.data";
 import {somethingWentWrong} from "@data/page-data-figma/page-data-legalRepresentative/somethingWentWrong.page.data";
+// Welsh data when RUN_E2E_IN_WELSH=true, English otherwise (pages with no Welsh file stay English).
 import {
+  caseSummary,
+  checkAndSubmit,
+  clientDetails,
+  home,
+  noc,
   noticeOfChangeSuccessful
-} from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
+} from '@data/index.selector.commonComponent';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
 export let caseNumber: string;
@@ -2043,7 +2044,7 @@ export class CreateCaseAction implements IAction {
 
   private async noticeOfChangeSuccessful(page: Page, nocData: actionRecord) {
     await expect(page.locator('h1.govuk-panel__title')).toHaveText(
-      `Notice of change successful You're now representing a client on case ${nocData.caseRefNo}`
+      `${noticeOfChangeSuccessful.noticeOfChangeSuccessfulPanelText} ${nocData.caseRefNo}`
     );
   }
 

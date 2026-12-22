@@ -2,7 +2,7 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import { allPartyDetails, caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { expect, test } from '@utils/test-fixtures';
 import { createCaseApiData, paymentApiData, submitCaseApiData } from '@data/api-data';
-import { caseSummary, user } from '@data/page-data';
+import { user } from '@data/page-data';
 import { staffUsers } from '@data/user-data/staff.user.data';
 import { judicial, judicialUsers } from '@data/user-data/judicial.user.data';
 import {
@@ -17,12 +17,14 @@ import {
   confirmStatusForFlag,
   whyDoYouNeedToAccessThisCase,
   challengedCaseDetails,
-  challengedAccessSuccess
-} from '@data/page-data-figma';
+  challengedAccessSuccess,
+  caseSummary
+} from '@data/index.selector.commonComponent';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { BrowserContext, Page } from '@playwright/test';
 import { logUserTestResultsAndAssert, recordUserTestFailure, UserTestResult } from '@utils/common/userTestResults.utils';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import { reloadAfterSessionClearIfWelsh, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 
 const ACCESS_CONTROL_TEST_TIMEOUT = 30 * 60 * 1000;
 
@@ -36,6 +38,7 @@ async function clearBrowserSession(page: Page, context: BrowserContext): Promise
       // Ignore if storage is not accessible
     }
   });
+  await reloadAfterSessionClearIfWelsh(page);
 }
 
 test.use({ storageState: undefined });
@@ -71,6 +74,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
   test('Case Flags - Create and Manage case flag menu', async ({ page }) => {
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('selectEventAndGo', {
       eventType: caseSummary.createFlagsEvent,
@@ -86,6 +90,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
   test('Case Flags - Claimant organisation details are not displayed', async ({ page }) => {
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('clickTab', viewCaseFlag.caseFlagsTab);
     await performAction('selectEventAndGo', {
@@ -97,12 +102,16 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     const claimantOrganisation = submitCaseApiData.submitCasePayload();
     await expect(page.getByText(claimantOrganisation.claimantName, { exact: false }).filter({ visible: true })).toHaveCount(0);
     await expect(page.getByText(claimantOrganisation.claimantContactEmail, { exact: false }).filter({ visible: true })).toHaveCount(0);
-    await expect(page.getByText(/claimant organisation/i).filter({ visible: true })).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: /claimant/i })).toHaveCount(0);
+    // AAT never shows "claimant organisation" in Welsh, so the Welsh data has no text to check for.
+    if (whereShouldThisFlagBeAdded.claimantOrganisationText) {
+      await expect(page.getByText(new RegExp(whereShouldThisFlagBeAdded.claimantOrganisationText, 'i')).filter({ visible: true })).toHaveCount(0);
+    }
+    await expect(page.getByRole('radio', { name: new RegExp(whereShouldThisFlagBeAdded.claimantText, 'i') })).toHaveCount(0);
   });
   test('Case Flags - Only case and defendant flag levels are available', async ({ page }) => {
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('selectEventAndGo', {
       eventType: caseSummary.createFlagsEvent,
@@ -118,7 +127,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     for (const defendantName of defendantNames) {
       await expect(page.getByRole('radio', { name: defendantName })).toBeVisible();
     }
-    await expect(page.getByRole('radio', { name: /claimant/i })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: new RegExp(whereShouldThisFlagBeAdded.claimantText, 'i') })).toHaveCount(0);
     await expect(flagLevelRadios).toHaveCount(defendantNames.length + 1);
   });
 
@@ -128,6 +137,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     password: process.env.IDAM_PCS_USER_PASSWORD
   });
   await dismissCookieBanner(page, 'analytics');
+  await switchToWelshIfEnabled(page);
   await performAction('navigateToCaseSummary');
   await performAction('clickTab', viewCaseFlag.caseFlagsTab);
   await performValidation('text', {
@@ -143,6 +153,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
   test('Case Flags - Create case level Flag', async ({ page }) => {
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('selectEventAndGo', {
       eventType: caseSummary.createFlagsEvent,
@@ -192,7 +203,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     await performAction('reviewFlagDetails', {
       saveButton: reviewFlagDetails.submitButton
     });
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Create case flags');
+    await performValidation('bannerAlert', reviewFlagDetails.createFlagsSuccessBanner);
     await performAction('viewCaseFlags', {
       viewFlagLink: viewCaseFlag.viewFlagLink
     });
@@ -210,12 +221,13 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     await performAction('reviewFlagDetails', {
       saveButton: reviewFlagDetails.submitButton
     });
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case flags');
+    await performValidation('bannerAlert', reviewFlagDetails.manageFlagsSuccessBanner);
   });
 
   test('Case Flags - Create Party Level Case Flag', async ({ page }) => {
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('selectEventAndGo', {
       eventType: caseSummary.createFlagsEvent,
@@ -271,7 +283,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     await performAction('reviewFlagDetails', {
       saveButton: reviewFlagDetails.submitButton
     });
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Create case flags');
+    await performValidation('bannerAlert', reviewFlagDetails.createFlagsSuccessBanner);
     await performAction('select', manageCaseFlags.nextStepEventList, manageCaseFlags.manageCaseFlagsEvent);
     await performAction('clickButton', manageCaseFlags.goButton);
     await performAction('manageCaseFlags', {
@@ -282,7 +294,7 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     await performAction('reviewFlagDetails', {
       saveButton: reviewFlagDetails.submitButton
     });
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case flags');
+    await performValidation('bannerAlert', reviewFlagDetails.manageFlagsSuccessBanner);
   });
 });
 
@@ -297,6 +309,7 @@ test.describe('[Common Component Case Flags - Access Management] @CC @caseFlags'
       await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload() });
       await performAction('login', { email, password });
       await dismissCookieBanner(page, 'analytics');
+      await switchToWelshIfEnabled(page);
       await performAction('navigateToCaseSummary', 'yes');
       if (email.includes("wales") && attempt === 0) {
         await performAction('handleChallengedAccess', {
@@ -359,6 +372,7 @@ test.describe('[Common Component Case Flags - Access Management] @CC @caseFlags'
     const runJudicialUserTest = async (email: string, attempt: number) => {
       await performAction('login', { email, password });
       await dismissCookieBanner(page, 'analytics');
+      await switchToWelshIfEnabled(page);
       if (
         email === judicial.possessionFeePaid_Judge_email ||
         email === judicial.possession_Circuit_Judge_FeePaid_Judge_email
@@ -416,6 +430,7 @@ test.describe('[Common Component Case Flags - Access Management] @CC @caseFlags'
     const { email, password } = user.claimantSolicitor;
     await performAction('login', { email, password });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('canCreateCaseLevelFlag', 'no');
     await performAction('canCreatePartyLevelFlag', {condition:'no'});
@@ -429,6 +444,7 @@ test.describe('[Common Component Case Flags - Access Management] @CC @caseFlags'
     const { email, password } = user.caseworker;
     await performAction('login', { email, password });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'no');
     await clearBrowserSession(page, context);
   });
