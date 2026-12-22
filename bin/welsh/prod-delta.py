@@ -5,6 +5,7 @@ Compares the PCS master copy with a fresh prod export (Admin Web > Welsh diction
 and writes only the rows that should change prod:
 
   1. English not in prod                          -> add
+     English in prod with no Welsh                -> add (fills a blank key; nothing is overwritten)
   2. English in prod with identical Welsh/Yes-No  -> skip (no-op)
   3. English in prod with different value         -> replace only when prod's row was uploaded by a
                                                      PCS uploader AND the English is PCS text
@@ -13,6 +14,8 @@ and writes only the rows that should change prod:
   5. English listed in --exclude                  -> skipped, prod keeps its value
 
 Rows are copied byte-for-byte from the master copy (no header, CRLF, original quoting).
+The prod export is read by column name, so the old layout (id first) and the newer one (english_phrase
+first, blank keys included) both work.
 """
 import argparse
 import csv
@@ -24,6 +27,7 @@ import sys
 
 LABEL_KEYS = {'Label', 'HintText', 'CaseEventFieldLabel', 'CaseEventFieldHint', 'PageLabel',
               'ElementLabel', 'ListElement', 'TabLabel'}
+PROD_COLUMNS = ('english_phrase', 'translation_phrase', 'user_id', 'yes_or_no', 'yes', 'no')
 
 
 def norm(text):
@@ -50,15 +54,13 @@ def read_master(path):
 
 
 def read_prod(path):
-    rows = list(csv.reader(open(path, encoding='utf-8-sig', newline='')))
-    header, body = rows[0], rows[1:]
-    expected = ['id', 'english_phrase', 'translation_phrase', 'translation_version', 'uploaded',
-                'user_id', 'yes_or_no', 'yes', 'no']
-    if header[:9] != expected:
-        sys.exit(f'{path}: unexpected header {header}')
+    reader = csv.DictReader(open(path, encoding='utf-8-sig', newline=''))
+    missing = [c for c in PROD_COLUMNS if c not in (reader.fieldnames or [])]
+    if missing:
+        sys.exit(f'{path}: no {", ".join(missing)} column in header {reader.fieldnames}')
     prod = {}
-    for r in body:
-        prod.setdefault(r[1], r)
+    for r in reader:
+        prod.setdefault(r['english_phrase'], {c: r[c] or '' for c in PROD_COLUMNS})
     return prod
 
 
@@ -80,10 +82,10 @@ def read_definition_texts(directory):
 
 
 def same_value(row, prod_row):
-    if prod_row[2] != row[1]:
+    if prod_row['translation_phrase'] != row[1]:
         return False
     if len(row) > 2 and row[2].lower() == 'true':
-        return [row[3], row[4]] == [prod_row[7], prod_row[8]]
+        return [row[3], row[4]] == [prod_row['yes'], prod_row['no']]
     return True
 
 
@@ -107,7 +109,8 @@ def main():
         excluded = {json.loads(line) for line in open(a.exclude, encoding='utf-8')
                     if line.strip() and not line.startswith('#')}
 
-    delta, report = [], {'add': [], 'replace': [], 'same': [], 'excluded': [], 'shared_not_replaced': []}
+    delta, report = [], {'add': [], 'fill': [], 'replace': [], 'same': [], 'excluded': [],
+                         'shared_not_replaced': [], 'yes_no_flag': []}
     for row in master:
         english = row[0]
         if english in excluded:
@@ -115,15 +118,21 @@ def main():
             continue
         prod_row = prod.get(english)
         if prod_row is None:
-            delta.append(row)
-            report['add'].append(english)
+            decision = 'add'
+        elif not prod_row['translation_phrase']:
+            decision = 'fill'
         elif same_value(row, prod_row):
-            report['same'].append(english)
-        elif prod_row[5].startswith(tuple(a.pcs_uploader)) and norm(english) in pcs_texts:
-            delta.append(row)
-            report['replace'].append(english)
+            decision = 'same'
+        elif prod_row['user_id'].startswith(tuple(a.pcs_uploader)) and norm(english) in pcs_texts:
+            decision = 'replace'
         else:
-            report['shared_not_replaced'].append(english)
+            decision = 'shared_not_replaced'
+        report[decision].append(english)
+        if decision in ('add', 'fill', 'replace'):
+            delta.append(row)
+            # A row without the yes/no columns sends no yesOrNo flag, so prod's Yes/No marking may be lost.
+            if prod_row and prod_row['yes_or_no'].lower() in ('t', 'true') and len(row) < 3:
+                report['yes_no_flag'].append(english)
 
     with open(a.out, 'wb') as f:
         f.write(''.join(encode(r) + '\r\n' for r in delta).encode('utf-8'))
@@ -132,6 +141,7 @@ def main():
 
     print(f'master rows: {len(master)}')
     print(f'  add (not in prod):                 {len(report["add"])}')
+    print(f'  add (in prod with no Welsh):       {len(report["fill"])}')
     print(f'  replace (PCS-owned rows):          {len(report["replace"])}')
     print(f'  same as prod (skipped):            {len(report["same"])}')
     print(f'  shared/other service (skipped):    {len(report["shared_not_replaced"])}')
@@ -139,6 +149,8 @@ def main():
     print(f'delta rows written: {len(delta)} -> {a.out}')
     for english in report['shared_not_replaced']:
         print(f'  REVIEW shared, kept as prod: {norm(english)[:80]}')
+    for english in report['yes_no_flag']:
+        print(f'  REVIEW prod marks this Yes/No but the master row has no yes/no columns: {norm(english)[:80]}')
 
 
 if __name__ == '__main__':

@@ -29,9 +29,10 @@ WLU. Do not re-save in Excel.
      --exclude bin/welsh/prod-delta-exclude.txt --out bin/welsh/deltas/<date>-prod-delta.csv
    ```
 
-   It adds English prod does not have and replaces a row only when PCS uploaded it and the English is a PCS label. It
-   never replaces another service's row, skips the exclude list, and copies each row byte for byte from the master copy.
-   Check anything it prints as REVIEW.
+   It adds English prod does not have, or has with no Welsh, and replaces a row only when PCS uploaded it and the
+   English is a PCS label. It never replaces another service's row, skips the exclude list, and copies each row byte for
+   byte from the master copy. It reads the export's columns by name, so both export layouts work. Check anything it
+   prints as REVIEW.
 4. Add a Pending row to the log below, merge, then raise the request in #platops-help with the Slack bot:
    **Definition import request**, environment Production, e.g. "Welsh translation import PROD environment, third batch
    (Possessions)". Attach the delta (downloaded from GitHub) to the CFTS ticket it creates, e.g. CFTS-7763.
