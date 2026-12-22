@@ -9,9 +9,7 @@ import {
   checkYourAnswers,
   reasonsForPossession,
   whatAreYourGroundsForPossession,
-  home
-} from '@data/page-data';
-import {
+  home,
   claimantType,
   claimType,
   claimantInformation,
@@ -47,7 +45,7 @@ import {
   statementOfExpressTerms,
   suspensionOfRightToBuyOrderReason,
   suspensionToBuyDemotionOfTenancyOrderReasons,
-  underlesseeMortgageeDetails
+  underlesseeMortgageeDetails,
 } from '@data/page-data-figma';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';

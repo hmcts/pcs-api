@@ -10,7 +10,7 @@ import {
   occupationLicenceDetailsWales,
   prohibitedConductWales,
 } from '@data/page-data-figma';
-import {asbQuestionsWales} from '@data/page-data/asbQuestionsWales.page.data';
+import {asbQuestionsWales} from '@data/page-data-figma/asbQuestionsWales.page.data';
 import {LD_FLAGS, resolveLdFlagged, whenLdFlag} from '@utils/actions/custom-actions/launchDarkly.action';
 
 export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
