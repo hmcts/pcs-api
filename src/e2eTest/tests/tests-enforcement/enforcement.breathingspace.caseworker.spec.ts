@@ -7,6 +7,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseSummary } from '@data/index.selector.enforcement';
+import { home } from '@data/page-data-cy';
 
 const caseSummaryUrl = () =>
   `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
@@ -27,6 +28,11 @@ test.beforeEach(async ({ page }) => {
   await performAction('updatePaymentAPI');
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
   await performAction('navigateToUrl', caseSummaryUrl());
+  if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    await performAction('clickButton', home.cymraegLink);
+    // Switching language can reload the case on its first tab, so select Summary again
+    await performAction('clickTab', caseSummary.mainHeader);
+  }
   await performValidation('mainHeader', caseSummary.mainHeader);
 });
 
