@@ -48,7 +48,7 @@ test.afterEach(async () => {
 
 test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', async () => {
   test(
-    'Caseworker enters breathing space on LA-created case - confirmation, summary, events and ExUI availability @enforcement @regression',
+    'Caseworker enters breathing space on LA-created case - confirmation, summary, events and ExUI availability @enforcement @regression @WelshEnabled',
     {
       annotation: [
         { type: 'jira', description: 'https://hmcts.atlassian.net/browse/HDPI-6354' },

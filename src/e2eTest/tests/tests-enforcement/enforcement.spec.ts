@@ -122,7 +122,7 @@ test.afterEach(async () => {
 });
 
 test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
-  test('Warrant - As a Claimant I complete "Warrant of Possession Application" with Eviction Details, Defendant Information, Vulnerable People, Property Access, Financial Details, Suspended Order and ClaimantSOT',
+  test('Warrant - As a Claimant I complete "Warrant of Possession Application" with Eviction Details, Defendant Information, Vulnerable People, Property Access, Financial Details, Suspended Order and ClaimantSOT @WelshEnabled',
     {
       tag: ['@enforcement', '@regression'],
       annotation: [
@@ -348,7 +348,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
     });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder @enforcement @regression', async () => {
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder @enforcement @regression @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -431,7 +431,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     });
   });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Not sure] - ClaimantSOT @enforcement', async () => {
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Not sure] - ClaimantSOT @enforcement @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -544,7 +544,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
   });
 
   // It will be enabled as part of HDPI-9502
-  test('Warrant - Apply for a Warrant of Possession [General application journey] @enforcement', {
+  test('Warrant - Apply for a Warrant of Possession [General application journey] @enforcement @WelshEnabled', {
     annotation: {
       type: 'issue',
       description: 'General application journey is a placeholder for now,this test will be fully etched out when this is ready to be developed',
@@ -576,7 +576,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeaderNewTab);
     });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder no defendants added @noDefendants @enforcement',
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder no defendants added @noDefendants @enforcement @WelshEnabled',
     async () => {
       await performAction('selectEventAndGo', {
         eventType: caseSummary.enforceTheOrderEvent,
@@ -680,7 +680,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
   });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] - NonSuspendedOrder only main defendants name known @onlyMain @enforcement',
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] - NonSuspendedOrder only main defendants name known @onlyMain @enforcement @WelshEnabled',
     async () => {
       await performAction('selectEventAndGo', {
         eventType: caseSummary.enforceTheOrderEvent,
@@ -759,7 +759,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
   });
 
-  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async () => {
+  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -798,7 +798,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
 });
 
 test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
-  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async () => {
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -856,7 +856,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     });
   });
 
-  test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async () => {
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -916,7 +916,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     });
   });
 
-  test ('As a claimant user, I can resume the draft application of enforcement @enforcement @regression', async () => {
+  test ('As a claimant user, I can resume the draft application of enforcement @enforcement @regression @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader

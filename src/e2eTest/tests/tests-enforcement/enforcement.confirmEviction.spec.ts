@@ -68,7 +68,7 @@ test.afterEach(async () => {
 });
 
 test.describe('[Enforcement - Confirm Eviction] @nightly', async () => {
-  test('Confirm Eviction - Eviction data provide by Bailiff @enforcement',
+  test('Confirm Eviction - Eviction data provide by Bailiff @enforcement @WelshEnabled',
     async () => {
       await performAction('selectEventAndGo', {
         eventType: caseSummary.confirmEvictionEvent,

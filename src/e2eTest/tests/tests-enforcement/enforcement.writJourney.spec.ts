@@ -104,7 +104,7 @@ test.afterEach(async () => {
 });
 
 test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
-  test('Writ - Apply for a Writ of Possession - Have you hired HCEO [Yes] - Repayment [SOME] - ClaimantSOT',
+  test('Writ - Apply for a Writ of Possession - Have you hired HCEO [Yes] - Repayment [SOME] - ClaimantSOT @WelshEnabled',
     {
       tag: ['@enforcement', '@regression','@writ'],
       annotation: [
@@ -225,9 +225,9 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         });
       });
 
-    });
+  });
 
-  test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, Welsh Language and Legal Representative Statement of Truth @enforcement @regression', async () => {
+  test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, Welsh Language and Legal Representative Statement of Truth @enforcement @regression @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -285,7 +285,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     });
   });
 
-  test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, English and Welsh Language, and Claimant Statement of Truth - ClaimantSOT @enforcement', async () => {
+  test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, English and Welsh Language, and Claimant Statement of Truth - ClaimantSOT @enforcement @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -374,7 +374,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
   });
 
-  test('Writ - As a Claimant I receive an error message when the claim is not transferred to the High Court for a "Writ of Possession Application" @enforcement', async () => {
+  test('Writ - As a Claimant I receive an error message when the claim is not transferred to the High Court for a "Writ of Possession Application" @enforcement @WelshEnabled', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enforceTheOrderEvent,
       nextPage: enforcementApplication.mainHeader
@@ -395,7 +395,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     await performValidation('autoValidatePageContent');
   });
 
-  test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {
+  test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement @WelshEnabled', {
     annotation: {
       type: 'issue',
       description: 'General application journey is a placeholder for now, this test will be fully etched out when this is ready to be developed',
@@ -427,5 +427,5 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
 
       await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeaderNewTab);
-    });
   });
+});
