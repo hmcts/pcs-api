@@ -16,3 +16,6 @@ export * from './areThereAnyReasonsThatThisApplicationShouldNotBeShared.page.dat
 export * from './selectParty.page.data.cy';
 export * from './statementOfTruth.page.data.cy';
 export * from './confirmGenApps.page.data.cy';
+export * from './serviceRequest.page.data.cy';
+export * from './enterPaymentDetails.page.data.cy';
+export * from './confirmYourPayment.page.data.cy';
