@@ -866,7 +866,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       tag: ['@enforcement', '@WelshEnabled', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
-        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (Welsh tracker row 109, agreed 22 Dec 2026). AC05: Cancel returns to the previously selected tab (Summary/Crynodeb), which is ExUI\'s expected behaviour. AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (Welsh tracker row 109, agreed 22 Dec 2026). AC05 in Welsh: open question – Cancel returns to Partïon achos instead of Crynodeb (English correctly returns to Summary); raised with BA/ExUI, test left failing at this step until resolved. AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
       ],
     },
     async () => {
