@@ -1,12 +1,13 @@
 import * as englishData from './page-data';
 import * as englishDataFigma from './page-data-figma';
 import * as welshData from './page-data-figma-cy';
+import * as englishDataCommonComponent from './page-data-figma/page-data-common-component';
+import * as welshDataCommonComponent from './page-data-cy/page-data-common-component-cy';
 import { beforeYouStart as englishBeforeYouStart } from './page-data/beforeYouStart.page.data';
 import { checkYourAnswersCaseLinking as englishCheckYourAnswersCaseLinking } from './page-data/checkYourAnswersCaseLinking.page.data';
 import { selectCasesToLink as englishSelectCasesToLink } from './page-data/selectCaseToLink.page.data';
 import { selectCasesToUnLink as englishSelectCasesToUnLink } from './page-data/selectCasesToUnLink.page.data';
 import { history as englishHistory } from './page-data/history.page.data';
-import { reviewSupport as englishReviewSupport } from './page-data-figma/page-data-common-component/reviewSupport.page.data';
 import { checkAndSubmit as englishCheckAndSubmit } from './page-data-figma/page-data-legalRepresentative/checkAndSubmit.page.data';
 import { clientDetails as englishClientDetails } from './page-data-figma/page-data-legalRepresentative/clientDetails.page.data';
 import { noc as englishNoc } from './page-data-figma/page-data-legalRepresentative/noc.page.data';
@@ -14,7 +15,9 @@ import { noticeOfChangeSuccessful as englishNoticeOfChangeSuccessful } from './p
 
 /**
  * Page data for the Common Component tests: Welsh when RUN_E2E_IN_WELSH=true, English otherwise.
- * A page with no Welsh file (no entry in page-data-figma-cy) falls back to its English data.
+ * The Common Component pages come from page-data-cy/page-data-common-component-cy (Welsh) and
+ * page-data-figma/page-data-common-component (English). Any other page with no Welsh file
+ * (no entry in page-data-figma-cy) falls back to its English data.
  */
 const isWelsh = process.env.RUN_E2E_IN_WELSH?.toLowerCase() === 'true';
 const welsh: Partial<typeof welshData> = isWelsh ? welshData : {};
@@ -39,23 +42,31 @@ export const clientDetails = welsh.clientDetails ?? englishClientDetails;
 export const noc = welsh.noc ?? englishNoc;
 export const noticeOfChangeSuccessful = welsh.noticeOfChangeSuccessful ?? englishNoticeOfChangeSuccessful;
 
-export const addCommentsForFlag = welsh.addCommentsForFlag ?? englishDataFigma.addCommentsForFlag;
-export const challengedAccessSuccess = welsh.challengedAccessSuccess ?? englishDataFigma.challengedAccessSuccess;
-export const challengedCaseDetails = welsh.challengedCaseDetails ?? englishDataFigma.challengedCaseDetails;
-export const confirmStatusForFlag = welsh.confirmStatusForFlag ?? englishDataFigma.confirmStatusForFlag;
-export const globalSearch = welsh.globalSearch ?? englishDataFigma.globalSearch;
-export const manageCaseFlags = welsh.manageCaseFlags ?? englishDataFigma.manageCaseFlags;
-export const noResultFound = welsh.noResultFound ?? englishDataFigma.noResultFound;
-export const reviewFlagDetails = welsh.reviewFlagDetails ?? englishDataFigma.reviewFlagDetails;
-export const reviewSupport = welsh.reviewSupport ?? englishReviewSupport;
-export const searchResults = welsh.searchResults ?? englishDataFigma.searchResults;
-export const selectFlagType = welsh.selectFlagType ?? englishDataFigma.selectFlagType;
-export const specialMeasureForFlag = welsh.specialMeasureForFlag ?? englishDataFigma.specialMeasureForFlag;
-export const updateFlagComments = welsh.updateFlagComments ?? englishDataFigma.updateFlagComments;
-export const viewCaseFlag = welsh.viewCaseFlag ?? englishDataFigma.viewCaseFlag;
-export const whereShouldThisFlagBeAdded = welsh.whereShouldThisFlagBeAdded ?? englishDataFigma.whereShouldThisFlagBeAdded;
-export const whyDoYouNeedToAccessThisCase = welsh.whyDoYouNeedToAccessThisCase ?? englishDataFigma.whyDoYouNeedToAccessThisCase;
-export const workAccess = welsh.workAccess ?? englishDataFigma.workAccess;
+const selectedDataCommonComponent = isWelsh
+  ? welshDataCommonComponent
+  : englishDataCommonComponent;
+
+const dataCommonComponent = selectedDataCommonComponent as typeof welshDataCommonComponent;
+
+export const {
+  addCommentsForFlag,
+  challengedAccessSuccess,
+  challengedCaseDetails,
+  confirmStatusForFlag,
+  globalSearch,
+  manageCaseFlags,
+  noResultFound,
+  reviewFlagDetails,
+  reviewSupport,
+  searchResults,
+  selectFlagType,
+  specialMeasureForFlag,
+  updateFlagComments,
+  viewCaseFlag,
+  whereShouldThisFlagBeAdded,
+  whyDoYouNeedToAccessThisCase,
+  workAccess
+} = dataCommonComponent;
 
 // Make a claim journey (used by groupAccess through createCase.action)
 export const additionalReasonsForPossession = welsh.additionalReasonsForPossession ?? englishDataFigma.additionalReasonsForPossession;
@@ -111,23 +122,23 @@ const PAGE_PAIRS: Array<[unknown, unknown]> = [
   [englishClientDetails, welshData.clientDetails],
   [englishNoc, welshData.noc],
   [englishNoticeOfChangeSuccessful, welshData.noticeOfChangeSuccessful],
-  [englishDataFigma.addCommentsForFlag, welshData.addCommentsForFlag],
-  [englishDataFigma.challengedAccessSuccess, welshData.challengedAccessSuccess],
-  [englishDataFigma.challengedCaseDetails, welshData.challengedCaseDetails],
-  [englishDataFigma.confirmStatusForFlag, welshData.confirmStatusForFlag],
-  [englishDataFigma.globalSearch, welshData.globalSearch],
-  [englishDataFigma.manageCaseFlags, welshData.manageCaseFlags],
-  [englishDataFigma.noResultFound, welshData.noResultFound],
-  [englishDataFigma.reviewFlagDetails, welshData.reviewFlagDetails],
-  [englishReviewSupport, welshData.reviewSupport],
-  [englishDataFigma.searchResults, welshData.searchResults],
-  [englishDataFigma.selectFlagType, welshData.selectFlagType],
-  [englishDataFigma.specialMeasureForFlag, welshData.specialMeasureForFlag],
-  [englishDataFigma.updateFlagComments, welshData.updateFlagComments],
-  [englishDataFigma.viewCaseFlag, welshData.viewCaseFlag],
-  [englishDataFigma.whereShouldThisFlagBeAdded, welshData.whereShouldThisFlagBeAdded],
-  [englishDataFigma.whyDoYouNeedToAccessThisCase, welshData.whyDoYouNeedToAccessThisCase],
-  [englishDataFigma.workAccess, welshData.workAccess],
+  [englishDataCommonComponent.addCommentsForFlag, welshDataCommonComponent.addCommentsForFlag],
+  [englishDataCommonComponent.challengedAccessSuccess, welshDataCommonComponent.challengedAccessSuccess],
+  [englishDataCommonComponent.challengedCaseDetails, welshDataCommonComponent.challengedCaseDetails],
+  [englishDataCommonComponent.confirmStatusForFlag, welshDataCommonComponent.confirmStatusForFlag],
+  [englishDataCommonComponent.globalSearch, welshDataCommonComponent.globalSearch],
+  [englishDataCommonComponent.manageCaseFlags, welshDataCommonComponent.manageCaseFlags],
+  [englishDataCommonComponent.noResultFound, welshDataCommonComponent.noResultFound],
+  [englishDataCommonComponent.reviewFlagDetails, welshDataCommonComponent.reviewFlagDetails],
+  [englishDataCommonComponent.reviewSupport, welshDataCommonComponent.reviewSupport],
+  [englishDataCommonComponent.searchResults, welshDataCommonComponent.searchResults],
+  [englishDataCommonComponent.selectFlagType, welshDataCommonComponent.selectFlagType],
+  [englishDataCommonComponent.specialMeasureForFlag, welshDataCommonComponent.specialMeasureForFlag],
+  [englishDataCommonComponent.updateFlagComments, welshDataCommonComponent.updateFlagComments],
+  [englishDataCommonComponent.viewCaseFlag, welshDataCommonComponent.viewCaseFlag],
+  [englishDataCommonComponent.whereShouldThisFlagBeAdded, welshDataCommonComponent.whereShouldThisFlagBeAdded],
+  [englishDataCommonComponent.whyDoYouNeedToAccessThisCase, welshDataCommonComponent.whyDoYouNeedToAccessThisCase],
+  [englishDataCommonComponent.workAccess, welshDataCommonComponent.workAccess],
   [englishDataFigma.additionalReasonsForPossession, welshData.additionalReasonsForPossession],
   [englishData.addressCheckYourAnswers, welshData.addressCheckYourAnswers],
   [englishData.addressDetails, welshData.addressDetails],

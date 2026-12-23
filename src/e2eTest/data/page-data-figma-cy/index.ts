@@ -29,7 +29,6 @@ export * from '@data/page-data-figma-cy/home.page.data.cy';
 export * from '@data/page-data-figma-cy/housingPossessionClaim.page.data.cy';
 export * from '@data/page-data-figma-cy/mediationAndSettlement.page.data.cy';
 export * from '@data/page-data-figma-cy/moneyJudgment.page.data.cy';
-export * from '@data/page-data-figma-cy/page-data-common-component';
 export * from '@data/page-data-figma-cy/page-data-legalRepresentative';
 export * from '@data/page-data-figma-cy/preActionProtocol.page.data.cy';
 export * from '@data/page-data-figma-cy/provideMoreDetailsOfClaim.page.data.cy';
