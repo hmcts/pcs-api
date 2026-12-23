@@ -1,12 +1,12 @@
 import { expect, Page } from '@playwright/test';
 import { createCaseApiData } from '@data/api-data';
-import { home, user } from '@data/page-data-figma';
+import { home, user } from '@data/page-data';
 import { caseSummary } from '@data/index.selector.enforcement';
 import {
   enterBreathingSpace,
   enterBreathingSpacecheckYourAnswers,
-} from '@data/page-data-figma/page-data-caseManagement-figma';
-import { enterBreathingSpaceCaseworker } from '@data/page-data-figma/page-data-enforcement-figma/enterBreathingSpaceCaseworker.page.data';
+} from '@data/page-data/page-data-caseManagement';
+import { enterBreathingSpaceCaseworker } from '@data/page-data/page-data-enforcement/enterBreathingSpaceCaseworker.page.data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { addressInfo } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';

@@ -2,7 +2,7 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { caseSummary } from '@data/page-data-figma';
+import { caseSummary } from '@data/page-data';
 import {
   evidenceUpload,
   warrantOfRestitutionAnyoneAtPropertyRiskIntro,
@@ -14,13 +14,13 @@ import {
   propertyAccessDetails,
   shareEvidenceWithJudge,
   vulnerableAdultsChildren,
-} from '@data/page-data-figma/page-data-enforcement-figma';
+} from '@data/page-data/page-data-enforcement';
 import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { explainHowDefendantsReturned } from '@data/page-data-figma/page-data-enforcement-figma/explainHowDefendantsReturned.page.data';
+import { explainHowDefendantsReturned } from '@data/page-data/page-data-enforcement/explainHowDefendantsReturned.page.data';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 test.beforeEach(async ({ page }, testInfo) => {

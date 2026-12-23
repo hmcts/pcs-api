@@ -5,11 +5,11 @@ import { test } from '@utils/test-fixtures';
 import { createCaseApiData, createCaseEventTokenApiData, getCaseApiData, submitCaseApiData } from '@data/api-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { user } from '@data/user-data';
-import { caseSummary, home, contactDetailsLR } from '@data/page-data-figma';
+import { caseSummary, home, contactDetailsLR } from '@data/page-data';
 import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import {startNow } from "@data/page-data-figma/page-data-legalRepresentative/startNow.page.data";
-import {deleteDraftResponse} from "@data/page-data-figma/page-data-legalRepresentative";
+import {startNow } from "@data/page-data/page-data-legalRepresentative/startNow.page.data";
+import {deleteDraftResponse} from "@data/page-data/page-data-legalRepresentative";
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
 
 test.beforeEach(async ({ page, context }, testInfo) => {

@@ -10,7 +10,7 @@ import {
   claimantType,
   claimType,
   postcodeNotAssignedToCourt,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import {
   initializeExecutor,
   performAction,

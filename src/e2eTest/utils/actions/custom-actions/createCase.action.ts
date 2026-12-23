@@ -59,19 +59,19 @@ import {
   underlesseeMortgageeEntitledToClaimRelief,
   wantToUploadDocuments,
   checkYourAnswersCaseNote,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
 import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
 import {formatCaseStateText, formatCurrency, formatDate, formatDateTime, formatUploadDocName, formatText, formatWord} from '@utils/common/string.utils';
-import {noc} from "@data/page-data-figma/page-data-legalRepresentative/noc.page.data";
-import {clientDetails} from "@data/page-data-figma/page-data-legalRepresentative/clientDetails.page.data";
-import {checkAndSubmit} from "@data/page-data-figma/page-data-legalRepresentative/checkAndSubmit.page.data";
-import {somethingWentWrong} from "@data/page-data-figma/page-data-legalRepresentative/somethingWentWrong.page.data";
+import {noc} from "@data/page-data/page-data-legalRepresentative/noc.page.data";
+import {clientDetails} from "@data/page-data/page-data-legalRepresentative/clientDetails.page.data";
+import {checkAndSubmit} from "@data/page-data/page-data-legalRepresentative/checkAndSubmit.page.data";
+import {somethingWentWrong} from "@data/page-data/page-data-legalRepresentative/somethingWentWrong.page.data";
 import {
   noticeOfChangeSuccessful
-} from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
+} from "@data/page-data/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
 export let caseNumber: string;

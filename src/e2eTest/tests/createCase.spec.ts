@@ -46,7 +46,7 @@ import {
   suspensionOfRightToBuyOrderReason,
   suspensionToBuyDemotionOfTenancyOrderReasons,
   underlesseeMortgageeDetails,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { test } from '@utils/test-fixtures';

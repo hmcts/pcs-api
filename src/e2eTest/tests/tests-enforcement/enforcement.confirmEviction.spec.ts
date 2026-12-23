@@ -2,13 +2,13 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { caseSummary } from '@data/page-data-figma';
+import { caseSummary } from '@data/page-data';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { confirmEvictionDetails, evictionDate } from '@data/page-data-figma/page-data-enforcement-figma';
+import { confirmEvictionDetails, evictionDate } from '@data/page-data/page-data-enforcement';
 import {home} from "@data/page-data-cy";
 
 test.beforeEach(async ({ page } ) => {

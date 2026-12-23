@@ -3,11 +3,11 @@ import { initializeExecutor } from '@utils/controller';
 import test from '@playwright/test';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { caseSummary, user } from '@data/page-data-figma';
+import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction, performValidation } from '@utils/controller-caseManagement';
 import { allPartyDetails } from '@utils/actions/custom-actions/custom-actions-caseManagement';
-import { enterBreathingSpace, enterBreathingSpacecheckYourAnswers} from '@data/page-data-figma/page-data-caseManagement-figma';
+import { enterBreathingSpace, enterBreathingSpacecheckYourAnswers} from '@data/page-data/page-data-caseManagement';
 
 
 test.use({ storageState: undefined })

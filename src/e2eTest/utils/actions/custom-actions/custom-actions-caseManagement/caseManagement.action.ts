@@ -6,7 +6,7 @@ import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { performAction, performValidation } from '@utils/controller-caseManagement';
 import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT, actionRetries, waitForPageRedirectionTimeout } from 'playwright.config';
-import { caseSummary, home } from '@data/page-data-figma';
+import { caseSummary, home } from '@data/page-data';
 import { formatDateTimeNonBST, generateRandomString } from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
 import {
@@ -44,7 +44,7 @@ import {
   recordWarrantReturn,
   decideEnforcement,
   confirmEnforcementDecision
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
 import {
@@ -58,9 +58,9 @@ import {
 } from '@utils/actions/element-actions/uploadFile.action';
 import path from 'path';
 import { compareMaps } from '@utils/common/compareMaps.util';
-import {makeAnOrder} from "@data/page-data-figma/page-data-judicialOrders-figma";
+import {makeAnOrder} from "@data/page-data/page-data-judicialOrders";
 import { manageHearingApiData } from "@data/api-data";
-import { checkYourAnswersRecordWarrantOutcome, confirmRecordWarrantOutcome } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { checkYourAnswersRecordWarrantOutcome, confirmRecordWarrantOutcome } from '@data/page-data/page-data-caseManagement';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 

@@ -3,11 +3,11 @@ import {initializeExecutor, performValidation} from '@utils/controller';
 import test from '@playwright/test';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import {caseSummary, home, user} from '@data/page-data-figma';
+import {caseSummary, home, user} from '@data/page-data';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import {
   checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage, replyToMessageDetails, replyToMessage
-} from "@data/page-data-figma/page-data-caseManagement-figma";
+} from "@data/page-data/page-data-caseManagement";
 import {getBSTMinutesBetween} from "@utils/common/string.utils";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';

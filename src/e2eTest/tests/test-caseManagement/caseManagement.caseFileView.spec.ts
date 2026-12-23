@@ -3,7 +3,7 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import test from '@playwright/test';
 import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { home } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 

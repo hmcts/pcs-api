@@ -6,20 +6,20 @@ import {
   checkYourAnswersUploadAdditionalDocs,
   confirmIfTheseDocumentsRelateToAnApplication, documentsUploadConfirm,
   uploadYourDocuments
-} from "@data/page-data-figma/page-data-legalRepresentative";
+} from "@data/page-data/page-data-legalRepresentative";
 import {performAction, performActions, performValidation} from '../../controller';
 import { IAction, actionRecord } from '../../interfaces';
-import {uploadAdditionalDocumentsInformation} from "@data/page-data-figma/page-data-legalRepresentative";
+import {uploadAdditionalDocumentsInformation} from "@data/page-data/page-data-legalRepresentative";
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../playwright.config";
-import {home} from "@data/page-data-figma";
+import {home} from "@data/page-data";
 import {caseInfo} from "@utils/actions/custom-actions/createCaseAPI.action";
 import {createCaseApiData} from "@data/api-data";
 import {compareMaps} from "@utils/common/compareMaps.util";
 import {FieldsStore} from "@utils/actions/custom-actions";
 import {
   confirmIfTheseDocumentsRelateToCounterClaim
-} from "@data/page-data-figma/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";
+} from "@data/page-data/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";
 
 const cyaMap = new Map<string, string>();
 export const documentsAddressInfo = {

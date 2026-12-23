@@ -4,7 +4,7 @@ import test from '@playwright/test';
 import { waitForClaimIssuance } from '@utils/common/claimIssuance.utils';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { caseSummary, home, user } from '@data/page-data-figma';
+import { caseSummary, home, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction, performValidation } from '@utils/controller-caseManagement';
 import { allPartyDetails } from '@utils/actions/custom-actions/custom-actions-caseManagement';
@@ -16,7 +16,7 @@ import {
   checkYourAnswersManageHearing,
   editHearing,
   manageHearing
-} from "@data/page-data-figma/page-data-caseManagement-figma";
+} from "@data/page-data/page-data-caseManagement";
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";

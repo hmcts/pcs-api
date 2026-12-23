@@ -10,8 +10,8 @@ import {
   uploadDocumentsToSupportDefendantsApplication,
   whatOrderDoYouWantTheCourtToMakeAndWhy,
   whichLanguageDidYouUseToCompleteThisService
-} from '@data/page-data-figma/page-data-genApps-figma';
-import { statementOfTruthClaimant } from "@data/page-data-figma/page-data-genApps-claimant-figma";
+} from '@data/page-data/page-data-genApps';
+import { statementOfTruthClaimant } from "@data/page-data/page-data-genApps-claimant";
 import { Page, expect, test } from '@playwright/test';
 import { compareMaps } from '@utils/common/compareMaps.util';
 import { performAction, performValidation } from '@utils/controller-genApps';
@@ -19,12 +19,12 @@ import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { FieldsStore } from './recordAnsweredFields.action';
 import { generateRandomString, stringToCamelCase } from '@utils/common/string.utils';
 import { defaultJourney, journeys } from '@utils/common/journeyMappingGenApps';
-import { selectParty } from '@data/page-data-figma/page-data-genApps-figma/selectParty.page.data';
+import { selectParty } from '@data/page-data/page-data-genApps/selectParty.page.data';
 import { caseInfo } from '../createCaseAPI.action';
 import { createCaseApiData, GEN_APP_DRAFT_ORDER_WORDING } from '@data/api-data';
 import {performActions} from "@utils/controller";
 import { SHORT_TIMEOUT } from '../../../../playwright.config';
-import {caseSummary, home} from "@data/page-data-figma";
+import {caseSummary, home} from "@data/page-data";
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../../playwright.config";
 

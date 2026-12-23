@@ -3,13 +3,13 @@ import { initializeExecutor } from '@utils/controller';
 import test, { expect } from '@playwright/test';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { caseSummary, user } from '@data/page-data-figma';
+import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction, performValidation } from '@utils/controller-caseManagement';
 import {
   recordWarrantReturn,
   checkYourAnswersRecordWarrantOutcome as cya,
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';

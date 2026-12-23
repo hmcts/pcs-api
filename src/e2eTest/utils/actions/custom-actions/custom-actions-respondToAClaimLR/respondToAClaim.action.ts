@@ -1,8 +1,8 @@
 import {expect, Page} from '@playwright/test';
-import { addressDetails, home, contactDetailsLR } from '@data/page-data-figma';
+import { addressDetails, home, contactDetailsLR } from '@data/page-data';
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
 import {performAction, performActions, performValidation} from '@utils/controller';
-import {confirmDeleteDraftResponse, deleteDraftResponse} from "@data/page-data-figma/page-data-legalRepresentative";
+import {confirmDeleteDraftResponse, deleteDraftResponse} from "@data/page-data/page-data-legalRepresentative";
 import { caseInfo } from '../createCaseAPI.action';
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../../playwright.config";

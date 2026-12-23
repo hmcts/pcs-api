@@ -1,8 +1,8 @@
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { expect, Page } from '@playwright/test';
 import { performAction, performActions, performValidation } from '@utils/controller';
-import { enterPaymentDetails } from '@data/page-data-figma/enterPaymentDetails.page.data';
-import { caseSummary, serviceRequest } from '@data/page-data-figma';
+import { enterPaymentDetails } from '@data/page-data/enterPaymentDetails.page.data';
+import { caseSummary, serviceRequest } from '@data/page-data';
 import { backDateTheCasePaymentApiData } from '@data/api-data/backDateTheCasePayment.api.data';
 import { refundAndRemission } from '@data/user-data/staff.user.data';
 import Axios from "axios";

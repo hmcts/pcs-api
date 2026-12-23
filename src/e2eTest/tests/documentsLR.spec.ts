@@ -1,28 +1,28 @@
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
 import test, { BrowserContext, expect, Page } from '@playwright/test';
-import { caseSummary } from '@data/page-data-figma/caseSummary.page.data';
+import { caseSummary } from '@data/page-data/caseSummary.page.data';
 import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { allPartyDetails, caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
   confirmIfTheseDocumentsRelateToAnApplication, documentsUploadConfirm, uploadAdditionalDocumentsInformation, uploadYourDocuments
-} from "@data/page-data-figma/page-data-legalRepresentative";
+} from "@data/page-data/page-data-legalRepresentative";
 import { makeAnApplicationApiData } from "@data/api-data";
 import { initializeCMExecutor } from "@utils/controller-caseManagement";
 import { getCaseTypeId } from "@utils/common/caseType.utils";
 import { VERY_LONG_TIMEOUT } from "../playwright.config";
 import {
   checkYourAnswersUploadAdditionalDocs,
-} from "@data/page-data-figma/page-data-legalRepresentative/checkYourAnswersUploadAdditionalDocs.page.data";
+} from "@data/page-data/page-data-legalRepresentative/checkYourAnswersUploadAdditionalDocs.page.data";
 import { FieldsStore } from '@utils/actions/custom-actions/recordAnsweredFields.action';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { getFormattedDate } from '@utils/common/string.utils';
-import { home } from '@data/page-data-figma';
+import { home } from '@data/page-data';
 import {
   confirmIfTheseDocumentsRelateToCounterClaim
-} from "@data/page-data-figma/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";
+} from "@data/page-data/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";
 import {midEventLRRespondPossessionClaimApiData} from "@data/api-data/respondPossessionClaimMidEventLR.api.data";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 

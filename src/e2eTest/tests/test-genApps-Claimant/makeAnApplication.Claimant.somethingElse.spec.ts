@@ -2,7 +2,7 @@ import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor } from '@utils/controller';
 import test, { expect } from '@playwright/test';
 import { initializeGenAppsExecutor, performAction, performValidation } from '@utils/controller-genApps';
-import { caseSummary } from '@data/page-data-figma/caseSummary.page.data';
+import { caseSummary } from '@data/page-data/caseSummary.page.data';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
@@ -13,7 +13,7 @@ import {
   uploadDocumentsToSupportYourApplication,
   whichLanguageDidYouUseToCompleteThisService, checkYourAnswersClaimantGenApps, statementOfTruthClaimant,
   askTheCourtToMakeAnOrder
-} from "@data/page-data-figma/page-data-genApps-claimant-figma";
+} from "@data/page-data/page-data-genApps-claimant";
 
 test.beforeEach(async ({ page }) => {
   initializeExecutor(page);

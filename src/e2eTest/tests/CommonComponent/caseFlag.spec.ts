@@ -17,7 +17,7 @@ import {
   whyDoYouNeedToAccessThisCase,
   challengedCaseDetails,
   challengedAccessSuccess,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import { staffUsers } from '@data/user-data/staff.user.data';
 import { judicial, judicialUsers } from '@data/user-data/judicial.user.data';
 import { dismissCookieBanner } from '@config/cookie-banner';
