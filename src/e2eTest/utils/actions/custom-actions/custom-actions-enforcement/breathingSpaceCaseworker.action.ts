@@ -83,11 +83,11 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     // (the caseManagement breathing space spec calls it in its beforeEach).
     await performCaseManagementAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
 
-    await performValidation('dropdownOption', caseSummary.nextStepEventList, {
+    await performValidation('dropdownOption', caseSummary.caseworkerNextStepEventList, {
       text: caseSummary.enterBreathingSpaceEvent,
       shouldBeAvailable: true,
     });
-    await performValidation('dropdownOption', caseSummary.nextStepEventList, {
+    await performValidation('dropdownOption', caseSummary.caseworkerNextStepEventList, {
       text: enterBreathingSpaceCaseworker.liftEvent,
       shouldBeAvailable: false,
     });
@@ -96,6 +96,8 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.enterBreathingSpaceEvent,
       nextPage: enterBreathingSpace.mainHeader,
+      eventList: caseSummary.caseworkerNextStepEventList,
+      goButton: caseSummary.caseworkerGo,
     });
     await performCaseManagementAction('validateEnterBreathingSpacePage');
     await performCaseManagementAction('validateReferenceNumberLengthError');
@@ -120,11 +122,11 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     await this.validateBreathingSpaceSummaryDetails();
 
     // AC07
-    await performValidation('dropdownOption', caseSummary.nextStepEventList, {
+    await performValidation('dropdownOption', caseSummary.caseworkerNextStepEventList, {
       text: enterBreathingSpaceCaseworker.liftEvent,
       shouldBeAvailable: true,
     });
-    await performValidation('dropdownOption', caseSummary.nextStepEventList, {
+    await performValidation('dropdownOption', caseSummary.caseworkerNextStepEventList, {
       text: caseSummary.enterBreathingSpaceEvent,
       shouldBeAvailable: false,
     });

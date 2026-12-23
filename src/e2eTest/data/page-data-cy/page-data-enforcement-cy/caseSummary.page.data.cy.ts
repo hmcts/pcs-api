@@ -1,6 +1,7 @@
 export const caseSummary = {
   title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
   mainHeader: 'Crynodeb',
+  casePartiesHeader: 'Partïon yr Achos',
   nextStepEventList: 'Cam nesaf',
   amendRepresentativeDetails: 'Amend representative’s details',
   linkCaseEvent: 'Link cases',
@@ -14,10 +15,14 @@ export const caseSummary = {
   uploadAdditionalDocuments: 'Uwchlwytho dogfennau ychwanegol',
   addCaseNote: 'Add a case note',
   go: 'Ewch',
+  // The caseworker works in a new session that is never switched to Welsh, so these stay in English
+  caseworkerNextStepEventList: 'Next step',
+  caseworkerGo: 'Go',
   HistoryTab: 'History',
   linkedCasesTab: 'Linked Cases',
   linkedCasesHeader: 'Linked cases',
-  serviceRequestTab: 'Service Request',
+  // Matched by position to the English Service Request tab; the Welsh label is the app's translation
+  serviceRequestTab: 'Cais i Gyflwyno',
   requestSupport: 'Request support',
   manageSupport: 'Manage support',
   reviewSupport: 'Review support request',
@@ -30,8 +35,8 @@ export const caseSummary = {
   enterAGenApp: 'Enter a general application',
   manageParties: 'Manage parties',
   manageHearing: 'Manage hearing',
-  deleteDraftApplicationEvent: 'Delete draft application',
-  resumeDraftApplicationEvent: 'Resume draft application',
+  deleteDraftApplicationEvent: 'Dileu y cais drafft',
+  resumeDraftApplicationEvent: 'Ail-gychwyn y cais drafft',
   deleteDraftResponse: 'Delete draft response',
   addJudicialNote: 'Add a judicial note'
 }

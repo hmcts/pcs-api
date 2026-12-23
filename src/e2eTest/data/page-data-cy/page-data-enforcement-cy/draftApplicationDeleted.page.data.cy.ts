@@ -1,4 +1,4 @@
 export const draftApplicationDeleted = {
-    mainHeader: 'Delete draft application',
+    mainHeader: 'Dileu y cais drafft',
     closeAndReturnToCaseListButton: 'Cau a dychwelyd i fanylion yr achos',
 }

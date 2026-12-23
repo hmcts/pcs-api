@@ -1,0 +1,17 @@
+export const helpPayingTheFee = {
+  mainHeader: `Cadarnhewch a yw'r diffynnydd angen help i dalu ffioedd`,
+  doYouNeedHelpPayingTheFeeQuestion: `A yw'r diffynnydd angen help i dalu’r ffi am wneud y cais hwn?`,
+  yesRadioOption: `Ydw`,
+  noRadioOption: `Nac ydw`,
+  itUsuallyCostParagraph: `Fel arfer mae'n costio £126 i wneud cais. Bydd y ffi yn cynyddu i £321 os:`,
+  youHaveAlreadyToldList: `bydd y diffynnydd eisoes wedi dweud wrth y parti arall eu bod yn gwneud y cais hwn, ac`,
+  theOtherPartyDidNotAgreeList: `ni wnaeth y parti arall gytuno iddo (mae hyn yn golygu eu bod wedi ei wrthwynebu)`,
+  youSeeFinalApplicationFeeParagraph: `Byddwch yn gweld y ffi derfynol ar gyfer gwneud cais cyn i chi dalu.`,
+  theDefendantMayBeAbleToGetHelpParagraph: `Efallai gall y diffynnydd gael help i dalu'r ffi os ydynt (os yw un neu fwy o’r canlynol yn berthnasol):`,
+  areOnCertainBenefitsList: `yn cael budd-daliadau penodol`,
+  haveLittleOrNoSavingsList: `gyda dim ond ychydig neu dim cynilion`,
+  haveLowIncomeList: `ar incwm isel`,
+  continueButton: `Parhau`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`,
+};
