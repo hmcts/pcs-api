@@ -92,3 +92,96 @@ export const tenancyLicenceDetails = welsh.tenancyLicenceDetails ?? englishDataF
 export const underlesseeMortgageeEntitledToClaimRelief = welsh.underlesseeMortgageeEntitledToClaimRelief ?? englishDataFigma.underlesseeMortgageeEntitledToClaimRelief;
 export const wantToUploadDocuments = welsh.wantToUploadDocuments ?? englishDataFigma.wantToUploadDocuments;
 export const whatAreYourGroundsForPossession = welsh.whatAreYourGroundsForPossession ?? englishData.whatAreYourGroundsForPossession;
+
+/** Every page above as [English data, Welsh data], for helpers that need both languages. */
+const PAGE_PAIRS: Array<[unknown, unknown]> = [
+  [englishData.caseList, welshData.caseList],
+  [englishData.caseSummary, welshData.caseSummary],
+  [englishData.home, welshData.home],
+  [englishData.cancelPayment, welshData.cancelPayment],
+  [englishData.confirmYourPayment, welshData.confirmYourPayment],
+  [englishData.enterPaymentDetails, welshData.enterPaymentDetails],
+  [englishHistory, welshData.history],
+  [englishData.serviceRequest, welshData.serviceRequest],
+  [englishBeforeYouStart, welshData.beforeYouStart],
+  [englishCheckYourAnswersCaseLinking, welshData.checkYourAnswersCaseLinking],
+  [englishSelectCasesToLink, welshData.selectCasesToLink],
+  [englishSelectCasesToUnLink, welshData.selectCasesToUnLink],
+  [englishCheckAndSubmit, welshData.checkAndSubmit],
+  [englishClientDetails, welshData.clientDetails],
+  [englishNoc, welshData.noc],
+  [englishNoticeOfChangeSuccessful, welshData.noticeOfChangeSuccessful],
+  [englishDataFigma.addCommentsForFlag, welshData.addCommentsForFlag],
+  [englishDataFigma.challengedAccessSuccess, welshData.challengedAccessSuccess],
+  [englishDataFigma.challengedCaseDetails, welshData.challengedCaseDetails],
+  [englishDataFigma.confirmStatusForFlag, welshData.confirmStatusForFlag],
+  [englishDataFigma.globalSearch, welshData.globalSearch],
+  [englishDataFigma.manageCaseFlags, welshData.manageCaseFlags],
+  [englishDataFigma.noResultFound, welshData.noResultFound],
+  [englishDataFigma.reviewFlagDetails, welshData.reviewFlagDetails],
+  [englishReviewSupport, welshData.reviewSupport],
+  [englishDataFigma.searchResults, welshData.searchResults],
+  [englishDataFigma.selectFlagType, welshData.selectFlagType],
+  [englishDataFigma.specialMeasureForFlag, welshData.specialMeasureForFlag],
+  [englishDataFigma.updateFlagComments, welshData.updateFlagComments],
+  [englishDataFigma.viewCaseFlag, welshData.viewCaseFlag],
+  [englishDataFigma.whereShouldThisFlagBeAdded, welshData.whereShouldThisFlagBeAdded],
+  [englishDataFigma.whyDoYouNeedToAccessThisCase, welshData.whyDoYouNeedToAccessThisCase],
+  [englishDataFigma.workAccess, welshData.workAccess],
+  [englishDataFigma.additionalReasonsForPossession, welshData.additionalReasonsForPossession],
+  [englishData.addressCheckYourAnswers, welshData.addressCheckYourAnswers],
+  [englishData.addressDetails, welshData.addressDetails],
+  [englishDataFigma.alternativesToPossession, welshData.alternativesToPossession],
+  [englishData.checkYourAnswers, welshData.checkYourAnswers],
+  [englishDataFigma.checkingNotice, welshData.checkingNotice],
+  [englishDataFigma.claimLanguageUsed, welshData.claimLanguageUsed],
+  [englishDataFigma.claimType, welshData.claimType],
+  [englishDataFigma.claimantCircumstances, welshData.claimantCircumstances],
+  [englishDataFigma.claimantInformation, welshData.claimantInformation],
+  [englishDataFigma.claimantType, welshData.claimantType],
+  [englishDataFigma.completingYourClaim, welshData.completingYourClaim],
+  [englishDataFigma.confirm, welshData.confirm],
+  [englishDataFigma.contactPreferences, welshData.contactPreferences],
+  [englishData.createCase, welshData.createCase],
+  [englishDataFigma.defendantCircumstances, welshData.defendantCircumstances],
+  [englishDataFigma.defendantDetails, welshData.defendantDetails],
+  [englishDataFigma.generalApplication, welshData.generalApplication],
+  [englishDataFigma.groundsForPossession, welshData.groundsForPossession],
+  [englishData.housingPossessionClaim, welshData.housingPossessionClaim],
+  [englishDataFigma.mediationAndSettlement, welshData.mediationAndSettlement],
+  [englishDataFigma.moneyJudgment, welshData.moneyJudgment],
+  [englishDataFigma.preactionProtocol, welshData.preactionProtocol],
+  [englishDataFigma.provideMoreDetailsOfClaim, welshData.provideMoreDetailsOfClaim],
+  [englishData.reasonsForPossession, welshData.reasonsForPossession],
+  [englishDataFigma.rentArrears, welshData.rentArrears],
+  [englishDataFigma.rentDetails, welshData.rentDetails],
+  [englishData.resumeClaim, welshData.resumeClaim],
+  [englishData.resumeClaimOptions, welshData.resumeClaimOptions],
+  [englishDataFigma.statementOfTruth, welshData.statementOfTruth],
+  [englishDataFigma.tenancyLicenceDetails, welshData.tenancyLicenceDetails],
+  [englishDataFigma.underlesseeMortgageeEntitledToClaimRelief, welshData.underlesseeMortgageeEntitledToClaimRelief],
+  [englishDataFigma.wantToUploadDocuments, welshData.wantToUploadDocuments],
+  [englishData.whatAreYourGroundsForPossession, welshData.whatAreYourGroundsForPossession]
+];
+
+/**
+ * In Welsh runs, every [English, Welsh] string pair found at the same key of an English page-data
+ * object and its Welsh file (empty Welsh values are left out). Returns [] in English runs.
+ */
+export function welshTextPairs(): Array<[string, string]> {
+  if (!isWelsh) {
+    return [];
+  }
+  const out: Array<[string, string]> = [];
+  const walk = (en: unknown, cy: unknown): void => {
+    if (typeof en === 'string' && typeof cy === 'string') {
+      if (en.trim() && cy.trim()) out.push([en, cy]);
+    } else if (en && cy && typeof en === 'object' && typeof cy === 'object') {
+      for (const key of Object.keys(en as object)) {
+        walk((en as Record<string, unknown>)[key], (cy as Record<string, unknown>)[key]);
+      }
+    }
+  };
+  PAGE_PAIRS.forEach(([en, cy]) => walk(en, cy));
+  return out;
+}

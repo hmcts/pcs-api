@@ -25,4 +25,5 @@ export const home =
     signOutButton: 'Allgofnodi',
     saveForLater: '',
     claimDetailsText: 'Manylion yr hawliad',
+    addNewButton: 'Ychwanegu',
   };

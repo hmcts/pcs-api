@@ -9,7 +9,7 @@ export const generalApplication = {
   afterYouSubmitParagraph: `Ar ôl i chi gyflwyno a thalu am eich hawliad, bydd gennych 24 awr i wneud eich cais. Os byddwch yn gwneud hynny’n hwyrach, efallai y bydd dyddiad gwrandawiad yn cael ei bennu’n awtomatig a bydd y llys yn ystyried eich cais ar wahân. Efallai na fydd yn cael ei ystyried na'i restru cyn y dyddiad gwrandawiad cyntaf a drefnwyd.`,
   ifYouAreNotSureParagraph: `Os nad ydych yn siŵr pa un a ydych angen gwneud cais fel rhan o'ch hawliad, dylech gael cyngor cyfreithiol.`,
   areYouPlanningToMakeQuestion: `A ydych yn bwriadu gwneud cais yr un pryd â'ch hawliad?`,
-  afterYouHaveSubmittedYourClaimHintText: ``,
+  afterYouHaveSubmittedYourClaimHintText: `Ar ôl i chi gyflwyno eich hawliad, bydd yna gyfarwyddiadau ar sut i wneud cais`,
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,
   previousButton: `Yn ôl`,

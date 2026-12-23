@@ -8,5 +8,5 @@ export const groundsForPossession = {
   noRadioOption: `Nac ydyn`,
   previousButton: `Yn ôl`,
   yesRadioOption: `Ydyn`,
-  youllBeAbleToAddHintText: ``
+  youllBeAbleToAddHintText: `Byddwch yn gallu ychwanegu seiliau ychwanegol yn hwyrach ymlaen os ydych yn dewis 'Ydyn'.`
 };

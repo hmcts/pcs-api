@@ -2,6 +2,7 @@ import { Page, Locator } from '@playwright/test';
 import { IAction } from '../../interfaces/action.interface';
 import { actionRetries, LONG_TIMEOUT, waitForPageRedirectionTimeout } from '../../../playwright.config';
 import { hasPageHeading, waitForSpinner } from '@utils/common/locator.utils';
+import { reloadWhileTranslationInProgress } from '@utils/common/welsh.utils';
 
 export class ClickButtonAction implements IAction {
   async execute(page: Page, action: string, buttonText: string, actionParams: string): Promise<void> {
@@ -34,6 +35,8 @@ export class ClickButtonAction implements IAction {
       await page.waitForLoadState();
       // Bounded: a bare waitFor inherits the 40s actionTimeout and throws.
       await waitForSpinner(page);
+      // Welsh runs only: the next page can still show "[Translation in progress]"; wait for it to clear.
+      await reloadWhileTranslationInProgress(page);
   }
 
   private async clickButtonAndVerifyPageNavigation(page: Page, button: Locator, nextPageElement: string): Promise<void> {

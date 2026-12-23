@@ -76,6 +76,7 @@ import {
   whatAreYourGroundsForPossession
 } from '@data/index.selector.commonComponent';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 import { reloadWhileTranslationInProgress, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
 export let caseNumber: string;
@@ -639,6 +640,12 @@ export class CreateCaseAction implements IAction {
     if (claimantCircumstance.circumstanceOption == claimantCircumstances.yesRadioOption) {
       await performAction('inputText', claimantCircumstances.giveDetailsAboutHiddenDynamicParagraph.replace("claimant", nameClaimant), claimantCircumstance.claimantInput);
     }
+    // The Check your answers page can word these questions differently from this page (it does in Welsh).
+    const cyaStore = CYAStore.getInstance();
+    cyaStore.renameCapturedQuestion(claimantCircumstances.isThereAnyInfoDynamicQuestion.replace("claimant", nameClaimant),
+      claimantCircumstances.cyaIsThereAnyInfoDynamicQuestion.replace("claimant", nameClaimant));
+    cyaStore.renameCapturedQuestion(claimantCircumstances.giveDetailsAboutHiddenDynamicParagraph.replace("claimant", nameClaimant),
+      claimantCircumstances.cyaGiveDetailsAboutDynamicParagraph.replace("claimant", nameClaimant));
     await performAction('clickButton', claimantCircumstances.continueButton);
   }
 
@@ -761,7 +768,7 @@ export class CreateCaseAction implements IAction {
       question: documentsData.question,
       option: documentsData.option
     });
-    await performAction('clickButton', uploadAdditionalDocuments.continueButton);
+    await performAction('clickButton', wantToUploadDocuments.continueButton);
   }
 
   private async uploadAdditionalDocs(documentsData: actionRecord) {
@@ -868,7 +875,7 @@ export class CreateCaseAction implements IAction {
       question: underlesseeOrMortgageeData.question,
       option: underlesseeOrMortgageeData.option
     });
-    await performAction('clickButton', underlesseeMortgageeDetails.continueButton);
+    await performAction('clickButton', underlesseeMortgageeEntitledToClaimRelief.continueButton);
   }
 
   private async selectUnderlesseeMortgageeDetails(page: Page, underlesseeOrMortgageeDetail: actionRecord) {

@@ -2,7 +2,7 @@ export const additionalReasonsForPossession = {
   makeAClaimCaption: `Gwneud hawliad`,
   mainHeader: `Rhesymau ychwanegol dros feddiannu`,
   isThereAnyOtherInformationQuestion: `A oes yna unrhyw wybodaeth arall yr hoffech ei darparu am eich rhesymau dros feddiannu?`,
-  thisCanBeAnyInformationHintText: ``,
+  thisCanBeAnyInformationHintText: `Gall hyn fod yn unrhyw wybodaeth nad ydych wedi cael cyfle i'w rhannu eto`,
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,
   additionalReasonsForPossessionHiddenTextLabel: `Rhesymau ychwanegol dros feddiannu`,

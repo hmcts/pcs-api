@@ -3,7 +3,7 @@ export const claimantType = {
   mainHeader: `Math o hawlydd`,
   claimantIsThePersonOrOrganisationParagraph: `Hawlydd yw'r unigolyn neu sefydliad sy'n gwneud yr hawliad meddiannu.`,
   whoIsTheClaimantQuestion: `Pwy yw'r hawlydd yn yr achos hwn?`,
-  typeOfClaimantYouAreRepresentingHintText: ``,
+  typeOfClaimantYouAreRepresentingHintText: `Os ydych yn gynrychiolydd cyfreithiol, dylech ddewis y math o hawlydd rydych yn ei gynrychioli`,
   privateLandlordRadioOption: `Landlord preifat`,
   englandRegisteredProviderForSocialHousingDynamicRadioOption: `Darparwr cofrestredig tai cymdeithasol neu awdurdod lleol`,
   walesCommunityLandlordDynamicRadioOption: ``,

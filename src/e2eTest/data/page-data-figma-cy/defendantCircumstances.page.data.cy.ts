@@ -8,7 +8,7 @@ export const defendantCircumstances = {
   paymentsList: `gwneir taliadau ar eu rhan yn uniongyrchol i chi, o dan Ddeddf Cyfraniadau a Budd-daliadau Nawdd Cymdeithasol 1992`,
   isThereAnyInformationMultipleDefendantsCircumstancesDynamicQuestion: ``,
   isThereAnyInformationSingleDefendantCircumstancesDynamicQuestion: `A oes yna unrhyw wybodaeth sy'n ofynnol i chi ei darparu, neu yr ydych am ei darparu am amgylchiadau'r diffynnydd?`,
-  thisCanBeAnyKnownHintText: ``,
+  thisCanBeAnyKnownHintText: `Gall hyn gynnwys unrhyw fanylion hysbys neu unrhyw ymdrechion a wnaed i gael manylion`,
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,
   giveDetailsDefendantCircumstancesSingularHiddenTextLabel: `Rhowch fanylion am amgylchiadau'r diffynnydd`,

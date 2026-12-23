@@ -3,5 +3,5 @@ export const checkYourAnswers = {
   header: 'Gwiriwch eich atebion',
   submitClaim: 'Cyflwyno hawliad',
   saveClaim: '',
-  makeAClaimSuccessBanner: 'Case #.* has been updated with event: Make a claim',
+  makeAClaimSuccessBanner: 'Case #.* has been updated with event: Gwneud hawliad',
 };

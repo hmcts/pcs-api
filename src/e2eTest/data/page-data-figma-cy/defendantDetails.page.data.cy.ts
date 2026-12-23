@@ -11,7 +11,7 @@ export const defendantDetails = {
   defendantsLastNameTextInput: `Defendant Last-Name`,
   defendantsAddressForServiceSubHeader: `Cyfeiriad y diffynnydd ar gyfer cyflwyno`,
   doYouKnowTheDefendantsQuestion: `Ydych chi'n gwybod cyfeiriad y diffynnydd ar gyfer cyflwyno?`,
-  ifTheirAddressForServiceIsHintText: ``,
+  ifTheirAddressForServiceIsHintText: `Os yw eu cyfeiriad ar gyfer cyflwyno y tu allan i'r DU, byddwch angen gwneud cais cyffredinol am ganiatâd i gyflwyno hawliad y tu allan i'r awdurdodaeth ar ôl i chi gyflwyno a thalu am yr hawliad`,
   isTheDefendantsAddressForServiceHiddenQuestion: `A yw cyfeiriad y diffynnydd ar gyfer cyflwyno yr un fath â chyfeiriad yr eiddo yr ydych yn hawlio meddiant ohono?`,
   enterAddressDetailsHiddenSubHeader: `Nodwch fanylion y cyfeiriad`,
   enterAUkPostcodeHiddenTextLabel: `Rhowch god post yn y DU`,
