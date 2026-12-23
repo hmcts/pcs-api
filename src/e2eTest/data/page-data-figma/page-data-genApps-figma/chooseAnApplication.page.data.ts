@@ -1,5 +1,6 @@
 export const chooseAnApplication = {
   mainHeader: `Choose an application`,
+  mainHeaderNewTab: `Choose an application`,
   youCannotApplyToSuspendParagraph: `You cannot apply to suspend (stop or delay) an eviction online.`,
   youMustApplyByPostParagraph: `You must apply by post:`,
   readTheGuidanceLink: `read the guidance explaining how to suspend an eviction (GOV.UK, opens in a new tab)`,

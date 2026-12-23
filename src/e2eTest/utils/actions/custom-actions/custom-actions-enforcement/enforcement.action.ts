@@ -2,10 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import path from 'path';
 import { performAction, performActions, performValidation } from '@utils/controller-enforcement';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
-import {
-  yourHCEO,
-  evidenceUpload
-} from '@data/page-data/page-data-enforcement';
+import { evidenceUpload } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import {
   createCaseApiData,
@@ -14,7 +11,8 @@ import {
 } from '@data/api-data';
 import {actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT} from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { caseSummary, enterPaymentDetails, home, serviceRequest } from '@data/page-data';
+import { enterPaymentDetails, serviceRequest } from '@data/index.selector';
+import { serviceRequest as serviceRequestEnglish } from '@data/page-data/serviceRequest.page.data';
 import { reviewSupport } from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {
   propertyAccessDetails,
@@ -35,13 +33,16 @@ import {
   knownDefendantsDOBInformation,
   suspendedOrder,
   statementOfTruth,
+  checkYourAnswersEnforcement,
+  caseSummary,
+  deleteThisDraftApplication,
+  draftApplicationDeleted,
   confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
-  cannotApplyForWarrantInfo
+  cannotApplyForWarrantInfo,
+  violentAggressiveRisk,
+  hCEOfficerDetails
 } from '@data/index.selector.enforcement';
-import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
-import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
 import Axios from "axios";
-import {checkYourAnswersEnforcement} from "@data/page-data-figma/page-data-enforcement-figma";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { actionData } from '../custom-actions-caseManagement/caseManagementUtils.action';
 
@@ -124,8 +125,8 @@ export class EnforcementAction implements IAction{
       option: deleteThisDraftApplication.noRadioOption,
     });
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
-    await performAction('clickTab', home.caseSummary);
+    await performValidation('mainHeader', caseSummary.casePartiesHeader);
+    await performAction('clickTab', caseSummary.mainHeader);
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.deleteDraftApplicationEvent,
@@ -139,14 +140,14 @@ export class EnforcementAction implements IAction{
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
     await performValidation('mainHeader', draftApplicationDeleted.mainHeader);
     await performAction('clickButton', draftApplicationDeleted.closeAndReturnToCaseListButton);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await performValidation('mainHeader', caseSummary.casePartiesHeader);
   }
 
   private async resumeDraftApplication(page: Page): Promise<void> {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.resumeDraftApplicationEvent
     });
-    await expect(page.getByText('Resume draft application', { exact: true })).toBeVisible();
+    await expect(page.getByText(caseSummary.resumeDraftApplicationEvent as string, { exact: true })).toBeVisible();
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
 
@@ -155,7 +156,7 @@ export class EnforcementAction implements IAction{
     await performValidation('formLabelValue', summaryOption.label1, summaryOption.text1);
     await performValidation('formLabelValue', summaryOption.label2, summaryOption.text2);
     await performAction('expandSummary', summaryOption.type);
-    const warrantJourney = summaryOption.journey === 'Warrant of possession';
+    const warrantJourney = summaryOption.journey === enforcementApplication.warrantOfPossessionRadioOption;
     const feeType = warrantJourney
       ? enforcementApplication.typeofFee.warrantOfPossessionFee
       : enforcementApplication.typeofFee.writOfPossessionFee;
@@ -174,12 +175,12 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: applicationType.question, option: applicationType.option });
-    if (applicationType.option === 'Writ of possession' && applicationType.option1 !== 'No') {
+    if (applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 !== 'No') {
       await this.checkClaimTransferredToHighCourt(applicationType.question1 as string, applicationType.question2 as string);
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if (applicationType.option === 'Warrant of possession' || applicationType.option === 'Warrant of restitution') {
+    } else if (applicationType.option === enforcementApplication.warrantOfPossessionRadioOption || applicationType.option === enforcementApplication.warrantOfRestitutionRadioOptionDynamic) {
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if(applicationType.option === 'Writ of possession' && applicationType.option1 === 'No') {
+    } else if(applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 === 'No') {
       await performAction('clickRadioButton', { question: applicationType.question1, option: enforcementApplication.noRadioOptionHidden });
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     }
@@ -275,7 +276,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('inputText', nameHCEO.label, nameHCEO.input);
-    await performAction('reTryOnCallBackError', yourHCEO.continueButton, nameHCEO.nextPage as string);
+    await performAction('reTryOnCallBackError', hCEOfficerDetails.continueButton, nameHCEO.nextPage as string);
   }
 
   private async selectNameAndAddressForEviction(nameAndAddress: actionRecord, page: Page) {
@@ -296,7 +297,7 @@ export class EnforcementAction implements IAction{
       );
       for (const defendant of defendantDetails) {
         if (defendant.trim() === 'Person unknown') {
-          await expect(unknownDefendantField).toContainText('Person(s) unknown');
+          await expect(unknownDefendantField).toContainText(nameAndAddressForEviction.personsUnknownLabelDynamic);
         } else {
           await expect(defendantField).toContainText(defendant);
         }
@@ -390,7 +391,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideRiskPosed.label as string, provideRiskPosed.input as number);
     await performAction('inputText', provideRiskPosed.label, testInput);
     fieldsMap.set(provideRiskPosed.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = 'Continue' : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = violentAggressiveRisk.continueButton : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
   }
 
   private async selectVulnerablePeopleInTheProperty(vulnerablePeople: actionRecord, page: Page) {
@@ -412,12 +413,12 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: userInput.question, option: userInput.option });
-    if (userInput.option === 'Yes') {
+    if (userInput.option === propertyAccessDetails.yesRadioOption) {
       const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, userInput.label as string, userInput.input as number);
       await performAction('inputText', userInput.label, testInput);
       fieldsMap.set(userInput.label as string, testInput);
     };
-    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = 'Continue' : userInput.button as string, userInput.nextPage as string);
+    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = propertyAccessDetails.continueButton : userInput.button as string, userInput.nextPage as string);
   }
 
   private async provideMoneyOwed(totalMoneyOwed: actionRecord, page: Page) {
@@ -519,12 +520,13 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(claimantDetails);
     await performAction('check', claimantDetails.selectCheckbox);
     await performAction('clickRadioButton', { question: claimantDetails.question, option: claimantDetails.option });
-    if (claimantDetails.option === 'Claimant') {
+    const sotOptions = statementOfTruth('');
+    if (claimantDetails.option === sotOptions.claimantRadioOption) {
       await performAction('check', claimantDetails.option1);
       await performAction('inputText', claimantDetails.label, !claimantDetails.input ? submitCaseApiData.submitCasePayload().claimantName : claimantDetails.input);
       await performAction('inputText', claimantDetails.label1, claimantDetails.input1);
     }
-    if (claimantDetails.option === 'Claimant’s legal representative (as defined by CPR 2.3 (1))') {
+    if (claimantDetails.option === sotOptions.claimantLegalRepresentativeRadioOption) {
       await performAction('check', claimantDetails.option1);
       await performAction('inputText', claimantDetails.label, claimantDetails.input);
       await performAction('inputText', claimantDetails.label1, claimantDetails.input1);
@@ -549,13 +551,14 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(claimantSOT);
     await performAction('check', claimantSOT.option1);
     await performAction('clickRadioButton', { option:claimantSOT.option } );
-    if (claimantSOT.option === 'Claimant') {
+    const sotOptions = statementOfTruth('');
+    if (claimantSOT.option === sotOptions.claimantRadioOption) {
       await performAction('check', claimantSOT.option1);
       await performAction('inputText', claimantSOT.label, !claimantSOT.input ? submitCaseApiData.submitCasePayload().claimantName : claimantSOT.input);
       await performAction('inputText', claimantSOT.label1, claimantSOT.input1);
       await performAction('check', claimantSOT.iBelieveCheckBox);
     }
-    if (claimantSOT.option === 'Claimant’s legal representative (as defined by CPR 2.3 (1))') {
+    if (claimantSOT.option === sotOptions.claimantLegalRepresentativeRadioOption) {
       await performAction('inputText', claimantSOT.label, claimantSOT.input);
       await performAction('inputText', claimantSOT.label1, claimantSOT.input1);
       await performAction('inputText', claimantSOT.label2, claimantSOT.input2);
@@ -768,7 +771,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: feeDetails.feePayText });
     await performAction('clickButton', feeDetails.payLink);
     const serviceRequestTab = page.getByRole('tab', { name: caseSummary.serviceRequestTab, exact: true });
-    const summaryTab = page.getByRole('tab', { name: home.caseSummary, exact: true });
+    const summaryTab = page.getByRole('tab', { name: caseSummary.mainHeader, exact: true });
     await expect(serviceRequestTab).toBeVisible();
     const appFee = this.getApplicationFee(feeDetails.applicationType);
     const fee = EnforcementCommonUtils.convertCurrencyToString(appFee);
@@ -794,29 +797,62 @@ export class EnforcementAction implements IAction{
 
     if (!rowFound) throw new Error(`Fee row with amount ${fee}.00 not found after 5 attempts`);
     const status = row.locator('td').nth(0);
-    await expect(status).toHaveText(serviceRequest.notPaidStatus);
-    const reviewLink = row.getByRole('link', { name: serviceRequest.reviewLink });
+    const notPaidStatuses = [
+      serviceRequest.notPaidStatus,
+      (serviceRequest as { notPaidStatusWhileTranslating?: string }).notPaidStatusWhileTranslating,
+    ].filter((s): s is string => !!s);
+    await expect(status).toHaveText(new RegExp(`^(${notPaidStatuses.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`));
+    const reviewLink = row.getByRole('link', { name: this.translatedTextPattern(serviceRequest.reviewLink) });
     await expect(reviewLink).toBeVisible();
-    await row.getByRole('link', { name: serviceRequest.payNowLink }).click();
+    await row.getByRole('link', { name: this.translatedTextPattern(serviceRequest.payNowLink) }).click();
+  }
+
+  // Matches the label, or in Welsh the "<English> [Translation in progress]" placeholder XUI can show instead.
+  private translatedTextPattern(label: string): RegExp {
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const key = (Object.keys(serviceRequest) as (keyof typeof serviceRequest)[])
+      .find(k => serviceRequest[k] === label);
+    const english = key ? serviceRequestEnglish[key] : undefined;
+    const options = typeof english === 'string' && english !== label
+      ? [label, `${english} [Translation in progress]`]
+      : [label];
+    return new RegExp(`^(${options.map(escape).join('|')})$`);
+  }
+
+  // In Welsh, XUI can show "<English> [Translation in progress]" instead of the Welsh text, and on some runs
+  // the Welsh text never loads. Use whichever of the two the page shows for this label.
+  private async resolveTranslatedLabel(page: Page, label: string): Promise<string> {
+    const key = (Object.keys(serviceRequest) as (keyof typeof serviceRequest)[])
+      .find(k => serviceRequest[k] === label);
+    const english = key ? serviceRequestEnglish[key] : undefined;
+    if (typeof english !== 'string' || english === label) {
+      return label;
+    }
+    const placeholder = `${english} [Translation in progress]`;
+    const welshText = page.getByText(label, { exact: true }).first();
+    const placeholderText = page.getByText(placeholder, { exact: true }).first();
+    await expect(welshText.or(placeholderText).first()).toBeVisible({ timeout: LONG_TIMEOUT });
+    return (await placeholderText.isVisible()) ? placeholder : label;
   }
 
   private async selectPaymentTypePBA(paymentOptions: actionRecord, page: Page) {
     const amountLabel = paymentOptions.amountLabel;
     if (typeof amountLabel === 'string' && amountLabel !== '') {
-      await performValidation('elementToBeVisible', amountLabel);
+      await performValidation('elementToBeVisible', await this.resolveTranslatedLabel(page, amountLabel));
     }
     const expectedAmount = paymentOptions.expectedAmount;
     if (typeof expectedAmount === 'string' && expectedAmount !== '') {
       await expect(page.getByText(expectedAmount, { exact: true })).toBeVisible();
     }
-    await performAction('clickRadioButton', { option: paymentOptions.payByOption });
-    await performAction('select', paymentOptions.pbaLabel, paymentOptions.pbaValue);
-    const locator = page.locator('button', { hasText: 'Confirm payment' });
+    await performAction('clickRadioButton', { option: await this.resolveTranslatedLabel(page, paymentOptions.payByOption as string) });
+    await performAction('select', await this.resolveTranslatedLabel(page, paymentOptions.pbaLabel as string), paymentOptions.pbaValue);
+    const confirmButton = await this.resolveTranslatedLabel(page, paymentOptions.confirmButton as string);
+    const locator = page.locator('button', { hasText: confirmButton });
     await expect(locator).toBeDisabled();
-    await performAction('inputText', paymentOptions.referenceLabel, paymentOptions.referenceText);
+    await performAction('inputText', await this.resolveTranslatedLabel(page, paymentOptions.referenceLabel as string), paymentOptions.referenceText);
     await page.click('body');
     await expect(locator).toBeEnabled();
-    await performAction('clickButton', paymentOptions.confirmButton);
+    await performAction('clickButton', confirmButton);
   }
 
   private async verifyFeeStatusInServiceTab(statusDetails: actionRecord, page: Page) {
@@ -837,7 +873,7 @@ export class EnforcementAction implements IAction{
     if (typeof expectedAmount === 'string' && expectedAmount !== '') {
       await expect(page.getByText(expectedAmount, { exact: true })).toBeVisible();
     }
-    await performAction('clickRadioButton', { option: paymentOptions.payByOption });
+    await performAction('clickRadioButton', { option: await this.resolveTranslatedLabel(page, paymentOptions.payByOption as string) });
     await performAction('clickButton', paymentOptions.continueButton);
   }
 

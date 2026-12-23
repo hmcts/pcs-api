@@ -1,11 +1,12 @@
 export const checkYourAnswersEnforcement = {
-  EnforceTheOrderCaption: `Enforce the order`,
-  mainHeader: `Enforce the order`,
-  checkYourAnswersHeader: `Check your answers`,
-  checkTheInformationTextLabel: `Check the information below carefully.`,
-  positionOrOfficeHeldHiddenTextLabel: `Position or office held`,
-  previousButton: `Previous`,
+  EnforceTheOrderCaption: `Gorfodi'r gorchymyn`,
+  mainHeader: `Gorfodi'r gorchymyn`,
+  checkYourAnswersHeader: `Gwiriwch eich atebion`,
+  checkTheInformationTextLabel: `Gwiriwch yr wybodaeth isod yn ofalus.`,
+  positionOrOfficeHeldHiddenTextLabel: `Safle neu swydd a ddelir`,
+  previousButton: `Yn ôl`,
+  // The submit button is not translated in the app yet, so it shows in English on the Welsh page
   submitApplication: `Submit application`,
-  cancelLink: `Cancel`,
-  changeLink: `Change`
+  cancelLink: `Canslo`,
+  changeLink: `Newid`
 }

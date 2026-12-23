@@ -1,17 +1,18 @@
 export const cannotApplyForWarrantInfo = {
-  mainHeader: 'You need permission from a judge to apply for the warrant of possession',
+  mainHeader: 'Rydych angen caniatâd gan farnwr i wneud cais am y warant i feddiannu',
   permissionExplanationParagraph:
-    'You need permission from a judge before you can apply for the warrant of possession. This is because the defendants have not missed any of the payments outlined in the suspended order.',
-  differentTermHeader: 'If the defendants have breached a different term in the suspended order',
+    "Rydych angen caniatâd gan farnwr cyn y gallwch wneud cais am y warant i feddiannu. Mae hyn oherwydd nad yw'r diffynyddion wedi methu â gwneud taliadau sy'n amod dros atal y gorchymyn meddiannu.",
+  differentTermHeader: "Os yw'r diffynyddion wedi torri amod gwahanol yn y gorchymyn gohiriedig",
   differentTermParagraph:
-    'If the defendants have breached a different term in the order, you still need permission from a judge. For example, if they have breached an order to reduce their antisocial behaviour.',
-  askTheJudgeLink: 'Ask the judge for permission to apply for a warrant of possession (opens in a new tab, GOV.UK).',
+    "Os yw'r diffynyddion wedi torri amod gwahanol yn y gorchymyn, rydych yn dal angen caniatâd gan y barnwr. Er enghraifft, os ydynt wedi torri gorchymyn i leihau eu hymddygiad gwrthgymdeithasol.",
+  askTheJudgeLink: "Gofynnwch i'r barnwr am ganiatâd i wneud cais am warant i feddiannu (yn agor mewn tab newydd, GOV.UK).",
   previousButton: 'Yn ôl',
   continueButton: 'Parhau',
   cancelLink: 'Canslo',
   errorValidation: 'NO', // set it to 'NO' before raising a PR
   eventCouldNotBeCreatedHeader: 'The event could not be created',
   errorValidationType: { one: 'moneyField', two: 'textField', three: 'radioOptions', four: 'checkBox', five: 'moneyFieldAndRadioOption', six: 'pageLevel' },
+  // The page-level error is not translated in the app yet, so it shows in English on the Welsh page
   errorValidationField: {
     errorPageLevel: [
       { type: 'none', input: '', errMessage: 'You cannot continue with this application until you ask the judge for permission to apply for a warrant of possession' },

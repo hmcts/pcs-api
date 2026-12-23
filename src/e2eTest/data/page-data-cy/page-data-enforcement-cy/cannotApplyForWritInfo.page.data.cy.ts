@@ -1,5 +1,5 @@
 export const cannotApplyForWritInfo = {
-  mainHeader: `Ni allwch wneud cais am writ nes byddwch wedi trosglwyddo eich hawliad i'r Uchel Lys`,
+  mainHeader: `Ni allwch wneud cais am writ nes byddwch wedi trosglwyddo eich hawliad i'r Uchel Lys `,
   youMustTransferParagraph: `Rhaid i chi drosglwyddo eich hawliad o'r Llys Sirol i'r Uchel Lys cyn y gallwch wneud cais am writ. Rydych angen caniatâd gan y llys i wneud hyn.`,
   transferringToParagraph: `Mae trosglwyddo i'r Uchel Lys yn golygu y gall Swyddog Gorfodi yr Uchel Lys weithredu'r troi allan.`,
   onceYouHaveParagraph: `Unwaith y byddwch wedi cael caniatâd i drosglwyddo i'r Uchel Lys, gallwch ddychwelyd i'r gwasanaeth hwn a gwneud cais am writ.`,
