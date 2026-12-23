@@ -65,6 +65,14 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
   }
   await performAction('updatePaymentAPI');
+  if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    // Switch to Welsh on the case list, not on the case page: Cymraeg saves its cookie for the current path, and from the case
+    // page that cookie misses other case URLs (e.g. the Gen App page that "Ask the judge" opens in a new tab). The saved login
+    // state also holds exui-preferred-language=en for the whole site, so clear it first, as in a fresh browser.
+    await page.context().clearCookies({ name: 'exui-preferred-language' });
+    await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases`);
+    await performAction('clickButton', home.cymraegLink);
+  }
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
   await performAction(
     'navigateToUrl',
@@ -81,12 +89,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   });
 
   await page.waitForLoadState();
-
-  if (process.env.RUN_E2E_IN_WELSH === 'true') {
-    await performAction('clickButton', home.cymraegLink);
-    // Switching language can reopen the case on its first tab (Case Parties), so select the Summary tab again
-    await performAction('clickTab', caseSummary.mainHeader);
-  }
 
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
@@ -434,7 +436,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     tag: ['@enforcement', '@WelshEnabled', '@regression', '@writ'],
     annotation: [
       { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
-      { type: 'ac', description: 'AC10, AC11 (Welsh pass, @WelshEnabled). Known Welsh issue: the judge permission page body is not yet translated (tracker row 106; this page is not in AC11 scope). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+      { type: 'ac', description: 'AC10, AC11 (Welsh pass, @WelshEnabled). Welsh: tracker row 106 (judge permission page body, subheadings, warning and Ask the judge link shown in English) is an accepted translation limitation; the Welsh test data expects the app\'s English text for those items. AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
     ],
   },
     async () => {
@@ -487,7 +489,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       tag: ['@enforcement', '@WelshEnabled', '@regression', '@writ'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
-        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (agreed 22 Dec 2026). Known Welsh issues: the writ not sure page body is not yet translated (tracker row 108); Cancel returns to Partïon achos instead of Crynodeb (ExUI, tracker row 110). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (Welsh tracker row 109, agreed 22 Dec 2026). Welsh: tracker row 108 (writ not sure page body, subheadings and links shown in English) is an accepted translation limitation; the Welsh test data expects the app\'s English text for those items. AC05: Cancel returns to the previously selected tab (Summary/Crynodeb), which is ExUI\'s expected behaviour. AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
       ],
     },
     async () => {
