@@ -1,9 +1,6 @@
-import { evidenceUpload, yourHCEO } from '@data/page-data/page-data-enforcement';
-import { Page } from '@playwright/test';
-import { performAction } from '@utils/controller-enforcement';
-import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';
-import { defendantDetails } from './enforcement.action';
 import {
+  evidenceUpload,
+  hCEOfficerDetails,
   cannotApplyForWarrantInfo,
   confirmDefendantsDOB,
   confirmHCEOfficer,
@@ -14,7 +11,8 @@ import {
   knownDefendantsDOBInformation,
   landRegistryFees,
   languageUsed,
-  legalCosts, missedPayments,
+  legalCosts,
+  missedPayments,
   moneyOwed,
   nameAndAddressForEviction,
   peopleWhoWillBeEvicted,
@@ -23,8 +21,12 @@ import {
   statementOfTruth,
   suspendedOrder,
   violentAggressiveRisk,
-  vulnerableAdultsChildren
+  vulnerableAdultsChildren,
 } from '@data/page-data-figma/page-data-enforcement-figma';
+import { Page } from '@playwright/test';
+import { performAction } from '@utils/controller-enforcement';
+import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';
+import { defendantDetails } from './enforcement.action';
 
 export class ErrorValidationAction implements IAction {
   async execute(page: Page, action: string, errorFlag: string | actionRecord, roles?: actionData): Promise<void> {
@@ -474,11 +476,11 @@ export class ErrorValidationAction implements IAction {
   private async errorValidationYourHCEOPage(validationReq: string) {
     if (validationReq === 'YES') {
       await performAction('inputErrorValidation', {
-        validationType: yourHCEO.errorValidationType.two,
-        inputArray: yourHCEO.errorValidationField.errorTextField,
-        header: yourHCEO.thereIsAProblemErrorMessageHeader,
-        label: yourHCEO.nameOfYourHCEOTextLabel,
-        button: yourHCEO.continueButton
+        validationType: hCEOfficerDetails.errorValidationType.two,
+        inputArray: hCEOfficerDetails.errorValidationField.errorTextField,
+        header: hCEOfficerDetails.thereIsAProblemErrorMessageHeader,
+        label: hCEOfficerDetails.nameOfYourHCEOTextLabel,
+        button: hCEOfficerDetails.continueButton
       });
     }
   }

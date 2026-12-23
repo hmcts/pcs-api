@@ -1,4 +1,4 @@
-export * from '@data/page-data-figma/page-data-enforcement-figma/caseSummary.page.data';
+export * from '@data/page-data-figma/caseSummary.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/nameAndAddressForEviction.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/additionalInformation.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/aggressiveAnimalsRisk.page.data';
@@ -42,3 +42,7 @@ export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrder
 export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrderstatementOfTruthWrit.page.data';
 export * from 'data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
 export * from 'data/page-data-figma/page-data-enforcement-figma/checkYourAnswersEnforcement.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/claimSentToHighCourt.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/evidenceUpload.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/theNICEWillChoose.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/warrantOfRestitutionAnyoneAtPropertyRiskIntro.page.data';

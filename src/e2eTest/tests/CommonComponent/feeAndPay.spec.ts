@@ -18,8 +18,8 @@ import {
   home,
   serviceRequest,
   user
-} from '@data/page-data';
-import { history } from '@data/page-data/history.page.data';
+} from '@data/page-data-figma';
+import { history } from '@data/page-data-figma/history.page.data';
 import {BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';

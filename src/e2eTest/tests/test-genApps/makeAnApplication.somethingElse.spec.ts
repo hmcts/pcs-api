@@ -8,7 +8,7 @@ import { initializeGenAppsExecutor, performAction, performValidation } from '@ut
 import { waitForSpinner } from '@utils/common/locator.utils';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
-import { caseSummary } from '@data/page-data/caseSummary.page.data';
+import { caseSummary } from '@data/page-data-figma/caseSummary.page.data';
 import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { caseInfo } from '@utils/actions/custom-actions';
@@ -22,7 +22,7 @@ import {
   whichLanguageDidYouUseToCompleteThisService
 } from "@data/page-data-figma/page-data-genApps-figma";
 import { defendantDetails } from '@utils/actions/custom-actions/custom-actions-genApps';
-import { home } from '@data/page-data';
+import { home } from '@data/page-data-figma';
 
 
 test.use({ storageState: undefined });

@@ -3,15 +3,7 @@ import {
   initializeExecutor,
   performAction,
   performValidation} from '@utils/controller';
-import {
-  addressCheckYourAnswers,
-  addressDetails,
-  user,
-  home
-} from '@data/page-data';
-import {
-  noResultFound,
-} from '@data/page-data-figma';
+import { addressCheckYourAnswers, addressDetails, user, home, noResultFound } from '@data/page-data-figma';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';

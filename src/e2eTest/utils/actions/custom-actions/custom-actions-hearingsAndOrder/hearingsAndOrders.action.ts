@@ -3,7 +3,7 @@ import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { hasPageHeading, waitForSpinner } from '@utils/common/locator.utils';
 import { LONG_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
-import { caseSummary, home } from '@data/page-data';
+import { caseSummary, home } from '@data/page-data-figma';
 import { escapeRe, generateRandomString, getCurrentDate, getWorkingDate, normText } from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
