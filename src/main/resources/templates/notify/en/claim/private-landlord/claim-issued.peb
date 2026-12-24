@@ -1,0 +1,22 @@
+Dear {{ firstName }} {{ lastName }}
+
+Case number: {{ caseNumber }}
+Case name: {{ caseName }}
+
+Your possession claim has been made.
+
+If you need to submit a general application as part of this claim, you should submit it by the end of the next working day.
+
+You can make a general application from your claim's dashboard. Under 'I want to...', select 'Ask the court to make an order (make a general application)'.
+
+If you need support before or during a hearing, you should request this as soon as possible.
+
+## What happens next
+
+The claim will be sent to the defendants and they will be given the opportunity to submit a response. A hearing date will be scheduled where a judge will listen to both sides and make a decision.
+
+To sign in to your account, go to: [https://possession-claims.service.gov.uk/]({{ nextStepUrl }}) to log in.
+
+HM Courts and Tribunals Service
+
+{% include "notify/en/includes/footer" %}
