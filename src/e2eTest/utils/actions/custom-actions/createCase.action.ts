@@ -29,13 +29,7 @@ import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
 import {formatCaseStateText, formatCurrency, formatDate, formatDateTime, formatUploadDocName, formatText, formatWord} from '@utils/common/string.utils';
-import {noc} from "@data/page-data/page-data-legalRepresentative/noc.page.data";
-import {clientDetails} from "@data/page-data/page-data-legalRepresentative/clientDetails.page.data";
-import {checkAndSubmit} from "@data/page-data/page-data-legalRepresentative/checkAndSubmit.page.data";
 import {somethingWentWrong} from "@data/page-data/page-data-legalRepresentative/somethingWentWrong.page.data";
-import {
-  noticeOfChangeSuccessful
-} from "@data/page-data/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
 // Welsh data when RUN_E2E_IN_WELSH=true, English otherwise (pages with no Welsh file stay English).
 import {
   additionalReasonsForPossession,
@@ -43,6 +37,7 @@ import {
   addressDetails,
   alternativesToPossession,
   caseSummary,
+  checkAndSubmit,
   checkYourAnswers,
   checkingNotice,
   claimLanguageUsed,
@@ -50,6 +45,7 @@ import {
   claimantCircumstances,
   claimantInformation,
   claimantType,
+  clientDetails,
   completingYourClaim,
   confirm,
   contactPreferences,
@@ -61,6 +57,8 @@ import {
   home,
   mediationAndSettlement,
   moneyJudgment,
+  noc,
+  noticeOfChangeSuccessful,
   preactionProtocol,
   provideMoreDetailsOfClaim,
   reasonsForPossession,
@@ -2054,7 +2052,7 @@ export class CreateCaseAction implements IAction {
 
   private async noticeOfChangeSuccessful(page: Page, nocData: actionRecord) {
     await expect(page.locator('h1.govuk-panel__title')).toHaveText(
-      `Notice of change successful You're now representing a client on case ${nocData.caseRefNo}`
+      `${noticeOfChangeSuccessful.noticeOfChangeSuccessfulPanelText} ${nocData.caseRefNo}`
     );
   }
 
