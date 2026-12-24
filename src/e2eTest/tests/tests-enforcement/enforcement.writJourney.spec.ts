@@ -4,7 +4,7 @@ import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
 import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
 import {
-  yourHCEO,
+  hCEOfficerDetails,
   theNICEWillChoose
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -12,7 +12,7 @@ import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { payTheClaimFeeConfirm } from '@data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
+import { payTheClaimFeeConfirm } from '@data/page-data/page-data-enforcement/payTheClaimFeeConfirm.page.data';
 import {
   checkYourAnswersEnforcement,
   cannotApplyForWritInfo,
@@ -23,7 +23,7 @@ import {
   languageUsed, missedPayments,
   nameAndAddressForEviction, statementOfTruth, caseSummary,
 } from '@data/index.selector.enforcement';
-import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
+import { confirm } from '@data/page-data/page-data-enforcement/confirm.page.data';
 import {home} from "@data/page-data-cy";
 import { chooseAnApplication } from '@data/index.selector.genApps';
 
@@ -176,16 +176,16 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('selectHaveHiredHCEO', {
           question: confirmHCEOfficer.haveYouHiredHCEOQuestion,
           option: confirmHCEOfficer.yesRadioOption,
-          nextPage: yourHCEO.mainHeader
+          nextPage: hCEOfficerDetails.mainHeader
         });
       });
 
       await test.step(`Then the user provide name of HCEO`, async () => {
-        await performValidation('mainHeader', yourHCEO.mainHeader);
-        await performAction('errorValidationYourHCEOPage', yourHCEO.errorValidation);
+        await performValidation('mainHeader', hCEOfficerDetails.mainHeader);
+        await performAction('errorValidationYourHCEOPage', hCEOfficerDetails.errorValidation);
         await performAction('nameYourHCEO', {
-          label: yourHCEO.nameOfYourHCEOTextLabel,
-          input: yourHCEO.nameOfYourHCEOTextInput,
+          label: hCEOfficerDetails.nameOfYourHCEOTextLabel,
+          input: hCEOfficerDetails.nameOfYourHCEOTextInput,
           nextPage: languageUsed.mainHeader
         });
       });

@@ -1,4 +1,4 @@
-import * as englishDataEnforcement from './page-data-figma/page-data-enforcement-figma';
+import * as englishDataEnforcement from './page-data/page-data-enforcement';
 import * as welshDataEnforcement from './page-data-cy/page-data-enforcement-cy';
 
 const selectedData = process.env.RUN_E2E_IN_WELSH?.toLowerCase() === 'true'

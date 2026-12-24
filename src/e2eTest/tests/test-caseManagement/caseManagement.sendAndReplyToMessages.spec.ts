@@ -7,7 +7,7 @@ import {caseSummary, home, user} from '@data/page-data';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import {
   checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage, replyToMessageDetails, replyToMessage
-} from "@data/page-data-figma/page-data-caseManagement-figma";
+} from "@data/page-data/page-data-caseManagement";
 import {getBSTMinutesBetween} from "@utils/common/string.utils";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
