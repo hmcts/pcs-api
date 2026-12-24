@@ -316,6 +316,71 @@ class ClaimResponseServiceTest {
     }
 
     @Test
+    void shouldNotOverwriteClaimantProvidedNameWhenDefendantDisputesIt() {
+        // Given
+        testParty.setNameKnown(VerticalYesNo.YES);
+        testParty.setFirstName("ClaimantFirst");
+        testParty.setLastName("ClaimantLast");
+
+        final PossessionClaimResponse response = buildResponse(
+            Party.builder().firstName("DefendantFirst").lastName("DefendantLast").build(),
+            DefendantResponses.builder()
+                .contactByEmail(VerticalYesNo.YES)
+                .defendantNameConfirmation(VerticalYesNo.NO)
+                .build()
+        );
+
+        // When
+        underTest.saveDraftDataForParty(response, testParty, CASE_REFERENCE);
+
+        // Then
+        assertThat(testParty.getFirstName()).isEqualTo("ClaimantFirst");
+        assertThat(testParty.getLastName()).isEqualTo("ClaimantLast");
+        assertThat(testParty.getNameKnown()).isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
+    void shouldNotOverwriteClaimantProvidedNameWhenConfirmationNotAnswered() {
+        // Given
+        testParty.setFirstName("ClaimantFirst");
+        testParty.setLastName("ClaimantLast");
+
+        final PossessionClaimResponse response = buildResponse(
+            Party.builder().firstName("DefendantFirst").lastName("DefendantLast").build(),
+            DefendantResponses.builder().contactByEmail(VerticalYesNo.YES).build()
+        );
+
+        // When
+        underTest.saveDraftDataForParty(response, testParty, CASE_REFERENCE);
+
+        // Then
+        assertThat(testParty.getFirstName()).isEqualTo("ClaimantFirst");
+        assertThat(testParty.getLastName()).isEqualTo("ClaimantLast");
+    }
+
+    @Test
+    void shouldFillInNameWhenClaimantDidNotProvideItAndConfirmationIsNo() {
+        // Given
+        testParty.setNameKnown(VerticalYesNo.NO);
+
+        final PossessionClaimResponse response = buildResponse(
+            Party.builder().firstName("John").lastName("Doe").build(),
+            DefendantResponses.builder()
+                .contactByEmail(VerticalYesNo.YES)
+                .defendantNameConfirmation(VerticalYesNo.NO)
+                .build()
+        );
+
+        // When
+        underTest.saveDraftDataForParty(response, testParty, CASE_REFERENCE);
+
+        // Then
+        assertThat(testParty.getFirstName()).isEqualTo("John");
+        assertThat(testParty.getLastName()).isEqualTo("Doe");
+        assertThat(testParty.getNameKnown()).isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
     void shouldUpdateAddressWhenClaimantDidNotProvideIt() {
         // Given
         final PossessionClaimResponse response = buildResponse(
@@ -356,6 +421,28 @@ class ClaimResponseServiceTest {
 
         // Then
         assertThat(testParty.getAddress().getAddressLine1()).isEqualTo("Claimant Street");
+    }
+
+    @Test
+    void shouldUpdateClaimantProvidedAddressWhenDefendantDisputesIt() {
+        // Given
+        AddressEntity existingAddress = AddressEntity.builder().addressLine1("Claimant Street").build();
+        testParty.setAddress(existingAddress);
+
+        final PossessionClaimResponse response = buildResponse(
+            Party.builder().address(AddressUK.builder().addressLine1("Defendant Street").build()).build(),
+            DefendantResponses.builder()
+                .contactByEmail(VerticalYesNo.YES)
+                .correspondenceAddressConfirmation(VerticalYesNo.NO)
+                .build()
+        );
+
+        // When
+        underTest.saveDraftDataForParty(response, testParty, CASE_REFERENCE);
+
+        // Then
+        assertThat(testParty.getAddress().getAddressLine1()).isEqualTo("Defendant Street");
+        assertThat(testParty.getAddressKnown()).isEqualTo(VerticalYesNo.YES);
     }
 
     @Test
