@@ -41,6 +41,11 @@ export class InputTextAction implements IAction {
 
   private async getStringFieldLocator(page: Page, fieldParams: string) {
     const roleLocator = page.getByRole('textbox', { name: fieldParams, exact: true });
+    // Welsh pages finish rendering later (translations load after the page), so give the
+    // labelled textbox a moment to appear before falling back. English runs are unchanged.
+    if (process.env.RUN_E2E_IN_WELSH?.toLowerCase() === 'true') {
+      await roleLocator.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => undefined);
+    }
     // .first(): a repeated CCD collection shares one accessible name, and fill() is strict.
     return (await roleLocator.count() > 0)
       ? roleLocator.first()

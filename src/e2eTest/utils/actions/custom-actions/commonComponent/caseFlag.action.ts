@@ -2,7 +2,6 @@ import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { Page } from '@playwright/test';
 import { performAction, performValidation } from '@utils/controller';
 import { expect } from "@utils/test-fixtures";
-import { caseSummary, caseList } from "@data/page-data";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import {
   specialMeasureForFlag,
@@ -15,9 +14,11 @@ import {
   updateFlagComments,
   confirmStatusForFlag,
   whyDoYouNeedToAccessThisCase,
-
-} from '@data/page-data-figma';
+  caseSummary,
+  caseList
+} from '@data/index.selector.commonComponent';
 import { completeJudgeBooking } from '@utils/common/judgeBooking.utils';
+import { reloadWhileTranslationInProgress } from '@utils/common/welsh.utils';
 import { createCaseApiData } from "@data/api-data";
 import { formatTheCaseNumber } from "@utils/common/string.utils";
 import { LONG_TIMEOUT } from 'playwright.config';
@@ -28,7 +29,7 @@ export class CaseFlagAction implements IAction {
       ['whereShouldThisFlagBeAdded', () => this.whereShouldThisFlagBeAdded(fieldName as actionRecord, page)],
       ['selectFlagType', () => this.selectFlagType(fieldName as actionRecord, page)],
       ['selectSpecialMeasureForFlag', () => this.selectSpecialMeasureForFlag(fieldName as actionRecord, page)],
-      ['addCommentsForFlag', () => this.addCommentsForFlag(fieldName as actionRecord)],
+      ['addCommentsForFlag', () => this.addCommentsForFlag(fieldName as actionRecord, page)],
       ['confirmStatusForFlag', () => this.confirmStatusForFlag(fieldName as actionRecord, page)],
       ['clickChangeLinkForRow', () => this.clickChangeLinkForRow(fieldName as actionRecord, page)],
       ['reviewFlagDetails', () => this.reviewFlagDetails(fieldName as actionRecord)],
@@ -55,11 +56,11 @@ export class CaseFlagAction implements IAction {
     if (process.env.CASE_NUMBER) {
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Case number: ${formatTheCaseNumber(process.env.CASE_NUMBER)}`
+        text: `${caseSummary.caseNumberLabel} ${formatTheCaseNumber(process.env.CASE_NUMBER)}`
       });
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Property address: ${createCaseApiData.createCasePayload.propertyAddress.AddressLine1}, ${createCaseApiData.createCasePayload.propertyAddress.PostTown}, ${createCaseApiData.createCasePayload.propertyAddress.PostCode}`
+        text: `${caseSummary.propertyAddressLabel} ${createCaseApiData.createCasePayload.propertyAddress.AddressLine1}, ${createCaseApiData.createCasePayload.propertyAddress.PostTown}, ${createCaseApiData.createCasePayload.propertyAddress.PostCode}`
       });
     }
   }
@@ -88,9 +89,12 @@ export class CaseFlagAction implements IAction {
     await performAction('clickButton', selectOptions.continueButton);
   }
 
-  private async addCommentsForFlag(addComments: actionRecord) {
+  private async addCommentsForFlag(addComments: actionRecord, page: Page) {
+    await reloadWhileTranslationInProgress(page);
     await this.validateCaseContext();
     if (addComments.addCommentHintText) await performValidation('text', { elementType: 'inlineText', text: String(addComments.addCommentHintText) });
+    // inputText looks the textbox up once without waiting; the comments box renders after the case header.
+    await page.getByRole('textbox', { name: String(addComments.label), exact: true }).waitFor({ state: 'visible' });
     await performAction('inputText', addComments.label, addComments.input);
     await performAction('clickButton', addComments.continueButton);
   }
@@ -115,12 +119,13 @@ export class CaseFlagAction implements IAction {
     const rowLabel = String(changeOptions.rowLabel ?? '').trim();
     if (!rowLabel) throw new Error('clickChangeLinkForRow requires rowLabel');
 
-    const changeLinkText = String(changeOptions.changeLinkText ?? 'Change').trim();
+    const changeLinkText = String(changeOptions.changeLinkText ?? reviewFlagDetails.changeLink).trim();
     const propertyChangeLink = page
       .locator('div.govuk-summary-list__row', { hasText: rowLabel })
       .locator('a.govuk-link', { hasText: changeLinkText })
       .first();
 
+    await reloadWhileTranslationInProgress(page);
     await propertyChangeLink.waitFor({ state: 'visible' });
     await propertyChangeLink.click();
   }
@@ -206,7 +211,7 @@ export class CaseFlagAction implements IAction {
       await performAction('reviewFlagDetails', {
         saveButton: reviewFlagDetails.submitButton
       });
-      await performValidation('bannerAlert', 'Case #.* has been updated with event: Create case flags');
+      await performValidation('bannerAlert', reviewFlagDetails.createFlagsSuccessBanner);
     } else {
       await this.assertCaseFlagsNotInNextStep(caseSummary.createFlagsEvent, page);
     }
@@ -245,7 +250,7 @@ export class CaseFlagAction implements IAction {
       await performAction('reviewFlagDetails', {
         saveButton: reviewFlagDetails.submitButton
       });
-      await performValidation('bannerAlert', 'Case #.* has been updated with event: Create case flags');
+      await performValidation('bannerAlert', reviewFlagDetails.createFlagsSuccessBanner);
     } else {
       await this.assertCaseFlagsNotInNextStep(caseSummary.createFlagsEvent, page);
     }
@@ -266,7 +271,7 @@ export class CaseFlagAction implements IAction {
       await performAction('reviewFlagDetails', {
         saveButton: reviewFlagDetails.submitButton
       });
-      await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case flags');
+      await performValidation('bannerAlert', reviewFlagDetails.manageFlagsSuccessBanner);
     } else {
       await this.assertCaseFlagsNotInNextStep(caseSummary.manageFlagsEvent, page);
     }
@@ -287,14 +292,14 @@ export class CaseFlagAction implements IAction {
       await performAction('reviewFlagDetails', {
         saveButton: reviewFlagDetails.submitButton
       });
-      await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case flags');
+      await performValidation('bannerAlert', reviewFlagDetails.manageFlagsSuccessBanner);
     } else {
       await this.assertCaseFlagsNotInNextStep(caseSummary.manageFlagsEvent, page);
     }
   }
 
   private caseFlagsTabLocator(page: Page) {
-    return page.getByRole('tab', { name: 'Case flags' });
+    return page.getByRole('tab', { name: viewCaseFlag.caseFlagsTab });
  }
 
   private async canViewCaseAndPartyFlag(option: actionData, page: Page): Promise<void> {

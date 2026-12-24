@@ -2,6 +2,7 @@ import { expect, Page } from '@playwright/test';
 import path from 'path';
 import { actionData, actionRecord, IAction } from '@utils/interfaces/action.interface';
 import { performAction, performValidation } from '@utils/controller';
+import { home } from '@data/index.selector.commonComponent';
 import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 
 export const MAX_UPLOAD_BACKOFF = 180000;
@@ -69,20 +70,20 @@ export class UploadFileAction implements IAction {
     const countBeforeClick = await fileInput.count();
     // The console truncates assertion values, so log the full error and page state.
     try {
-      await performAction('clickButton', 'Add new');
+      await performAction('clickButton', home.addNewButton);
     } catch (error) {
-      const addNewCount = await page.getByRole('button', { name: 'Add new' }).count().catch(() => -1);
+      const addNewCount = await page.getByRole('button', { name: home.addNewButton }).count().catch(() => -1);
       const heading = await page.locator('h1').first().innerText().catch(() => '<no heading>');
       const message = error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error);
-      console.warn(`[uploadFile] "Add new" failed for "${file}" on page "${heading}" with `
-        + `${addNewCount} "Add new" button(s) present:\n${message.slice(0, 1500)}`);
+      console.warn(`[uploadFile] "${home.addNewButton}" failed for "${file}" on page "${heading}" with `
+        + `${addNewCount} "${home.addNewButton}" button(s) present:\n${message.slice(0, 1500)}`);
       throw error;
     }
     // A click that registered but rendered no new input is retried once the row count is known.
     await expect(async () => {
       const currentCount = await fileInput.count();
       if (currentCount === 0) {
-        await performAction('clickButton', 'Add new');
+        await performAction('clickButton', home.addNewButton);
         await expect(fileInput.first()).toBeVisible({ timeout: SHORT_TIMEOUT });
       } else {
         await expect(fileInput).toHaveCount(countBeforeClick + 1);

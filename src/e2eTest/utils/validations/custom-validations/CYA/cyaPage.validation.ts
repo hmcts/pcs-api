@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { actionMapQuestions, ignoreAnswerInQuestions, skipNormalization } from '@utils/common/cyaMapping.utils';
+import { welshTextPairs } from '@data/index.selector.commonComponent';
 
 interface QAObject {
   question: string;
@@ -168,7 +169,34 @@ export class CYAStore {
     return [...this.qaObjects];
   }
 
+  private welshIgnoreAdded = false;
+
+  /** Welsh runs: the Welsh text paired with an English string in the page data (empty in English runs). */
+  welshFor(english: string): string[] {
+    const target = this.normalizeText(english);
+    return welshTextPairs().filter(([en]) => this.normalizeText(en) === target).map(([, cy]) => cy);
+  }
+
+  /** Welsh runs: the English text paired with a Welsh string in the page data (empty in English runs). */
+  englishFor(welsh: string): string[] {
+    const target = this.normalizeText(welsh);
+    return welshTextPairs().filter(([, cy]) => this.normalizeText(cy) === target).map(([en]) => en);
+  }
+
+  /** Renames a captured question, e.g. when the CYA page words it differently from the form page. */
+  public renameCapturedQuestion(question: string, newQuestion: string): void {
+    const target = this.normalizeText(question);
+    this.qaObjects.forEach(qa => {
+      if (this.normalizeText(qa.question) === target) qa.question = newQuestion;
+    });
+  }
+
   shouldIgnore(question: string): boolean {
+    if (!this.welshIgnoreAdded) {
+      this.welshIgnoreAdded = true;
+      // Welsh runs: also ignore the Welsh version of each English ignore-list question.
+      this.ignoreQuestions = [...this.ignoreQuestions, ...this.ignoreQuestions.flatMap(q => this.welshFor(q))];
+    }
     if (this.ignoreQuestions.length === 0) return false;
 
     const normalizedQuestion = this.normalizeText(question);
@@ -215,6 +243,10 @@ export class CYAStore {
       if (rule.originalQuestion) {
         const normalizedOriginal = this.normalizeText(rule.originalQuestion);
         if (normalizedQuestion === normalizedOriginal) {
+          return rule;
+        }
+        // Welsh runs: the same rule applies to the Welsh label.
+        if (this.welshFor(rule.originalQuestion).some(cy => this.normalizeText(cy) === normalizedQuestion)) {
           return rule;
         }
       }
@@ -500,6 +532,11 @@ export class CYAPageValidation {
       if (pageAnswer) {
         // Try standard comparison first
         found = this.compareAnswers(pageAnswer, saved.answer);
+
+        // Welsh runs: AAT shows some answers in English on the Welsh CYA page (e.g. "No" for "Naddo").
+        if (!found && typeof saved.answer === 'string') {
+          found = this.store.englishFor(saved.answer).some(en => this.compareAnswers(pageAnswer, en));
+        }
 
         // If not found and we have formatting rule, try formatted answer
         if (!found && formattingRule) {

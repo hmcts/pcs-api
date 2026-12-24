@@ -9,4 +9,5 @@ export const searchResults = {
     locationColumnHeader: 'Location',
     locationLabel: '',
     viewLinkText: 'View',
+    challengedAccessLink: 'Challenged access',
 }

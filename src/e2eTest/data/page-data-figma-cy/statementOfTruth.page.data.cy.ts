@@ -1,0 +1,18 @@
+export const statementOfTruth = {
+  mainHeader: `Datganiad gwirionedd`,
+  iUnderstandThatProceedingsParagraph: `Deallaf y gellir dwyn achos dirmyg llys yn erbyn unrhyw un sy'n gwneud datganiad anwir, neu sy'n achosi i ddatganiad anwir gael ei wneud mewn dogfen a ddilysir gan ddatganiad gwirionedd heb gredu'n onest ei fod yn wir.`,
+  completedByLabel: `Cwblhawyd gan`,
+  claimantRadioOption: `Hawlydd`,
+  claimantLegalRepresentativeRadioOption: `Cynrychiolydd cyfreithiol yr hawlydd (fel y’i diffinnir gan CPR 2.3(1))`,
+  iBelieveTheFactsHiddenCheckbox: `Credaf bod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir.`,
+  signThisStatementHiddenCheckbox: `Creda’r hawlydd fod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir. Fe’m hawdurdodir gan yr hawlydd i lofnodi’r datganiad hwn.`,
+  fullNameHiddenTextLabel: `Enw llawn`,
+  fullNameHiddenTextInput: `John Doe`,
+  nameOfFirmHiddenTextLabel: ``,
+  nameOfFirmHiddenTextInput: `Doe & Co Solicitors`,
+  positionOrOfficeHeldHiddenTextLabel: `Safle neu swydd a ddelir`,
+  positionOrOfficeHeldHiddenTextInput: `Solicitor`,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`,
+}

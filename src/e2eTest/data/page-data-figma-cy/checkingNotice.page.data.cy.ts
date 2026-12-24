@@ -1,0 +1,23 @@
+export const checkingNotice = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Hysbysiad o'ch bwriad i ddechrau achos meddiannu`,
+  youMayHaveAlreadyServedParagraph: `Efallai eich bod eisoes wedi cyflwyno hysbysiad i'r diffynnydd o'ch bwriad i ddechrau achos meddiannu. Mae cyfnodau hysbysu yn amrywio gan ddibynnu ar y seiliau, ac nid yw rhai yn gofyn bod hysbysiad yn cael ei gyflwyno o gwbl. Dylech ddarllen y canllawiau ar gyfnodau hysbysu meddiannu (yn agor mewn tab newydd) i sicrhau bod eich hawliad yn ddilys.`,
+  guidanceOnPossessionLink: `canllawiau ar gyfnodau hysbysu meddiannu (yn agor mewn tab newydd)`,
+  mainHeaderEnglandNewTab: ``,
+  mainHeaderWalesNewTab: ``,
+  aJudgeMightNotGrantParagraph: ``,
+  haveYouServedNoticeToQuestion: `A ydych wedi cyflwyno hysbysiad i'r diffynnydd?`,
+  yesRadioOption: `Do`,
+  noRadioOption: `Naddo`,
+  typeOfNoticeHiddenTextLabel: ``,
+  exampleHiddenHintText: ``,
+  typeOfNoticeHiddenTextInput: `RWH20`,
+  iWantToSaveThisApplicationAndReturnToItLaterLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  ifYouWantToSaveYourApplicationAndReturnToItLaterHiddenParagraph: ``,
+  chooseContinueHiddenParagraph: ``,
+  onTheNextPageChooseCancelHiddenParagraph: ``,
+  thisWillSaveYourProgressHiddenParagraph: ``,
+  continueButton: `Parhau`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`
+};

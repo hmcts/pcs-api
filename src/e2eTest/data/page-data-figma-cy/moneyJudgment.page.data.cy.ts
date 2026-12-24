@@ -1,0 +1,15 @@
+export const moneyJudgment = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Dyfarniad ariannol`,
+  doYouWantTheCourtQuestion: `A ydych eisiau i'r llys wneud dyfarniad ar gyfer yr ôl-ddyledion sy'n weddill?`,
+  yesRadioOption: `Ydw`,
+  noRadioOption: `Nac ydw`,
+  iWantToSaveThisApplicationAndReturnToItLaterLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  ifYouWantToSaveYourApplicationAndReturnToItLaterHiddenParagraph: ``,
+  chooseContinueHiddenParagraph: ``,
+  onTheNextPageChooseCancelHiddenParagraph: ``,
+  thisWillSaveYourProgressHiddenParagraph: ``,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`,
+};
