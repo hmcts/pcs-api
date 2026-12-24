@@ -1,4 +1,4 @@
-# Test Automation Framework Documentation..
+# Test Automation Framework Documentation
 
 ## 1. Framework Overview
 
@@ -211,7 +211,7 @@ Using the shared storage state would skip login and cookie consent, so the sign-
 How It Works -
 Automatic: Triggers after click actions that cause page navigation
 
-Data-Driven: Uses page data files in data/page-data-figma/
+Data-Driven: Uses page data files in data/page-data/
 
 Smart Mapping: Automatically maps URLs to page data files, including numeric URLs using h1/h2 headers
 

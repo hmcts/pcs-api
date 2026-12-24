@@ -1,4 +1,4 @@
-import {checkYourAnswersGenApps} from "@data/page-data-figma/page-data-genApps-figma/checkYourAnswersGenApps.page.data";
+import {checkYourAnswersGenApps} from "@data/page-data/page-data-genApps/checkYourAnswersGenApps.page.data";
 
 export default {
   'makeAnApplicationchooseAnApplication': 'chooseAnApplication',

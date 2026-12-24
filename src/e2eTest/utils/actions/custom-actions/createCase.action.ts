@@ -8,9 +8,7 @@ import {
   borderPostcode,
   userIneligible,
   whatAreYourGroundsForPossessionWales,
-  user
-} from '@data/page-data';
-import {
+  user,
   introductoryDemotedOrOtherGroundsForPossession,
   groundsForPossessionRentArrears,
   dailyRentAmount,
@@ -23,15 +21,15 @@ import {
   suspensionToBuyDemotionOfTenancyOrderReasons,
   underlesseeMortgageeDetails,
   checkingNoticeWales,
-  addCaseNote
-} from '@data/page-data-figma';
+  addCaseNote,
+  checkYourAnswersCaseNote
+} from '@data/page-data';
 import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
-import {checkYourAnswersCaseNote} from '@data/page-data/checkYourAnswersCaseNote.page.data';
 import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
 import {formatCaseStateText, formatCurrency, formatDate, formatDateTime, formatUploadDocName, formatText, formatWord} from '@utils/common/string.utils';
-import {somethingWentWrong} from "@data/page-data-figma/page-data-legalRepresentative/somethingWentWrong.page.data";
+import {somethingWentWrong} from "@data/page-data/page-data-legalRepresentative/somethingWentWrong.page.data";
 // Welsh data when RUN_E2E_IN_WELSH=true, English otherwise (pages with no Welsh file stay English).
 import {
   additionalReasonsForPossession,
@@ -57,7 +55,6 @@ import {
   generalApplication,
   groundsForPossession,
   home,
-  housingPossessionClaim,
   mediationAndSettlement,
   moneyJudgment,
   noc,
@@ -69,6 +66,7 @@ import {
   rentDetails,
   resumeClaim,
   resumeClaimOptions,
+  startTheService,
   statementOfTruth,
   tenancyLicenceDetails,
   underlesseeMortgageeEntitledToClaimRelief,
@@ -180,17 +178,17 @@ export class CreateCaseAction implements IAction {
 
   private async housingPossessionClaim() {
     /* The performValidation call below needs to be updated to:
-   await performValidation('mainHeader', housingPossessionClaim.mainHeader);
+   await performValidation('mainHeader', startTheService.makeAClaimMainHeader);
    once we get the new story, as the previous story (HDPI-1254) has been implemented with 2-page headers. */
     await performValidation('text', {
-      'text': housingPossessionClaim.mainHeader,
+      'text': startTheService.makeAClaimMainHeader,
       'elementType': 'heading'
     });
     await performValidation('text', {
-      'text': housingPossessionClaim.claimFeeText,
+      'text': startTheService.theClaimFeeIs415Paragraph,
       'elementType': 'paragraph'
     });
-    await performAction('clickButton', housingPossessionClaim.continue);
+    await performAction('clickButton', startTheService.continueButton);
   }
 
   private async selectJurisdictionCaseTypeEvent(page: Page) {
@@ -201,7 +199,7 @@ export class CreateCaseAction implements IAction {
       , ['select', createCase.eventLabel, createCase.makeAPossessionClaimEvent]);
     await page.waitForLoadState('load');
     await page.locator('.spinner-container').waitFor({ state: 'detached', timeout: MEDIUM_TIMEOUT }).catch(() => { });
-    await performAction('clickButtonAndVerifyPageNavigation', createCase.start, housingPossessionClaim.mainHeader);
+    await performAction('clickButtonAndVerifyPageNavigation', createCase.start, startTheService.makeAClaimMainHeader);
   }
 
   private async selectAddress(page: Page, caseData: actionData) {
