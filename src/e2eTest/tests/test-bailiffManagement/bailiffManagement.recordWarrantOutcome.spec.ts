@@ -9,7 +9,7 @@ import { initializeCMExecutor, performAction, performValidation } from '@utils/c
 import {
   recordWarrantReturn,
   checkYourAnswersRecordWarrantOutcome as cya,
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';

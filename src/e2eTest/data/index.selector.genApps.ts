@@ -1,34 +1,12 @@
-import * as englishDataGenApps from './page-data-figma/page-data-genApps-figma';
+import * as englishDataGenApps from './page-data/page-data-genApps';
 import * as welshDataGenApps from './page-data-cy/page-data-genApps-cy';
 
-// Pages without a Welsh file fall back to English.
 const selectedData = process.env.RUN_E2E_IN_WELSH?.toLowerCase() === 'true'
-  ? { ...englishDataGenApps, ...welshDataGenApps }
+  ? welshDataGenApps
   : englishDataGenApps;
 
-const data = selectedData as typeof englishDataGenApps;
+const data = selectedData as typeof welshDataGenApps;
 
 export const {
-  applicationSubmitted,
-  areThereAnyReasonsThatThisApplicationShouldNotBeShared,
-  askTheCourtToMakeAnOrder,
-  askTheCourtToSetAsideTheOrder,
-  askToAdjournTheCourtHearing,
-  checkYourAnswersGenApps,
-  chooseAnApplication,
-  confirmGenApps,
-  confirmYourPaymentGenApps,
-  doYouWantToUploadDocumentsToSupportDefendantsApplication,
-  hasTheDefendantAskedTheOtherPartiesAgreedToThisApplication,
-  haveTheyAlreadyAppliedForHelpWithFees,
-  helpPayingTheFee,
-  isTheCourtHearingInTheNext14Days,
-  paymentDetails,
-  selectParty,
-  serviceRequestGenApps,
-  statementOfTruth,
-  uploadDocumentsToSupportDefendantsApplication,
-  whatOrderDoYouWantTheCourtToMakeAndWhy,
-  whichLanguageDidYouUseToCompleteThisService,
-  youNeedToApplyForHelpWithYourApplicationFee
+  chooseAnApplication
 } = data;

@@ -20,7 +20,7 @@ import {
   haveTheyAlreadyAppliedForHelpWithFees, helpPayingTheFee, selectParty,
   statementOfTruth, uploadDocumentsToSupportDefendantsApplication, whatOrderDoYouWantTheCourtToMakeAndWhy,
   whichLanguageDidYouUseToCompleteThisService
-} from "@data/page-data-figma/page-data-genApps-figma";
+} from "@data/page-data/page-data-genApps";
 import { defendantDetails } from '@utils/actions/custom-actions/custom-actions-genApps';
 import { home } from '@data/page-data';
 
