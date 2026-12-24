@@ -2,7 +2,7 @@ export const defendantCircumstances = {
   makeAClaimCaption: `Gwneud hawliad`,
   mainHeader: `Amgylchiadau'r diffynnydd`,
   youCanUseThisSectionMultipleDynamicParagraph: `You can use this section to provide any information about the circumstances.`, // Displayed in English in AAT, which omits "defendants’" in Welsh mode
-  youCanUseThisSectionSingleDynamicParagraph: `You can use this section to provide any information about the circumstances.`,
+  youCanUseThisSectionSingleDynamicParagraph: `Gallwch ddefnyddio'r adran hon i roi unrhyw wybodaeth am amgylchiadau'r diffynnydd.`,
   youMustGiveDetailsParagraph: `You must give details if any of the following apply:`, // Displayed in English in AAT
   theDefendantList: `the defendant receives any social security benefits`, // Displayed in English in AAT
   paymentsList: `payments are made on their behalf directly to you, under the Social Security Contributions and Benefits Act 1992`, // Displayed in English in AAT
