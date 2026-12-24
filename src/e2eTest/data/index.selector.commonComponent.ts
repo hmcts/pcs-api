@@ -1,6 +1,5 @@
 import * as englishData from './page-data';
 import * as englishDataFigma from './page-data-figma';
-import * as welshData from './page-data-figma-cy';
 import * as englishDataCommonComponent from './page-data-figma/page-data-common-component';
 import * as welshDataCommonComponent from './page-data-cy/page-data-common-component-cy';
 import { beforeYouStart as englishBeforeYouStart } from './page-data/beforeYouStart.page.data';
@@ -15,12 +14,12 @@ import { noticeOfChangeSuccessful as englishNoticeOfChangeSuccessful } from './p
 
 /**
  * Page data for the Common Component tests: Welsh when RUN_E2E_IN_WELSH=true, English otherwise.
- * The Common Component pages come from page-data-cy/page-data-common-component-cy (Welsh) and
- * page-data-figma/page-data-common-component (English). Any other page with no Welsh file
- * (no entry in page-data-figma-cy) falls back to its English data.
+ * All Welsh data comes from page-data-cy/page-data-common-component-cy. The 17 Common Component
+ * pages take their English data from page-data-figma/page-data-common-component; any other page
+ * with no Welsh file falls back to its English data.
  */
 const isWelsh = process.env.RUN_E2E_IN_WELSH?.toLowerCase() === 'true';
-const welsh: Partial<typeof welshData> = isWelsh ? welshData : {};
+const welsh: Partial<typeof welshDataCommonComponent> = isWelsh ? welshDataCommonComponent : {};
 
 export const caseList = welsh.caseList ?? englishData.caseList;
 export const caseSummary = welsh.caseSummary ?? englishData.caseSummary;
@@ -106,22 +105,22 @@ export const whatAreYourGroundsForPossession = welsh.whatAreYourGroundsForPosses
 
 /** Every page above as [English data, Welsh data], for helpers that need both languages. */
 const PAGE_PAIRS: Array<[unknown, unknown]> = [
-  [englishData.caseList, welshData.caseList],
-  [englishData.caseSummary, welshData.caseSummary],
-  [englishData.home, welshData.home],
-  [englishData.cancelPayment, welshData.cancelPayment],
-  [englishData.confirmYourPayment, welshData.confirmYourPayment],
-  [englishData.enterPaymentDetails, welshData.enterPaymentDetails],
-  [englishHistory, welshData.history],
-  [englishData.serviceRequest, welshData.serviceRequest],
-  [englishBeforeYouStart, welshData.beforeYouStart],
-  [englishCheckYourAnswersCaseLinking, welshData.checkYourAnswersCaseLinking],
-  [englishSelectCasesToLink, welshData.selectCasesToLink],
-  [englishSelectCasesToUnLink, welshData.selectCasesToUnLink],
-  [englishCheckAndSubmit, welshData.checkAndSubmit],
-  [englishClientDetails, welshData.clientDetails],
-  [englishNoc, welshData.noc],
-  [englishNoticeOfChangeSuccessful, welshData.noticeOfChangeSuccessful],
+  [englishData.caseList, welshDataCommonComponent.caseList],
+  [englishData.caseSummary, welshDataCommonComponent.caseSummary],
+  [englishData.home, welshDataCommonComponent.home],
+  [englishData.cancelPayment, welshDataCommonComponent.cancelPayment],
+  [englishData.confirmYourPayment, welshDataCommonComponent.confirmYourPayment],
+  [englishData.enterPaymentDetails, welshDataCommonComponent.enterPaymentDetails],
+  [englishHistory, welshDataCommonComponent.history],
+  [englishData.serviceRequest, welshDataCommonComponent.serviceRequest],
+  [englishBeforeYouStart, welshDataCommonComponent.beforeYouStart],
+  [englishCheckYourAnswersCaseLinking, welshDataCommonComponent.checkYourAnswersCaseLinking],
+  [englishSelectCasesToLink, welshDataCommonComponent.selectCasesToLink],
+  [englishSelectCasesToUnLink, welshDataCommonComponent.selectCasesToUnLink],
+  [englishCheckAndSubmit, welshDataCommonComponent.checkAndSubmit],
+  [englishClientDetails, welshDataCommonComponent.clientDetails],
+  [englishNoc, welshDataCommonComponent.noc],
+  [englishNoticeOfChangeSuccessful, welshDataCommonComponent.noticeOfChangeSuccessful],
   [englishDataCommonComponent.addCommentsForFlag, welshDataCommonComponent.addCommentsForFlag],
   [englishDataCommonComponent.challengedAccessSuccess, welshDataCommonComponent.challengedAccessSuccess],
   [englishDataCommonComponent.challengedCaseDetails, welshDataCommonComponent.challengedCaseDetails],
@@ -139,40 +138,40 @@ const PAGE_PAIRS: Array<[unknown, unknown]> = [
   [englishDataCommonComponent.whereShouldThisFlagBeAdded, welshDataCommonComponent.whereShouldThisFlagBeAdded],
   [englishDataCommonComponent.whyDoYouNeedToAccessThisCase, welshDataCommonComponent.whyDoYouNeedToAccessThisCase],
   [englishDataCommonComponent.workAccess, welshDataCommonComponent.workAccess],
-  [englishDataFigma.additionalReasonsForPossession, welshData.additionalReasonsForPossession],
-  [englishData.addressCheckYourAnswers, welshData.addressCheckYourAnswers],
-  [englishData.addressDetails, welshData.addressDetails],
-  [englishDataFigma.alternativesToPossession, welshData.alternativesToPossession],
-  [englishData.checkYourAnswers, welshData.checkYourAnswers],
-  [englishDataFigma.checkingNotice, welshData.checkingNotice],
-  [englishDataFigma.claimLanguageUsed, welshData.claimLanguageUsed],
-  [englishDataFigma.claimType, welshData.claimType],
-  [englishDataFigma.claimantCircumstances, welshData.claimantCircumstances],
-  [englishDataFigma.claimantInformation, welshData.claimantInformation],
-  [englishDataFigma.claimantType, welshData.claimantType],
-  [englishDataFigma.completingYourClaim, welshData.completingYourClaim],
-  [englishDataFigma.confirm, welshData.confirm],
-  [englishDataFigma.contactPreferences, welshData.contactPreferences],
-  [englishData.createCase, welshData.createCase],
-  [englishDataFigma.defendantCircumstances, welshData.defendantCircumstances],
-  [englishDataFigma.defendantDetails, welshData.defendantDetails],
-  [englishDataFigma.generalApplication, welshData.generalApplication],
-  [englishDataFigma.groundsForPossession, welshData.groundsForPossession],
-  [englishData.housingPossessionClaim, welshData.housingPossessionClaim],
-  [englishDataFigma.mediationAndSettlement, welshData.mediationAndSettlement],
-  [englishDataFigma.moneyJudgment, welshData.moneyJudgment],
-  [englishDataFigma.preactionProtocol, welshData.preactionProtocol],
-  [englishDataFigma.provideMoreDetailsOfClaim, welshData.provideMoreDetailsOfClaim],
-  [englishData.reasonsForPossession, welshData.reasonsForPossession],
-  [englishDataFigma.rentArrears, welshData.rentArrears],
-  [englishDataFigma.rentDetails, welshData.rentDetails],
-  [englishData.resumeClaim, welshData.resumeClaim],
-  [englishData.resumeClaimOptions, welshData.resumeClaimOptions],
-  [englishDataFigma.statementOfTruth, welshData.statementOfTruth],
-  [englishDataFigma.tenancyLicenceDetails, welshData.tenancyLicenceDetails],
-  [englishDataFigma.underlesseeMortgageeEntitledToClaimRelief, welshData.underlesseeMortgageeEntitledToClaimRelief],
-  [englishDataFigma.wantToUploadDocuments, welshData.wantToUploadDocuments],
-  [englishData.whatAreYourGroundsForPossession, welshData.whatAreYourGroundsForPossession]
+  [englishDataFigma.additionalReasonsForPossession, welshDataCommonComponent.additionalReasonsForPossession],
+  [englishData.addressCheckYourAnswers, welshDataCommonComponent.addressCheckYourAnswers],
+  [englishData.addressDetails, welshDataCommonComponent.addressDetails],
+  [englishDataFigma.alternativesToPossession, welshDataCommonComponent.alternativesToPossession],
+  [englishData.checkYourAnswers, welshDataCommonComponent.checkYourAnswers],
+  [englishDataFigma.checkingNotice, welshDataCommonComponent.checkingNotice],
+  [englishDataFigma.claimLanguageUsed, welshDataCommonComponent.claimLanguageUsed],
+  [englishDataFigma.claimType, welshDataCommonComponent.claimType],
+  [englishDataFigma.claimantCircumstances, welshDataCommonComponent.claimantCircumstances],
+  [englishDataFigma.claimantInformation, welshDataCommonComponent.claimantInformation],
+  [englishDataFigma.claimantType, welshDataCommonComponent.claimantType],
+  [englishDataFigma.completingYourClaim, welshDataCommonComponent.completingYourClaim],
+  [englishDataFigma.confirm, welshDataCommonComponent.confirm],
+  [englishDataFigma.contactPreferences, welshDataCommonComponent.contactPreferences],
+  [englishData.createCase, welshDataCommonComponent.createCase],
+  [englishDataFigma.defendantCircumstances, welshDataCommonComponent.defendantCircumstances],
+  [englishDataFigma.defendantDetails, welshDataCommonComponent.defendantDetails],
+  [englishDataFigma.generalApplication, welshDataCommonComponent.generalApplication],
+  [englishDataFigma.groundsForPossession, welshDataCommonComponent.groundsForPossession],
+  [englishData.housingPossessionClaim, welshDataCommonComponent.housingPossessionClaim],
+  [englishDataFigma.mediationAndSettlement, welshDataCommonComponent.mediationAndSettlement],
+  [englishDataFigma.moneyJudgment, welshDataCommonComponent.moneyJudgment],
+  [englishDataFigma.preactionProtocol, welshDataCommonComponent.preactionProtocol],
+  [englishDataFigma.provideMoreDetailsOfClaim, welshDataCommonComponent.provideMoreDetailsOfClaim],
+  [englishData.reasonsForPossession, welshDataCommonComponent.reasonsForPossession],
+  [englishDataFigma.rentArrears, welshDataCommonComponent.rentArrears],
+  [englishDataFigma.rentDetails, welshDataCommonComponent.rentDetails],
+  [englishData.resumeClaim, welshDataCommonComponent.resumeClaim],
+  [englishData.resumeClaimOptions, welshDataCommonComponent.resumeClaimOptions],
+  [englishDataFigma.statementOfTruth, welshDataCommonComponent.statementOfTruth],
+  [englishDataFigma.tenancyLicenceDetails, welshDataCommonComponent.tenancyLicenceDetails],
+  [englishDataFigma.underlesseeMortgageeEntitledToClaimRelief, welshDataCommonComponent.underlesseeMortgageeEntitledToClaimRelief],
+  [englishDataFigma.wantToUploadDocuments, welshDataCommonComponent.wantToUploadDocuments],
+  [englishData.whatAreYourGroundsForPossession, welshDataCommonComponent.whatAreYourGroundsForPossession]
 ];
 
 /**
