@@ -31,7 +31,6 @@ export * from '@data/page-data-cy/page-data-common-component-cy/globalSearch.pag
 export * from '@data/page-data-cy/page-data-common-component-cy/groundsForPossession.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/history.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/home.page.data.cy';
-export * from '@data/page-data-cy/page-data-common-component-cy/housingPossessionClaim.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/manageCaseFlags.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/mediationAndSettlement.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/moneyJudgment.page.data.cy';

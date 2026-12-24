@@ -1,0 +1,22 @@
+export const enterPropertyAddress = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Beth yw cyfeiriad yr eiddo rydych yn hawlio meddiant ohono?`,
+  youMustEnterParagraph : `Rhaid i chi nodi'r cyfeiriad cywir.`,
+  weWillAskParagraph : `Byddwn yn gofyn i chi ei wirio ar y dudalen nesaf.`,
+  afterThatParagraph : `Ar ôl hynny, ni fyddwch yn gallu ei newid eto.`,
+  thePropertyParagraph : `Rhaid bod yr eiddo wedi'i leoli yng Nghymru neu Loegr.`,
+  enterAUKPostcodeTextLabel: `Rhowch god post yn y DU`,
+  findAddressDynamicButton: `Dod o hyd i gyfeiriad`,
+  //As below text/link is controlled by exui, it still be using ' instead of ’ Ref: HDPI-3258
+  iCantEnterAUKPostcodeHiddenLink: `Nid wyf yn gallu rhoi cod post yn y DU`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`,
+  selectAnAddressTextLabelHidden: `Dewiswch gyfeiriad`,
+  buildingAndStreetTextLabelHidden: `Adeilad a Stryd`,
+  addressLine2TextLabelHidden: `Ail linell y cyfeiriad (dewisol)`,
+  addressLine3TextLabelHidden: `Trydydd llinell y cyfeiriad (dewisol)`,
+  townOrCityTextLabelHidden: `Tref neu Ddinas`,
+  countyOptionalTextLabelHidden: `Sir (dewisol)`,
+  countryOptionalTextLabelHidden: `Gwlad (dewisol)`,
+  postcodeTextLabelHidden: `Cod post`,
+};
