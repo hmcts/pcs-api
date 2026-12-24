@@ -1,8 +1,6 @@
-import * as englishPageData from './page-data';
-import * as englishFigmaData from './page-data-figma';
+import * as englishData from './page-data';
 import * as welshData from './page-data-cy';
 
-const englishData = { ...englishPageData, ...englishFigmaData };
 const isWelsh = process.env.RUN_E2E_IN_WELSH?.toLowerCase() === 'true';
 
 const data = (isWelsh ? { ...englishData, ...welshData } : englishData) as typeof englishData;
