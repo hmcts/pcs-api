@@ -10,19 +10,20 @@ import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { waitForSpinner } from '@utils/common/locator.utils';
 import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
 import { paymentStatus, unpaidServiceRequestReferences } from '@utils/common/feePayment.utils';
+import { user } from '@data/page-data';
 import {
   cancelPayment,
   caseSummary,
   confirmYourPayment,
   enterPaymentDetails,
+  history,
   home,
-  serviceRequest,
-  user
-} from '@data/page-data';
-import { history } from '@data/page-data/history.page.data';
+  serviceRequest
+} from '@data/index.selector.commonComponent';
 import {BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';
+import { reloadAfterSessionClearIfWelsh, switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 const CALLBACK_TIMEOUT = 5 * 60 * 1000;
@@ -39,6 +40,7 @@ async function clearBrowserSession(page: Page, context: BrowserContext): Promise
       // Ignore if storage is not accessible
     }
   });
+  await reloadAfterSessionClearIfWelsh(page);
 }
 
 test.beforeEach(async ({ page, context }) => {
@@ -50,6 +52,7 @@ test.beforeEach(async ({ page, context }) => {
   await dismissCookieBanner(page, 'additional');
   await performAction('login', user.localAuthorityOrg1Usr1);
   await dismissCookieBanner(page, 'analytics');
+  await switchToWelshIfEnabled(page);
   const url = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Service%20Request`;
   await performAction('navigateToUrl', url );
   await expect(async () => {
@@ -83,6 +86,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await performAction('clickButton', serviceRequest.viewServiceRequestsLink);
     await clearBrowserSession(page, context);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('verifyStatusInHistoryAndSummaryTab', {
       serviceReqTab: caseSummary.serviceRequestTab,
       historyTab: caseSummary.HistoryTab,
@@ -137,6 +141,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await waitForSpinner(page);
     await clearBrowserSession(page, context);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('verifyStatusInHistoryAndSummaryTab', {
       serviceReqLink: serviceRequest.returnToServiceRequestLink,
       serviceReqTab: caseSummary.serviceRequestTab,
@@ -169,6 +174,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('verifyStatusInHistoryAndSummaryTab', {
       serviceReqLink: cancelPayment.returnServiceReqLink,
       serviceReqTab: caseSummary.serviceRequestTab,
@@ -215,6 +221,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('verifyStatusInHistoryAndSummaryTab', {
       serviceReqLink: cancelPayment.returnServiceReqLink,
       serviceReqTab: caseSummary.serviceRequestTab,
@@ -245,6 +252,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
     await performAction('searchByCaseReference', process.env.CASE_NUMBER);
     await performAction('requestRemission');
@@ -252,6 +260,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     await performAction('signOut');
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.approverEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
     await performAction('searchByCaseReference', process.env.CASE_NUMBER);
     await performAction('approveRefund');
@@ -275,6 +284,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
     await performAction('searchByCaseReference', process.env.CASE_NUMBER);
     await performAction('requestRefund');
@@ -282,6 +292,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     await performAction('signOut');
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.approverEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
     await performAction('searchByCaseReference', process.env.CASE_NUMBER);
     await performAction('approveRefund');
@@ -305,12 +316,14 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
     await performAction('searchByCaseReference', process.env.CASE_NUMBER);
     await performAction('requestRefund');
     await performValidation('mainHeader', serviceRequest.refundSubmittedHeader);
     await performAction('signOut');
     await performAction('login', { email: refundAndRemission.approverEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await switchToWelshIfEnabled(page);
     await performAction('clickButton', home.globalSearchTab);
     await performAction('searchByCaseReference', process.env.CASE_NUMBER);
     await performAction('rejectRefund');

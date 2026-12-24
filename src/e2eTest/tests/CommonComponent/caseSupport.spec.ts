@@ -2,9 +2,10 @@ import {initializeExecutor, performAction, performValidation} from '@utils/contr
 import {allPartyDetails, caseNumber} from '@utils/actions/custom-actions/createCase.action';
 import {test} from '@utils/test-fixtures';
 import {createCaseApiData, submitCaseApiData} from '@data/api-data';
-import {caseSummary, home, user} from '@data/page-data';
-import {reviewSupport} from '@data/page-data/page-data-common-component/reviewSupport.page.data';
+import {user} from '@data/page-data';
+import {caseSummary, home, reviewSupport} from '@data/index.selector.commonComponent';
 import {dismissCookieBanner} from '@config/cookie-banner';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import {BrowserContext, Page} from '@playwright/test';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { staff } from '@data/user-data/staff.user.data';
@@ -55,6 +56,7 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
   test('Create and manage support events - Special measure', async ({page}) => {
     await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
 
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
@@ -89,27 +91,28 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performValidation('mainHeader', reviewSupport.mainHeader);
     await performAction('inputText', reviewSupport.addCommentLabel, reviewSupport.addCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
 
     await performAction('selectEventAndGo', {
       eventType: caseSummary.manageSupport,
       nextPage: reviewSupport.mainHeaderManage
     });
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
-    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Special measure, Evidence by live link (Claimant Test Create Support)` });
+    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.manageSupportPartyLabel} - ${reviewSupport.manageSupportSpecialMeasureType}, ${reviewSupport.evidenceByLiveLinkOption} (${reviewSupport.addCommentText})` });
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
     await performAction('inputText', reviewSupport.updateCommentLabel, reviewSupport.updateCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage support');
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.manageSupportSuccessBanner);
   });
 
   test('Create and manage support events - Reasonable adjustment', async ({page}) => {
     await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
 
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
@@ -151,27 +154,28 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performValidation('mainHeader', reviewSupport.mainHeader);
     await performAction('inputText', reviewSupport.addCommentLabel, reviewSupport.addCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
 
     await performAction('selectEventAndGo', {
       eventType: caseSummary.manageSupport,
       nextPage: reviewSupport.mainHeaderManage
     });
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
-    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Reasonable adjustment, Friend or family with me (Claimant Test Create Support)` });
+    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.manageSupportPartyLabel} - ${reviewSupport.manageSupportReasonableAdjustmentType}, ${reviewSupport.friendOrFamilyOption} (${reviewSupport.addCommentText})` });
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
     await performAction('inputText', reviewSupport.updateCommentLabel, reviewSupport.updateCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage support');
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.manageSupportSuccessBanner);
   });
 
   test('Create and manage support events - Language Interpreter', async ({page}) => {
     await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
 
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
@@ -204,26 +208,27 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performValidation('mainHeader', reviewSupport.mainHeader);
     await performAction('inputText', reviewSupport.addCommentOptionalLabel, reviewSupport.addCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.manageSupport,
       nextPage: reviewSupport.mainHeaderManage
     });
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
-    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Language Interpreter, Telugu (Claimant Test Create Support)` });
+    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.manageSupportPartyLabel} - ${reviewSupport.manageSupportLanguageInterpreterType}, ${reviewSupport.languageInterpreterText} (${reviewSupport.addCommentText})` });
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
     await performAction('inputText', reviewSupport.updateCommentLabel, reviewSupport.updateCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage support');
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.manageSupportSuccessBanner);
   });
 
   test('Staff users can not see Support tab', async ({page}) => {
     await performAction('login', { email: staff.pcs_ctsc_admin_email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('validateTabNotPresent', { user: user, tabs: ['Support'] });
   });
