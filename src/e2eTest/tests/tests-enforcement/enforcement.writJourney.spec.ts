@@ -489,7 +489,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       tag: ['@enforcement', '@WelshEnabled', '@regression', '@writ'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
-        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (Welsh tracker row 109, agreed 22 Dec 2026). Welsh: tracker row 108 (writ not sure page body, subheadings and links shown in English) is an accepted translation limitation; the Welsh test data expects the app\'s English text for those items. AC05 in Welsh: open question – Cancel returns to Partïon achos instead of Crynodeb (English correctly returns to Summary); raised with BA/ExUI, test left failing at this step until resolved. AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+        { type: 'ac', description: 'AC03, AC04, AC05, AC06, AC07, AC11 (Welsh pass, @WelshEnabled). AC06: the error stays in English in both languages (Welsh tracker row 109, agreed 22 Dec 2026). Welsh: tracker row 108 (writ not sure page body, subheadings and links shown in English) is an accepted translation limitation; the Welsh test data expects the app\'s English text for those items. AC05 in Welsh: Cancel returns to Partïon achos (case details, first tab) – confirmed expected behaviour by BA, 23 Dec 2026 (Welsh tracker row 110). English returns to Summary. AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
       ],
     },
     async () => {
@@ -554,7 +554,12 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       });
       await test.step('And Cancel returns to the case summary (AC05)', async () => {
         await performAction('clickButton', breathingSpaceNotSureWrit.cancelButton);
-        await performValidation('mainHeader', caseSummary.mainHeader);
+        if (process.env.RUN_E2E_IN_WELSH === 'true') {
+          // Welsh: Cancel returns to Partïon achos – confirmed expected behaviour by BA (Tasnima), 23 Dec 2026, Welsh tracker row 110
+          await performValidation('mainHeader', caseSummary.casePartiesHeader);
+        } else {
+          await performValidation('mainHeader', caseSummary.mainHeader);
+        }
       });
     });
 });
