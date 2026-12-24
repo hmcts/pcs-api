@@ -6,7 +6,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { caseSummary, home, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
-import { addReviewDates, checkYourAnswersAddReviewDates } from "@data/page-data-figma/page-data-caseManagement-figma";
+import { addReviewDates, checkYourAnswersAddReviewDates } from "@data/page-data/page-data-caseManagement";
 import { formatDate, generateRandomString, getCurrentBSTTime } from '@utils/common/string.utils';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 

@@ -11,9 +11,7 @@ import {
   asbQuestionsWales,
   whatAreYourGroundsForPossessionWales,
   checkYourAnswers,
-  home
-} from '@data/page-data';
-import {
+  home,
   claimantType,
   claimType,
   claimantInformation,
@@ -40,8 +38,8 @@ import {
   occupationLicenceDetailsWales,
   prohibitedConductWales,
   underlesseeMortgageeDetails,
-  uploadRequiredDocumentsWales
-} from '@data/page-data-figma';
+  uploadRequiredDocumentsWales,
+} from '@data/page-data';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 test.beforeEach(async ({ page }) => {

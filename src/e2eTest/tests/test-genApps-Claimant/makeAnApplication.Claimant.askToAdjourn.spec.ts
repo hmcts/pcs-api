@@ -15,7 +15,7 @@ import {
   uploadDocumentsToSupportYourApplication,
   whichLanguageDidYouUseToCompleteThisService, checkYourAnswersClaimantGenApps, statementOfTruthClaimant,
   areThereAnyReasonsThatThisApplicationShouldNotBeShared,
-} from "@data/page-data-figma/page-data-genApps-claimant-figma";
+} from "@data/page-data/page-data-genApps-claimant";
 
 test.beforeEach(async ({ page }) => {
   initializeExecutor(page);
