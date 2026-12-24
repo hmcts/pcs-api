@@ -1,0 +1,17 @@
+export const documentsYouVeUploadedCheckListWales = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Dogfennau rydych wedi'u huwchlwytho`,
+  whichDocumentsHaveYouUploadedQuestion: `Pa ddogfennau ydych chi wedi'u huwchlwytho fel rhan o'ch hawliad?`,
+  selectAllThatApplyHintText: `Dewiswch bob un sy'n berthnasol`,
+  occupationLicenceCheckbox: `Contract meddiannaeth neu drwydded`,
+  writtenTermsOfOccupationContractCheckbox: `Telerau ysgrifenedig y contract meddiannaeth`,
+  energyPerformanceCertificateCheckbox: `Tystysgrif perfformiad ynni`,
+  currentGasSafetyReportCheckbox: `Adroddiad diogelwch nwy presennol`,
+  currentEicrReportCheckbox: `Adroddiad ar Gyflwr Gosodiad Trydanol (EICR) presennol`,
+  depositSchemeCheckbox: `Cynllun blaendal (nid yw'n ofynnol ar gyfer landlordiaid cymunedol)`,
+  noticeServedCheckbox: `Yr hysbysiad a gyflwynwyd gennych, er enghraifft RHW20`,
+  iWantToSaveThisApplicationAndReturnToItLaterLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`,
+  continueButton: `Parhau`,
+};
