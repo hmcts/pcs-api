@@ -1,6 +1,6 @@
 export const defendantInBreathingSpace = {
-  title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
   mainHeader: 'Breathing Space',
+  EnforceTheOrderCaption: `Enforce the order`,
   isDefendantCurrentlyInBreathingSpaceQuestion: 'Is the defendant in a Breathing Space moratorium?',
   yesRadioOption: 'Yes',
   noRadioOption: 'No',

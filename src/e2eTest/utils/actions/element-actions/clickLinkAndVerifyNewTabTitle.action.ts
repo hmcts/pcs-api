@@ -1,5 +1,6 @@
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { IAction } from '../../interfaces/action.interface';
+import { MEDIUM_TIMEOUT } from '../../../playwright.config';
 
 export class ClickLinkAndVerifyNewTabTitleAction implements IAction {
   async execute(page: Page, action: string, fieldName: string, header: string): Promise<void> {
@@ -11,13 +12,18 @@ export class ClickLinkAndVerifyNewTabTitleAction implements IAction {
       link.click()
     ]);
     await newPage.waitForLoadState('domcontentloaded');
-    const newPageTitle = await newPage.title();
-    const newPageHeader = await newPage.locator('h1').first().innerText();
-    if (!(newPageTitle.includes(header) || newPageHeader.includes(header))) {
+    // Wait for the expected text: in Welsh, ExUI first renders the English heading and translates it about a second later
+    let newPageTitle = '';
+    let newPageHeader = '';
+    await expect.poll(async () => {
+      newPageTitle = await newPage.title();
+      newPageHeader = await newPage.locator('h1').first().innerText().catch(() => '');
+      return newPageTitle.includes(header) || newPageHeader.includes(header);
+    }, { timeout: MEDIUM_TIMEOUT }).toBe(true).catch(() => {
       throw new Error(
         `Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}", , Actual header: "${newPageHeader}"`
       );
-    }
+    });
     await newPage.close();
     await originalPage.bringToFront();
   }
