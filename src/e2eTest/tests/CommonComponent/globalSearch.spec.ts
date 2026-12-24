@@ -1,8 +1,9 @@
 import { test } from '@utils/test-fixtures';
 import { Page, BrowserContext } from '@playwright/test';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
-import { globalSearch, whyDoYouNeedToAccessThisCase } from '@data/page-data-figma';
+import { globalSearch, whyDoYouNeedToAccessThisCase } from '@data/index.selector.commonComponent';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import {staff} from "@data/user-data/staff.user.data";
@@ -67,6 +68,7 @@ const setupGlobalSearchUser = async (
   }
 
   await dismissCookieBanner(page, 'analytics');
+  await switchToWelshIfEnabled(page);
 };
 
 test.afterEach(async () => {
