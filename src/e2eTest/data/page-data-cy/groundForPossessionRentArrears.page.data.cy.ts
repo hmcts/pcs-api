@@ -1,0 +1,28 @@
+export const groundsForPossessionRentArrears = {
+  mainHeader: `Seiliau dros feddiannu`,
+  cancelButton: `Canslo`,
+  continueButton: `Parhau`,
+  youMayHaveAlreadyGivenParagraph: `Efallai eich bod eisoes wedi rhoi hysbysiad i'r diffynnydd o'ch bwriad i ddechrau achos meddiannu ac wedi ysgrifennu ar ba sail rydych yn gwneud yr hawliad. Dylech ddewis y seiliau hyn yma.`,
+  seriousRentArrearsSubHeader: `Ôl-ddyledion rhent difrifol (sail 8)`,
+  mandatoryGroundCanBeParagraph: `Sail gorfodol. Gellir ei ddefnyddio os oes gan y diffynnydd o leiaf ddyled o:`,
+  eightWeeksParagraph: `wyth wythnos o rent os ydynt yn talu'n wythnosol neu bob pythefnos`,
+  twoMonthsParagraph: `dau fis o rent os ydynt yn talu'n fisol`,
+  threeMonthsParagraph: `tri mis o rent os ydynt yn talu'n chwarterol neu'n flynyddol`,
+  theDefendantsMustOweParagraph: `Rhaid i'r rhent fod yn ddyledus gan y diffynnydd pan gyflwynir yr hysbysiad ac ar adeg y gwrandawiad.`,
+  rentArrearsSubHeader: `Ôl-ddyledion rhent (sail 10)`,
+  discretionaryGroundTheParagraph: `Sail dewisol. Mae gan y diffynnydd unrhyw faint o ôl-ddyledion.`,
+  persistentDelaySubHeader: `Oedi cyson wrth dalu rhent (sail 11)`,
+  discretionaryGroundPayingRentParagraph: `Sail yn ôl disgresiwn. Mae'r diffynnydd wedi oedi cyn talu rhent yn gyson.`,
+  whatAreYourGroundsForPossessionQuestion: `Beth yw eich seiliau dros feddiannu?`,
+  selectAllThatApplyHintText: `Dewiswch pob un rydych yn honni sy'n berthnasol`,
+  seriousRentArrearsGroundCheckbox: `Ôl-ddyledion rhent difrifol (sail 8)`,
+  rentArrearsGround10Checkbox: `Ôl-ddyledion rhent (sail 10)`,
+  persistentDelayInPayingRentCheckbox: `Oedi cyson wrth dalu rhent (sail 11)`,
+  // Below content is not fixed as part of this HDPI-3491 bug as it is impacting common content across all grounds for possession pages, but we will need to update this content across all pages, Need to address in another ticket
+  //doYouHaveAnyOtherAdditionalDynamicQuestion: `Do you have any other grounds for possession?`,
+  doYouHaveAnyOtherAdditionalDynamicQuestion: `A oes gennych unrhyw seiliau eraill ar gyfer meddiannu?`,
+  noRadioOption: `Nac oes`,
+  yesRadioOption: `Oes`,
+  iWantToSaveThisParagraph: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  previousButton: `Yn ôl`
+};

@@ -9,7 +9,7 @@ import { initializeCMExecutor, performAction } from '@utils/controller-caseManag
 import {
   addJudicialNotes,
   checkYourAnswersJudicialNotes,
-} from "@data/page-data-figma/page-data-caseManagement-figma";
+} from "@data/page-data/page-data-caseManagement";
 import {getCurrentBSTTime} from "@utils/common/string.utils";
 import {
   CaseManagementCommonUtils

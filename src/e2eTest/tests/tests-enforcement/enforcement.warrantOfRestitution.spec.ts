@@ -5,16 +5,22 @@ import { initializeEnforcementExecutor, performAction, performValidation } from 
 import { caseSummary } from '@data/page-data';
 import {
   evidenceUpload,
-  provideEvidence,
   warrantOfRestitutionAnyoneAtPropertyRiskIntro,
+  additionalInformation,
+  enforcementApplication,
+  evictionRisksPosed,
+  livingInTheProperty,
+  peopleYouWantToEvict,
+  propertyAccessDetails,
+  shareEvidenceWithJudge,
+  vulnerableAdultsChildren,
 } from '@data/page-data/page-data-enforcement';
 import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
-import { additionalInformation, enforcementApplication, evictionRisksPosed, livingInTheProperty, peopleYouWantToEvict, propertyAccessDetails, shareEvidenceWithJudge, vulnerableAdultsChildren } from '@data/page-data-figma/page-data-enforcement-figma';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { explainHowDefendantsReturned } from '@data/page-data-figma/page-data-enforcement-figma/explainHowDefendantsReturned.page.data';
+import { explainHowDefendantsReturned } from '@data/page-data/page-data-enforcement/explainHowDefendantsReturned.page.data';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -126,7 +132,7 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
       await performAction('provideHowDefendantReturnToProperty', {
         label: explainHowDefendantsReturned.howDidTheDefendantsReturnToThePropertyTextLabel,
         input: explainHowDefendantsReturned.howDidTheDefendantsReturnToThePropertyTextInput,
-        nextPage: provideEvidence.mainHeader
+        nextPage: evidenceUpload.mainHeader
       });
       await performAction('errorValidationExplainHowDefendantsEnteredPage', evidenceUpload.errorValidation);
       await performAction('uploadEvidenceThatDefendantsAreAtProperty', {
@@ -220,7 +226,7 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
       await performAction('provideHowDefendantReturnToProperty', {
         label: explainHowDefendantsReturned.howDidTheDefendantsReturnToThePropertyTextLabel,
         input: explainHowDefendantsReturned.howDidTheDefendantsReturnToThePropertyTextInput,
-        nextPage: provideEvidence.mainHeader
+        nextPage: evidenceUpload.mainHeader
       });
       await performAction('uploadEvidenceThatDefendantsAreAtProperty', {
         documents: [
