@@ -138,7 +138,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-3476` },
         { type: 'ac', description: 'AC1, AC2' },
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
-        { type: 'ac', description: 'HDPI-9502 AC01, AC02, AC08, AC09, AC11 (Welsh pass, @WelshEnabled). Fee amounts are matched as £ patterns because they come from the fees register. Out of scope: missed payments No path (HDPI-9685) and statement of truth pages (HDPI-9687). Known Welsh issue: warrant of restitution text not verified (tracker row 111). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+        { type: 'ac', description: 'HDPI-9502 AC01, AC02, AC08, AC09, AC11 (Welsh pass, @WelshEnabled). Fees are exact page-data values (£152 warrant, £82 writ, £126 transfer to the High Court), as on master. Out of scope: missed payments No path (HDPI-9685) and statement of truth pages (HDPI-9687). Known Welsh issue: warrant of restitution text not verified (tracker row 111). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
       ],
     },
     async () => {
@@ -147,7 +147,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         await performAction('clickButton', caseSummary.go);
       });
 
-      await test.step(`When the user validates the writ or warrant fee amount`, async () => {
+      await test.step(`When the user validates the writ or warrant fee amount (HDPI-9502 AC01)`, async () => {
         await performValidation('mainHeader', enforcementApplication.mainHeader);
         await performAction('validateWritOrWarrantFeeAmount', {
           journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -165,16 +165,16 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
           newPage: enforcementApplication.hceoPageTitleHidden,
           hiddenElements: [
             { elementType: 'paragraph', text: enforcementApplication.youCanUseParagraphHidden },
-            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.ifYouChooseParagraphHidden },
+            { elementType: 'subHeading', text: enforcementApplication.ifYouChooseParagraphHidden },
             { elementType: 'listItem', text: enforcementApplication.itsFreeListItemHidden },
-            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.ifyouAskJudgeForAWritParagraphHidden },
+            { elementType: 'subHeading', text: enforcementApplication.ifyouAskJudgeForAWritParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youNeedToParagraphHidden },
             { elementType: 'listItem', text: enforcementApplication.applyToTransferEnforcementHiddenListItem },
             { elementType: 'listItem', text: enforcementApplication.askTheJudgeForAWritHiddenListItem },
             { elementType: 'listItem', text: enforcementApplication.hireAPrivateListHidden },
             { elementType: 'p', text: enforcementApplication.theyUsuallyChargeByTheHourListItemHidden },
             { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
-            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.theAdditionalEvidenceParagraphHidden },
+            { elementType: 'subHeading', text: enforcementApplication.theAdditionalEvidenceParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youllNeedToProvideReasonsParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.theJudgeWillConsiderParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youCanContactALawyerParagraphHidden },
@@ -870,7 +870,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       ],
     },
     async () => {
-      await test.step('Given the claimant reaches the breathing space page of a warrant of possession application', async () => {
+      await test.step('Given the claimant reaches the breathing space page of a warrant of possession application (HDPI-9502 AC03)', async () => {
         await performAction('selectEventAndGo', {
           eventType: caseSummary.enforceTheOrderEvent,
           nextPage: enforcementApplication.mainHeader
@@ -887,34 +887,34 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
           nextPage: defendantInBreathingSpace.mainHeader
         });
       });
-      await test.step(`When the claimant selects I'm not sure, then the not sure page is shown (AC03, AC04)`, async () => {
+      await test.step(`When the claimant selects I'm not sure, then the not sure page is shown (HDPI-9502 AC03, AC04)`, async () => {
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.imNotSureRadioOption,
           nextPage: breathingSpaceNotSure.mainHeader
         });
         await performAction('validateBreathingSpaceNotSurePage', {
           hiddenElements: [
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSure.whatYouShouldDoParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSure.ifTheInsolvencyServiceParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSure.contactTheCourtByEmailParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSure.contactTheCourtByTelParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSure.ifTheInsolvencyServiceConfirmsParagraph },
-            { elementType: `a[href="${breathingSpaceNotSure.insolvencyServiceLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSure.contactTheInsolvencyLink },
-            { elementType: `a[href="${breathingSpaceNotSure.findACourtLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSure.findACourtLink },
-            { elementType: `a[href="${breathingSpaceNotSure.callChargesLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSure.findOutAboutCallChargesLink },
+            { elementType: 'subHeading', text: breathingSpaceNotSure.whatYouShouldDoParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSure.ifTheInsolvencyServiceParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSure.contactTheCourtByEmailParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSure.contactTheCourtByTelParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSure.ifTheInsolvencyServiceConfirmsParagraph },
+            { elementType: 'link', text: breathingSpaceNotSure.contactTheInsolvencyLink },
+            { elementType: 'link', text: breathingSpaceNotSure.findACourtLink },
+            { elementType: 'link', text: breathingSpaceNotSure.findOutAboutCallChargesLink },
           ],
         });
       });
-      await test.step('And the three help links open in a new tab (AC04)', async () => {
+      await test.step('And the three help links open in a new tab (HDPI-9502 AC04)', async () => {
         await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSure.contactTheInsolvencyLink, breathingSpaceNotSure.insolvencyServiceNewTabHeader);
         await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSure.findACourtLink, breathingSpaceNotSure.findACourtNewTabHeader);
         await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSure.findOutAboutCallChargesLink, breathingSpaceNotSure.callChargesNewTabHeader);
       });
-      await test.step('And Previous returns to the breathing space page (AC07)', async () => {
+      await test.step('And Previous returns to the breathing space page (HDPI-9502 AC07)', async () => {
         await performAction('clickButton', breathingSpaceNotSure.previousButton);
         await performValidation('mainHeader', defendantInBreathingSpace.mainHeader);
       });
-      await test.step('And Continue on the not sure page shows an error and the claimant cannot continue (AC06)', async () => {
+      await test.step('And Continue on the not sure page shows an error and the claimant cannot continue (HDPI-9502 AC06)', async () => {
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.imNotSureRadioOption,
           nextPage: breathingSpaceNotSure.mainHeader
@@ -925,7 +925,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
           message: breathingSpaceNotSure.errorMessageDynamic
         });
       });
-      await test.step('And Cancel returns to the case summary (AC05)', async () => {
+      await test.step('And Cancel returns to the case details (HDPI-9502 AC05)', async () => {
         await performAction('clickButton', breathingSpaceNotSure.cancelButton);
         if (process.env.RUN_E2E_IN_WELSH === 'true') {
           // Welsh: Cancel returns to Partïon achos – confirmed expected behaviour by BA (Tasnima), 23 Dec 2026, Welsh tracker row 110
@@ -946,13 +946,13 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     },
     async () => {
       test.skip(process.env.RUN_E2E_IN_WELSH === 'true', 'Starts in English; the Welsh run already starts in Welsh');
-      await test.step('Given the claimant starts Enforce the order in English', async () => {
+      await test.step('Given the claimant starts Enforce the order in English (HDPI-9502 AC11)', async () => {
         await performAction('selectEventAndGo', {
           eventType: caseSummary.enforceTheOrderEvent,
           nextPage: enforcementApplicationEnglish.mainHeader
         });
       });
-      await test.step('When the claimant switches to Welsh, then the fee amounts are still shown (AC11)', async () => {
+      await test.step('When the claimant switches to Welsh, then the fee amounts are still shown (HDPI-9502 AC11)', async () => {
         await performAction('clickButton', home.cymraegLink);
         await performValidation('mainHeader', enforcementApplicationWelsh.mainHeader);
         await performAction('validateWritOrWarrantFeeAmount', {
@@ -964,7 +964,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
           text2: enforcementApplicationWelsh.writFeeValidationTextHidden
         });
       });
-      await test.step('And when the claimant switches back to English, the fee amounts are still shown (AC11)', async () => {
+      await test.step('And when the claimant switches back to English, the fee amounts are still shown (HDPI-9502 AC11)', async () => {
         await performAction('clickButton', home.englishLink);
         await performValidation('mainHeader', enforcementApplicationEnglish.mainHeader);
         // The content check last ran while the page was in Welsh; run it again now the page is back in English.

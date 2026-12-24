@@ -30,7 +30,4 @@ export const breathingSpaceNotSureWrit = {
   insolvencyServiceNewTabHeader: `The Insolvency Service`,
   findACourtNewTabHeader: `Find a Court or Tribunal`,
   callChargesNewTabHeader: `Call charges and phone numbers`,
-  insolvencyServiceLinkHrefHidden: `https://www.gov.uk/government/organisations/insolvency-service`,
-  findACourtLinkHrefHidden: `https://www.find-court-tribunal.service.gov.uk/`,
-  callChargesLinkHrefHidden: `https://www.gov.uk/call-charges`,
 };

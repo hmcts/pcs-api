@@ -1,5 +1,6 @@
 export const defendantInBreathingSpace = {
   mainHeader: 'Breathing Space',
+  EnforceTheOrderCaption: `Enforce the order`,
   isDefendantCurrentlyInBreathingSpaceQuestion: 'Is the defendant in a Breathing Space moratorium?',
   yesRadioOption: 'Yes',
   noRadioOption: 'No',

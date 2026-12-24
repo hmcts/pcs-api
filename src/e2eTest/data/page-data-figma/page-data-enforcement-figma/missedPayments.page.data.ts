@@ -1,6 +1,7 @@
 export const missedPayments = {
   mainHeader: `Missed payments`,
   haveDefendantsMissedPaymentsQuestion: `Are you alleging that the defendant has failed to make payments which are a condition of the suspension of the order for possession?`,
+  paymentsHintTextHidden: `These are payments outlined in the suspended order for possession. They were ordered to make these payments by the judge.`,
   thisWillSaveHiddenParagraph: `This will save your progress and take you to the case overview.`,
   chooseHiddenListItem: `Choose ‘Continue’.`,
   cancelHiddenListItem: `On the next page choose ‘Cancel’.`,

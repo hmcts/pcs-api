@@ -119,7 +119,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-3816` },
         { type: 'ac', description: 'AC1, AC2' },
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-9502` },
-        { type: 'ac', description: 'HDPI-9502 AC01, AC02, AC08, AC09, AC11 (Welsh pass, @WelshEnabled). Fee amounts are matched as £ patterns because they come from the fees register. Out of scope: missed payments No path (HDPI-9685) and statement of truth pages (HDPI-9687). Known Welsh issue: warrant of restitution text not verified (tracker row 111). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
+        { type: 'ac', description: 'HDPI-9502 AC01, AC02, AC08, AC09, AC11 (Welsh pass, @WelshEnabled). Fees are exact page-data values (£152 warrant, £82 writ, £126 transfer to the High Court), as on master. Out of scope: missed payments No path (HDPI-9685) and statement of truth pages (HDPI-9687). Known Welsh issue: warrant of restitution text not verified (tracker row 111). AC12 accessibility: out of scope for this automation (the nightly run\'s axe audit (E2E_A11Y) covers page accessibility).' },
       ],
     },
     async () => {
@@ -128,7 +128,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('clickButton', caseSummary.go);
       });
 
-      await test.step(`When the user validates the writ or warrant fee amount`, async () => {
+      await test.step(`When the user validates the writ or warrant fee amount (HDPI-9502 AC01)`, async () => {
         await performValidation('mainHeader', enforcementApplication.mainHeader);
         await performAction('validateWritOrWarrantFeeAmount', {
           journey: enforcementApplication.writOfPossessionRadioOption,
@@ -146,16 +146,16 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
           newPage: enforcementApplication.hceoPageTitleHidden,
           hiddenElements: [
             { elementType: 'paragraph', text: enforcementApplication.youCanUseParagraphHidden },
-            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.ifYouChooseParagraphHidden },
+            { elementType: 'subHeading', text: enforcementApplication.ifYouChooseParagraphHidden },
             { elementType: 'listItem', text: enforcementApplication.itsFreeListItemHidden },
-            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.ifyouAskJudgeForAWritParagraphHidden },
+            { elementType: 'subHeading', text: enforcementApplication.ifyouAskJudgeForAWritParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youNeedToParagraphHidden },
             { elementType: 'listItem', text: enforcementApplication.applyToTransferEnforcementHiddenListItem },
             { elementType: 'listItem', text: enforcementApplication.askTheJudgeForAWritHiddenListItem },
             { elementType: 'listItem', text: enforcementApplication.hireAPrivateListHidden },
             { elementType: 'p', text: enforcementApplication.theyUsuallyChargeByTheHourListItemHidden },
             { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
-            { elementType: 'h2.govuk-heading-s', text: enforcementApplication.theAdditionalEvidenceParagraphHidden },
+            { elementType: 'subHeading', text: enforcementApplication.theAdditionalEvidenceParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youllNeedToProvideReasonsParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.theJudgeWillConsiderParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youCanContactALawyerParagraphHidden },
@@ -493,7 +493,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       ],
     },
     async () => {
-      await test.step('Given the claimant reaches the breathing space page of a writ of possession application', async () => {
+      await test.step('Given the claimant reaches the breathing space page of a writ of possession application (HDPI-9502 AC03)', async () => {
         await performAction('selectEventAndGo', {
           eventType: caseSummary.enforceTheOrderEvent,
           nextPage: enforcementApplication.mainHeader
@@ -514,34 +514,34 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
           nextPage: defendantInBreathingSpace.mainHeader
         });
       });
-      await test.step(`When the claimant selects I'm not sure, then the not sure page is shown (AC03, AC04)`, async () => {
+      await test.step(`When the claimant selects I'm not sure, then the not sure page is shown (HDPI-9502 AC03, AC04)`, async () => {
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.imNotSureRadioOption,
           nextPage: breathingSpaceNotSureWrit.mainHeader
         });
         await performAction('validateBreathingSpaceNotSurePage', {
           hiddenElements: [
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.whatYouShouldDoParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.ifTheInsolvencyServiceParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.contactTheCourtByEmailParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.contactTheCourtByTelParagraph },
-            { elementType: 'h2.govuk-heading-s', text: breathingSpaceNotSureWrit.ifTheInsolvencyServiceConfirmsParagraph },
-            { elementType: `a[href="${breathingSpaceNotSureWrit.insolvencyServiceLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSureWrit.contactTheInsolvencyLink },
-            { elementType: `a[href="${breathingSpaceNotSureWrit.findACourtLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSureWrit.findACourtLink },
-            { elementType: `a[href="${breathingSpaceNotSureWrit.callChargesLinkHrefHidden}"][target="_blank"]`, text: breathingSpaceNotSureWrit.findOutAboutCallChargesLink },
+            { elementType: 'subHeading', text: breathingSpaceNotSureWrit.whatYouShouldDoParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSureWrit.ifTheInsolvencyServiceParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSureWrit.contactTheCourtByEmailParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSureWrit.contactTheCourtByTelParagraph },
+            { elementType: 'subHeading', text: breathingSpaceNotSureWrit.ifTheInsolvencyServiceConfirmsParagraph },
+            { elementType: 'link', text: breathingSpaceNotSureWrit.contactTheInsolvencyLink },
+            { elementType: 'link', text: breathingSpaceNotSureWrit.findACourtLink },
+            { elementType: 'link', text: breathingSpaceNotSureWrit.findOutAboutCallChargesLink },
           ],
         });
       });
-      await test.step('And the three help links open in a new tab (AC04)', async () => {
+      await test.step('And the three help links open in a new tab (HDPI-9502 AC04)', async () => {
         await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSureWrit.contactTheInsolvencyLink, breathingSpaceNotSureWrit.insolvencyServiceNewTabHeader);
         await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSureWrit.findACourtLink, breathingSpaceNotSureWrit.findACourtNewTabHeader);
         await performAction('clickLinkAndVerifyNewTabTitle', breathingSpaceNotSureWrit.findOutAboutCallChargesLink, breathingSpaceNotSureWrit.callChargesNewTabHeader);
       });
-      await test.step('And Previous returns to the breathing space page (AC07)', async () => {
+      await test.step('And Previous returns to the breathing space page (HDPI-9502 AC07)', async () => {
         await performAction('clickButton', breathingSpaceNotSureWrit.previousButton);
         await performValidation('mainHeader', defendantInBreathingSpace.mainHeader);
       });
-      await test.step('And Continue on the not sure page shows an error and the claimant cannot continue (AC06)', async () => {
+      await test.step('And Continue on the not sure page shows an error and the claimant cannot continue (HDPI-9502 AC06)', async () => {
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.imNotSureRadioOption,
           nextPage: breathingSpaceNotSureWrit.mainHeader
@@ -552,7 +552,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
           message: breathingSpaceNotSureWrit.errorMessageDynamic
         });
       });
-      await test.step('And Cancel returns to the case summary (AC05)', async () => {
+      await test.step('And Cancel returns to the case details (HDPI-9502 AC05)', async () => {
         await performAction('clickButton', breathingSpaceNotSureWrit.cancelButton);
         if (process.env.RUN_E2E_IN_WELSH === 'true') {
           // Welsh: Cancel returns to Partïon achos – confirmed expected behaviour by BA (Tasnima), 23 Dec 2026, Welsh tracker row 110

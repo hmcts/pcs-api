@@ -1,6 +1,8 @@
 export const missedPayments = {
   mainHeader: `Taliadau a fethwyd`,
   haveDefendantsMissedPaymentsQuestion: `A ydych chi'n honni bod y diffynnydd wedi methu â gwneud taliadau sy'n amod dros atal y gorchymyn meddiannu?`,
+  // English hint: no Welsh was supplied for the old hint. Only checks that the old hint is gone.
+  paymentsHintTextHidden: `These are payments outlined in the suspended order for possession. They were ordered to make these payments by the judge.`,
   thisWillSaveHiddenParagraph: `Bydd hyn yn cadw eich cynnydd ac yn mynd â chi i'r trosolwg o'r achos.`,
   chooseHiddenListItem: `Dewiswch ‘Parhau’.`,
   cancelHiddenListItem: `Ar y dudalen nesaf dewiswch ‘Canslo’.`,

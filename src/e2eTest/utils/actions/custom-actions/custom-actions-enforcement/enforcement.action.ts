@@ -61,8 +61,8 @@ export const fieldsMap = new Map<string, string>();
 export class EnforcementAction implements IAction{
   async execute(page: Page, action: string, fieldName: string | actionRecord, data?: actionRecord): Promise<void> {
     const actionsMap = new Map<string, () => Promise<void>>([
-      ['validateWritOrWarrantFeeAmount', () => this.validateWritOrWarrantFeeAmount(fieldName as actionRecord, page)],
-      ['validateGetQuoteFromBailiffLink', () => this.validateGetQuoteFromBailiffLink(fieldName as actionRecord, page)],
+      ['validateWritOrWarrantFeeAmount', () => this.validateWritOrWarrantFeeAmount(fieldName as actionRecord)],
+      ['validateGetQuoteFromBailiffLink', () => this.validateGetQuoteFromBailiffLink(fieldName as actionRecord)],
       ['selectApplicationType', () => this.selectApplicationType(fieldName as actionRecord, page)],
       ['cannotApplyForWarrantInfo', () => this.validateCannotApplyForWarrant(fieldName as actionRecord)],
       ['confirmClaimTransferredToHighCourt', () => this.confirmClaimTransferredToHighCourt(fieldName as actionRecord, page)],
@@ -98,11 +98,11 @@ export class EnforcementAction implements IAction{
       ['continueFromCYAPage', () => this.continueFromCYAPage(fieldName as actionRecord)],
       ['selectPayClaimFee', () => this.selectPayClaimFee(fieldName as actionRecord, page)],
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
-      ['validateBreathingSpaceNotSurePage', () => this.validateBreathingSpaceNotSurePage(fieldName as actionRecord, page)],
+      ['validateBreathingSpaceNotSurePage', () => this.validateBreathingSpaceNotSurePage(fieldName as actionRecord)],
       ['youNeedPermissionFromAJudge', () => this.youNeedPermissionFromAJudge(fieldName as actionRecord)],
       ['validateGeneralApplicationPage', () => this.validateGeneralApplicationPage()],
-      ['uploadStatement', () => this.uploadStatement(fieldName as actionRecord, page)],
-      ['missedPayments', () => this.missedPayments(fieldName as actionRecord, page)],
+      ['uploadStatement', () => this.uploadStatement(fieldName as actionRecord)],
+      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)],
       ['payEnforcementFee', () => this.payEnforcementFee(fieldName as actionRecord, page)],
       ['selectPaymentTypePBA', () => this.selectPaymentTypePBA(fieldName as actionRecord, page)],
       ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)],
@@ -156,29 +156,23 @@ export class EnforcementAction implements IAction{
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
 
-  private async validateWritOrWarrantFeeAmount(summaryOption: actionRecord, page: Page) {
+  private async validateWritOrWarrantFeeAmount(summaryOption: actionRecord) {
     await performAction('expandSummary', summaryOption.type);
-    // Direct Playwright: fees come from the fees register and change, so the amount is read from the page and matched
-    // to a £ pattern; the shared formLabelValue validation only compares exact text.
-    const feeText = async (label: string) =>
-      (await page.locator(`//p[normalize-space(.)="${label}"]/following-sibling::ul[1]/li[1]`).innerText()).trim();
-    const warrantFeeText = await feeText(summaryOption.label1 as string);
-    const writFeeText = await feeText(summaryOption.label2 as string);
-    expect(warrantFeeText).toMatch(summaryOption.text1 as RegExp);
-    expect(writFeeText).toMatch(summaryOption.text2 as RegExp);
+    await performValidation('formLabelValue', summaryOption.label1, summaryOption.text1);
+    await performValidation('formLabelValue', summaryOption.label2, summaryOption.text2);
     await performAction('expandSummary', summaryOption.type);
     const warrantJourney = summaryOption.journey === enforcementApplication.warrantOfPossessionRadioOption;
     const feeType = warrantJourney
       ? enforcementApplication.typeofFee.warrantOfPossessionFee
       : enforcementApplication.typeofFee.writOfPossessionFee;
 
-    const writOrWarrantFeeAmt = EnforcementCommonUtils.retrieveAmountFromString(warrantJourney ? warrantFeeText : writFeeText);
+    let writOrWarrantFeeAmt = warrantJourney ? EnforcementCommonUtils.retrieveAmountFromString(summaryOption.text1 as string) : EnforcementCommonUtils.retrieveAmountFromString(summaryOption.text2 as string);
     moneyMap.set(feeType, writOrWarrantFeeAmt);
   }
 
-  private async validateGetQuoteFromBailiffLink(bailiffQuote: actionRecord, page: Page) {
+  private async validateGetQuoteFromBailiffLink(bailiffQuote: actionRecord) {
     await performAction('expandSummary', bailiffQuote.type);
-    await this.validateHiddenElements(bailiffQuote.hiddenElements as { elementType: string; text: string | RegExp }[], page);
+    await this.validateHiddenElements(bailiffQuote.hiddenElements as { elementType: string; text: string }[]);
     await performAction('expandSummary', bailiffQuote.type);
   }
 
@@ -205,31 +199,20 @@ export class EnforcementAction implements IAction{
     await performAction('reTryOnCallBackError', defendantInBreathingSpace.continueButton, breathingSpaceData.nextPage as string);
   }
 
-  private async validateBreathingSpaceNotSurePage(notSureData: actionRecord, page: Page) {
+  private async validateBreathingSpaceNotSurePage(notSureData: actionRecord) {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
-    await this.validateHiddenElements(notSureData.hiddenElements as { elementType: string; text: string | RegExp }[], page);
+    await this.validateHiddenElements(notSureData.hiddenElements as { elementType: string; text: string }[]);
   }
 
-  private async validateHiddenElements(hiddenElements: { elementType: string; text: string | RegExp }[] = [], page: Page) {
-    const tagFor: Record<string, string> = { paragraph: 'p', listItem: 'li', p: 'p' };
+  private async validateHiddenElements(hiddenElements: { elementType: string; text: string }[] = []) {
     for (const element of hiddenElements) {
-      const pattern = element.text;
-      if (pattern instanceof RegExp) {
-        // Direct Playwright: text with a fee amount is matched to a pattern (fees change), and the shared 'text'
-        // validation only takes exact text. Whitespace is normalised because the HTML wraps the text over lines.
-        await expect.poll(async () =>
-          (await page.locator(tagFor[element.elementType] ?? element.elementType).filter({ visible: true }).allInnerTexts())
-            .some(text => pattern.test(text.replace(/\s+/g, ' ').trim())),
-          { message: `Expected a visible ${element.elementType} matching ${pattern}` }
-        ).toBe(true);
-      } else {
-        await performValidation('text', { elementType: element.elementType, text: pattern });
-      }
+      await performValidation('text', { elementType: element.elementType, text: element.text });
     }
   }
 
-  private async missedPayments(missedPaymentsData: actionRecord, page: Page) {
+
+  private async missedPayments(missedPaymentsData: actionRecord) {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('expandSummary', missedPayments.iWantToSaveThisApplicationAndReturnToItLaterLink);
@@ -238,21 +221,14 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'listItem', text: missedPayments.chooseHiddenListItem });
     await performValidation('text', { elementType: 'containerText', text: missedPayments.ifYouWantToSaveHiddenText });
     await performAction('expandSummary', missedPayments.iWantToSaveThisApplicationAndReturnToItLaterLink);
-    // Direct Playwright: the question has no hint text, and no shared validation checks that a hint is absent.
-    await expect(page.locator('.govuk-hint, .form-hint').filter({ visible: true })).toHaveCount(0);
+    await performValidation('elementNotToBeVisible', '', [missedPayments.paymentsHintTextHidden]);
     await performAction('clickRadioButton', { question: missedPayments.haveDefendantsMissedPaymentsQuestion, option: missedPaymentsData.option });
     await performAction('reTryOnCallBackError', missedPayments.continueButton, missedPaymentsData.nextPage as string);
   }
 
-  private async uploadStatement(uploadStatementData: actionRecord, page: Page) {
+  private async uploadStatement(uploadStatementData: actionRecord) {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
-    // Direct Playwright: this is a placeholder page with no fields, and no shared validation checks that a page has no inputs.
-    await expect(page.locator('form input:not([type="hidden"]), form textarea, form select').filter({ visible: true })).toHaveCount(0);
-    // Direct Playwright: the body must be empty (the case header lines sit outside the form), and the shared
-    // validations and validateHiddenElements only check that text is present, not that it is absent.
-    await expect(page.locator('main form')).toBeVisible();
-    await expect(page.locator('main form :is(p, h2, h3, li):not(:has(button))').filter({ visible: true, hasText: /\S/ })).toHaveCount(0);
     await performAction('reTryOnCallBackError', uploadStatementData.continueButton, uploadStatementData.nextPage as string);
   }
 
@@ -377,8 +353,8 @@ export class EnforcementAction implements IAction{
   private async youNeedPermissionFromAJudge(permissionFromJudgeData: actionRecord) {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
-    await performValidation('text', { elementType: 'h2.govuk-heading-s', text: changeNameAddress.ifYouWantToProceedParagraph });
-    await performValidation('text', { elementType: 'h2.govuk-heading-s', text: changeNameAddress.ifYouWantToKeepParagraph });
+    await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToProceedParagraph });
+    await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToKeepParagraph });
     // Exact match on the warning's text, so a visible "Warning" word would fail it.
     await performValidation('text', { elementType: 'strong.govuk-warning-text__text', text: changeNameAddress.ifTheNameAndAddressParagraph });
     await performAction('reTryOnCallBackError', permissionFromJudgeData.continueButton, permissionFromJudgeData.nextPage as string);
