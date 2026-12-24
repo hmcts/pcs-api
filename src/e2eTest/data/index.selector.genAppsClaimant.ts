@@ -1,4 +1,4 @@
-import * as englishDataGenAppsClaimant from './page-data-figma/page-data-genApps-claimant-figma';
+import * as englishDataGenAppsClaimant from './page-data/page-data-genApps-claimant';
 import * as welshDataGenAppsClaimant from './page-data-cy/page-data-genApps-claimant-cy';
 
 // Pages without a Welsh file fall back to English.
