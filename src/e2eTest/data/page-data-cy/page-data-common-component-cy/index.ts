@@ -36,7 +36,6 @@ export * from '@data/page-data-cy/page-data-common-component-cy/manageCaseFlags.
 export * from '@data/page-data-cy/page-data-common-component-cy/mediationAndSettlement.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/moneyJudgment.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/noResultFound.page.data.cy';
-export * from '@data/page-data-cy/page-data-common-component-cy/page-data-legalRepresentative-cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/preActionProtocol.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/provideMoreDetailsOfClaim.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/reasonsForPossession.page.data.cy';

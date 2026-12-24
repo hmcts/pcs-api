@@ -7,10 +7,6 @@ import { checkYourAnswersCaseLinking as englishCheckYourAnswersCaseLinking } fro
 import { selectCasesToLink as englishSelectCasesToLink } from './page-data/selectCaseToLink.page.data';
 import { selectCasesToUnLink as englishSelectCasesToUnLink } from './page-data/selectCasesToUnLink.page.data';
 import { history as englishHistory } from './page-data/history.page.data';
-import { checkAndSubmit as englishCheckAndSubmit } from './page-data-figma/page-data-legalRepresentative/checkAndSubmit.page.data';
-import { clientDetails as englishClientDetails } from './page-data-figma/page-data-legalRepresentative/clientDetails.page.data';
-import { noc as englishNoc } from './page-data-figma/page-data-legalRepresentative/noc.page.data';
-import { noticeOfChangeSuccessful as englishNoticeOfChangeSuccessful } from './page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data';
 
 /**
  * Page data for the Common Component tests: Welsh when RUN_E2E_IN_WELSH=true, English otherwise.
@@ -35,11 +31,6 @@ export const beforeYouStart = welsh.beforeYouStart ?? englishBeforeYouStart;
 export const checkYourAnswersCaseLinking = welsh.checkYourAnswersCaseLinking ?? englishCheckYourAnswersCaseLinking;
 export const selectCasesToLink = welsh.selectCasesToLink ?? englishSelectCasesToLink;
 export const selectCasesToUnLink = welsh.selectCasesToUnLink ?? englishSelectCasesToUnLink;
-
-export const checkAndSubmit = welsh.checkAndSubmit ?? englishCheckAndSubmit;
-export const clientDetails = welsh.clientDetails ?? englishClientDetails;
-export const noc = welsh.noc ?? englishNoc;
-export const noticeOfChangeSuccessful = welsh.noticeOfChangeSuccessful ?? englishNoticeOfChangeSuccessful;
 
 const selectedDataCommonComponent = isWelsh
   ? welshDataCommonComponent
@@ -117,10 +108,6 @@ const PAGE_PAIRS: Array<[unknown, unknown]> = [
   [englishCheckYourAnswersCaseLinking, welshDataCommonComponent.checkYourAnswersCaseLinking],
   [englishSelectCasesToLink, welshDataCommonComponent.selectCasesToLink],
   [englishSelectCasesToUnLink, welshDataCommonComponent.selectCasesToUnLink],
-  [englishCheckAndSubmit, welshDataCommonComponent.checkAndSubmit],
-  [englishClientDetails, welshDataCommonComponent.clientDetails],
-  [englishNoc, welshDataCommonComponent.noc],
-  [englishNoticeOfChangeSuccessful, welshDataCommonComponent.noticeOfChangeSuccessful],
   [englishDataCommonComponent.addCommentsForFlag, welshDataCommonComponent.addCommentsForFlag],
   [englishDataCommonComponent.challengedAccessSuccess, welshDataCommonComponent.challengedAccessSuccess],
   [englishDataCommonComponent.challengedCaseDetails, welshDataCommonComponent.challengedCaseDetails],
