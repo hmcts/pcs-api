@@ -3,9 +3,16 @@ import {
   initializeExecutor,
   performAction,
   performValidation} from '@utils/controller';
-import { addressCheckYourAnswers, addressDetails, user, home, noResultFound } from '@data/page-data';
+import { user } from '@data/page-data';
+import {
+  addressCheckYourAnswers,
+  addressDetails,
+  home,
+  noResultFound,
+} from '@data/index.selector.commonComponent';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 // This test validates the resume & find case functionality with and without saved options.
 // It is not intended to reuse for any of the e2e scenarios, those should still be covered in others specs.
@@ -41,9 +48,10 @@ test.afterEach(async () => {
 });
 
 test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async () => {
-  test('Users belonging to Same SOLICITOR Org allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Same SOLICITOR Org allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('login', user.claimantSolicitorForGATest);
+    await switchToWelshIfEnabled(page);
     await performAction('createPartialClaimDetails');
     await performAction('signOut');
     //Login as user2 of Org1
@@ -51,9 +59,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performAction('resumePartialClaim');
   });
 
-  test('Users belonging to Same Local Authority Org allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Same Local Authority Org allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('login', user.localAuthorityOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('createPartialClaimDetails');
     await performAction('signOut');
     //Login as user2 of Org1
@@ -61,9 +70,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performAction('resumePartialClaim');
   });
 
-  test('Users belonging to Same Other - Real estate activities Org allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Same Other - Real estate activities Org allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('login', user.otherRealEstateActivitiesOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('createPartialClaimDetails');
     await performAction('signOut');
     //Login as user2 of Org1
@@ -71,9 +81,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performAction('resumePartialClaim');
   });
 
-  test('Users belonging to Same Other - Property and construction Org allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Same Other - Property and construction Org allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('login', user.otherPropertyAndConstructionOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('createPartialClaimDetails');
     await performAction('signOut');
     //Login as user2 of Org1
@@ -81,9 +92,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performAction('resumePartialClaim');
   });
 
-  test('Users belonging to Same Other-Not for profit Org allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Same Other-Not for profit Org allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('login', user.otherNotForProfitOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('createPartialClaimDetails');
     await performAction('signOut');
     //Login as user2 of Org1
@@ -91,9 +103,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performAction('resumePartialClaim');
   });
 
-  test('Users belonging to Same Other-charity and voluntary work Org allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Same Other-charity and voluntary work Org allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //England - Resume with saved options - Assured Tenancy - Rent arrears + other grounds when user selects no to rent arrears question', async () => {
     await performAction('login', user.otherCharityAndVoluntaryWorkOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('createPartialClaimDetails');
     await performAction('signOut');
     //Login as user2 of Org1
@@ -101,9 +114,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performAction('resumePartialClaim');
   });
 
-  test('Users belonging to Different Org [Solicitor - Solicitor And Solicitor- localAuthority]are Not allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Different Org [Solicitor - Solicitor And Solicitor- localAuthority]are Not allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //ResumeCase By different user belonging to different Org -England - Resume without saved options - Secure tenancy - No Rent Arrears @MAC', async () => {
     await performAction('login', user.claimantSolicitorForGATest);
+    await switchToWelshIfEnabled(page);
     await performAction('clickTab', home.createCaseTab);
     await performAction('selectJurisdictionCaseTypeEvent');
     await performAction('housingPossessionClaim');
@@ -113,7 +127,7 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     });
     await performValidation('mainHeader', addressCheckYourAnswers.mainHeader)
     await performAction('submitAddressCheckYourAnswers');
-    await performValidation('bannerAlert', 'Case #.* has been created.');
+    await performValidation('bannerAlert', addressCheckYourAnswers.caseCreatedBanner);
     await performAction('extractCaseIdFromAlert');
     await performAction('signOut');
     //Login as user2 belonging to different org of same type.
@@ -125,9 +139,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performValidation('mainHeader', noResultFound.mainHeader);
    });
 
-  test('Users belonging to Different Org [LocalAuthority - LocalAuthority And LocalAuthority- otherRealEstateActivities]are Not allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Different Org [LocalAuthority - LocalAuthority And LocalAuthority- otherRealEstateActivities]are Not allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //ResumeCase By different user belonging to different Org -England - Resume without saved options - Secure tenancy - No Rent Arrears @MAC', async () => {
     await performAction('login', user.localAuthorityOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('clickTab', home.createCaseTab);
     await performAction('selectJurisdictionCaseTypeEvent');
     await performAction('housingPossessionClaim');
@@ -137,7 +152,7 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     });
     await performValidation('mainHeader', addressCheckYourAnswers.mainHeader)
     await performAction('submitAddressCheckYourAnswers');
-    await performValidation('bannerAlert', 'Case #.* has been created.');
+    await performValidation('bannerAlert', addressCheckYourAnswers.caseCreatedBanner);
     await performAction('extractCaseIdFromAlert');
     await performAction('signOut');
     //Login as user2 belonging to different org of same type.
@@ -149,9 +164,10 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     await performValidation('mainHeader', noResultFound.mainHeader);
    });
 
-  test('Users belonging to Different Org [Other-Not for profit - LocalAuthority And Other-Not for profit- Solicitor ]are Not allowed to resume case @MAC @CC @groupAccess', async () => {
+  test('Users belonging to Different Org [Other-Not for profit - LocalAuthority And Other-Not for profit- Solicitor ]are Not allowed to resume case @MAC @CC @groupAccess', async ({ page }) => {
     //ResumeCase By different user belonging to different Org -England - Resume without saved options - Secure tenancy - No Rent Arrears @MAC', async () => {
     await performAction('login', user.otherNotForProfitOrg1Usr1);
+    await switchToWelshIfEnabled(page);
     await performAction('clickTab', home.createCaseTab);
     await performAction('selectJurisdictionCaseTypeEvent');
     await performAction('housingPossessionClaim');
@@ -161,7 +177,7 @@ test.describe('[Group Access Resume Case] @nightly @MAC @CC @groupAccess', async
     });
     await performValidation('mainHeader', addressCheckYourAnswers.mainHeader)
     await performAction('submitAddressCheckYourAnswers');
-    await performValidation('bannerAlert', 'Case #.* has been created.');
+    await performValidation('bannerAlert', addressCheckYourAnswers.caseCreatedBanner);
     await performAction('extractCaseIdFromAlert');
     await performAction('signOut');
     //Login as user2 belonging to different org of same type.

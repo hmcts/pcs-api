@@ -9,10 +9,12 @@ import {
   searchResults,
   whyDoYouNeedToAccessThisCase,
   home,
-} from '@data/page-data';
+  reviewSupport,
+} from '@data/index.selector.commonComponent';
 import { LONG_TIMEOUT, SHORT_TIMEOUT } from 'playwright.config';
 import { completeJudgeBooking } from '@utils/common/judgeBooking.utils';
 import { waitForInteractive } from '@utils/common/locator.utils';
+import { reloadUntilVisibleIfWelsh } from '@utils/common/welsh.utils';
 
 export class GlobalSearchCaseAction implements IAction {
   async execute(
@@ -44,6 +46,7 @@ export class GlobalSearchCaseAction implements IAction {
   }
 
   private async accessingTheSearch(page: Page): Promise<void> {
+    await reloadUntilVisibleIfWelsh(page, page.getByRole('link', { name: home.globalSearchTab, exact: true }));
     await performAction('clickButton', home.globalSearchTab);
   }
 
@@ -150,7 +153,7 @@ export class GlobalSearchCaseAction implements IAction {
     await this.validateSearchHeader(page);
 
     const resultRow = await this.findCaseReferenceRowAcrossPages(page, normalizedCaseReference);
-    const challengedAccessLink = resultRow.getByRole('link', { name: /challenged access/i });
+    const challengedAccessLink = resultRow.getByRole('link', { name: new RegExp(searchResults.challengedAccessLink, 'i') });
 
     await expect(challengedAccessLink).toBeVisible();
     await expect(challengedAccessLink).toBeEnabled();
@@ -165,7 +168,7 @@ export class GlobalSearchCaseAction implements IAction {
     await this.validateSearchHeader(page);
 
     const resultRow = await this.findCaseReferenceRowAcrossPages(page, normalizedCaseReference);
-    const challengedAccessLink = resultRow.getByRole('link', { name: /challenged access/i });
+    const challengedAccessLink = resultRow.getByRole('link', { name: new RegExp(searchResults.challengedAccessLink, 'i') });
 
     await expect(challengedAccessLink).toBeVisible();
     await expect(challengedAccessLink).toBeEnabled();
@@ -216,15 +219,16 @@ export class GlobalSearchCaseAction implements IAction {
       page.getByRole('heading', { name: new RegExp(challengedAccessSuccess.successMessage, 'i') })
     ).toBeVisible({ timeout: SHORT_TIMEOUT });
     await expect(page.getByText(normalizedCaseReference)).toBeVisible();
-    await expect(page.getByText(/you can access this case file until midnight tonight/i)).toBeVisible();
-    await expect(page.getByText(/your request will be logged for auditing purposes/i)).toBeVisible();
+    await expect(page.getByText(new RegExp(challengedAccessSuccess.accessUntilMidnightText, 'i'))).toBeVisible();
+    await expect(page.getByText(new RegExp(challengedAccessSuccess.requestLoggedText, 'i'))).toBeVisible();
     await expect(page.getByRole('link', { name: challengedAccessSuccess.viewCaseFileLink })).toBeVisible();
 
     await performAction('clickLink', challengedAccessSuccess.viewCaseFileLink);
-    await performValidation('mainHeader', home.caseParties);
+    // The Case Parties heading: in Welsh it differs from the tab name (home.caseParties).
+    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
     await performAction('clickTab', home.caseDetails);
 
-    await expect(page.getByText('Claim details', { exact: true }).first()).toBeVisible({
+    await expect(page.getByText(home.claimDetailsText, { exact: true }).first()).toBeVisible({
       timeout: LONG_TIMEOUT
     });
   }
