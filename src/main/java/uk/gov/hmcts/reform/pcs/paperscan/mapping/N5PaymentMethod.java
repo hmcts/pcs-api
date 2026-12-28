@@ -18,7 +18,8 @@ public enum N5PaymentMethod {
     CHEQUE("Cheque or postal order", "I attached a cheque or postal order, made payable to 'HMCTS'"),
     IN_PERSON("In person at the court or office counter",
         "In person at the court/office counter - for urgent applications"),
-    PBA("Fee account (PBA)", "Fee account details - for use by legal professionals Your account number");
+    PBA("Fee account (PBA)", "Fee account details - for use by legal professionals Your account number",
+        "Fee account details - for use by legal professionals");
 
     private final String displayName;
     private final List<String> labels;

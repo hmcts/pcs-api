@@ -18,15 +18,18 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompl
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.AddressRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimFieldLimits;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FeeAccountReading;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5PaymentMethod;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Contact;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.PaperOnly;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
@@ -42,6 +45,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Checks a reviewed paper claim with the validation the online claim runs on the same answers: the address, the
@@ -60,6 +64,10 @@ public class PaperClaimReviewValidator {
     private static final Pattern AMOUNT = Pattern.compile("\\d+(\\.\\d{1,2})?");
     private static final Pattern PBA_ACCOUNT = Pattern.compile("PBA\\d{7}");
     private static final int OTHER_FREQUENCY_MAX_LENGTH = 60;
+    // The phone number the online claim's contact preferences take: 11 digits starting 0
+    private static final Pattern PHONE_NUMBER = Pattern.compile("0\\d{10}");
+    private static final Pattern PHONE_SEPARATORS = Pattern.compile("[\\s\\-()]");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     private final AddressValidator addressValidator;
     private final DefendantValidator defendantValidator;
@@ -81,6 +89,8 @@ public class PaperClaimReviewValidator {
         }
         fees(request.fees(), errors);
         statementOfTruth(request.statementOfTruth(), errors);
+        contact(request.contact(), errors);
+        paperOnly(request.paperOnly(), errors);
         return errors;
     }
 
@@ -166,6 +176,87 @@ public class PaperClaimReviewValidator {
     }
 
     private static void claimantParty(Claimant claimant, String who, List<String> errors) {
+        claimantName(claimant, who, errors);
+        if (claimant != null && claimant.type() != null && (claimant.address() == null
+            || claimant.address().isBlank())) {
+            errors.add("Enter the address of %s.".formatted(who));
+        } else if (claimant != null && claimant.address() != null) {
+            address(claimant.address(), "the address of " + who, errors);
+        }
+    }
+
+    /**
+     * An address as the online claim asks for one: a first line, a town or city and a postcode in the postcode format,
+     * each line within what the address table holds.
+     */
+    private static void address(Address address, String subject, List<String> errors) {
+        if (StringUtils.isBlank(address.addressLine1())) {
+            errors.add("Enter the first line of %s.".formatted(subject));
+        }
+        if (StringUtils.isBlank(address.postTown())) {
+            errors.add("Enter the town or city of %s.".formatted(subject));
+        }
+        if (StringUtils.isBlank(address.postCode())) {
+            errors.add("Enter the postcode of %s.".formatted(subject));
+        } else if (!AddressRules.isValidPostcode(address.postCode())) {
+            errors.add("Enter a valid postcode for %s.".formatted(subject));
+        } else if (address.postCode().length() > ClaimFieldLimits.POSTCODE) {
+            errors.add("The postcode of %s must be %d characters or fewer.".formatted(subject,
+                                                                                    ClaimFieldLimits.POSTCODE));
+        }
+        if (Stream.of(address.addressLine1(), address.addressLine2(), address.addressLine3(), address.postTown(),
+                      address.county())
+            .anyMatch(line -> line != null && line.length() > ClaimFieldLimits.ADDRESS_LINE)) {
+            errors.add("Each line of %s must be %d characters or fewer.".formatted(subject,
+                                                                                 ClaimFieldLimits.ADDRESS_LINE));
+        }
+    }
+
+    private static void contact(Contact contact, List<String> errors) {
+        if (contact == null) {
+            return;
+        }
+        if (contact.address() != null && !contact.address().isBlank()) {
+            address(contact.address(), "the address for documents", errors);
+        }
+        if (StringUtils.isNotBlank(contact.email())) {
+            if (contact.email().length() > ClaimFieldLimits.EMAIL) {
+                errors.add("The email address must be %d characters or fewer.".formatted(ClaimFieldLimits.EMAIL));
+            } else if (!EMAIL.matcher(contact.email().trim()).matches()) {
+                errors.add("Enter the email address in the format name@example.com.");
+            }
+        }
+        if (StringUtils.isNotBlank(contact.phoneNumber())
+            && !PHONE_NUMBER.matcher(PHONE_SEPARATORS.matcher(contact.phoneNumber()).replaceAll("")).matches()) {
+            errors.add("Enter the phone number as 11 digits starting with 0, for example 01614960734.");
+        }
+    }
+
+    private static void paperOnly(PaperOnly paperOnly, List<String> errors) {
+        if (paperOnly == null) {
+            return;
+        }
+        if (paperOnly.personsInPossession() != null
+            && paperOnly.personsInPossession().length() > ClaimFieldLimits.MEDIUM_TEXT) {
+            errors.add("The persons in possession of the property must be %d characters or fewer."
+                           .formatted(ClaimFieldLimits.MEDIUM_TEXT));
+        }
+        if (StringUtils.isNotBlank(paperOnly.legalRepresentativeCosts())
+            && !isAmount(paperOnly.legalRepresentativeCosts())) {
+            errors.add("Enter the legal representative's costs as an amount in pounds, for example 79.50.");
+        }
+        if (StringUtils.isNotBlank(paperOnly.totalAmount()) && !isAmount(paperOnly.totalAmount())) {
+            errors.add("Enter the total amount as an amount in pounds, for example 483.50.");
+        }
+        if (paperOnly.reference() != null && paperOnly.reference().length() > ClaimFieldLimits.SHORT_TEXT) {
+            errors.add("The reference number must be %d characters or fewer.".formatted(ClaimFieldLimits.SHORT_TEXT));
+        }
+        if (paperOnly.dxNumber() != null && paperOnly.dxNumber().length() > ClaimFieldLimits.SHORT_TEXT) {
+            errors.add("The DX number must be %d characters or fewer.".formatted(ClaimFieldLimits.SHORT_TEXT));
+        }
+    }
+
+    private static void claimantName(Claimant claimant, String who, List<String> errors) {
         String type = claimant == null ? null : claimant.type();
         if (Claimant.PERSON.equals(type)) {
             if (StringUtils.isBlank(claimant.firstName()) || StringUtils.isBlank(claimant.lastName())) {

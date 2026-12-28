@@ -23,7 +23,10 @@ public final class PaperScanFixtures {
     public static PaperClaimReviewRequest validAnswers() {
         return new PaperClaimReviewRequest(
             new PaperClaimReviewRequest.Address("14 Acacia Avenue", "", "", "Manchester", "", "M21 9TB"),
-            "ENGLAND", new PaperClaimReviewRequest.Claimant("PERSON", "Priya", "Raman", null), null,
+            "ENGLAND", new PaperClaimReviewRequest.Claimant("PERSON", "Priya", "Raman", null,
+                new PaperClaimReviewRequest.Address("22 Mill Lane", "Heaton", "", "Leeds", "West Yorkshire",
+                                                    "LS6 2QR")),
+            null,
             "PRIVATE_LANDLORD",
             List.of(new PaperClaimReviewRequest.Defendant(true, "Tomasz", "Kowalski", true, true, null)),
             new PaperClaimReviewRequest.Tenancy("ASSURED_TENANCY", null, null, null, "2019-03-01"),

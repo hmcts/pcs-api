@@ -315,4 +315,94 @@ class ScanValueParserTest {
             new PersonName("Jane A", "Smith"),
             new PersonName("Sam", "O'Neil"));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "M219TB, M21 9TB",
+        "M 13 .9PL, M13 9PL",
+        "m20.2rn, M20 2RN",
+        "SK4  4AB, SK4 4AB",
+        "UB7 ODG, UB7 0DG",
+        "UB7 0DG, UB7 0DG",
+        "0X1 2AB, OX1 2AB",
+        "W 3 6RS, W3 6RS",
+        "CF116QX, CF11 6QX",
+        "SW1A 1AA, SW1A 1AA",
+        "LS1 4A0, LS1 4AO"
+    })
+    void shouldNormalisePostcodesByPosition(String written, String expected) {
+        assertThat(ScanValueParser.postcode(written)).contains(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SK4 GAB", "M3 4L2", "M21 9T8", "1234", "", "PROPERTY"})
+    void shouldNotMakeAPostcodeOfWhatIsNotOne(String written) {
+        assertThat(ScanValueParser.postcode(written)).isEmpty();
+    }
+
+    @Test
+    void shouldKeepWhatWasWrittenInAPostcodeBoxThatIsNotAPostcode() {
+        assertThat(ScanValueParser.tidyPostcode("SK4  GAB")).isEqualTo("SK4 GAB");
+        assertThat(ScanValueParser.tidyPostcode("M 13 .9PL")).isEqualTo("M13 9PL");
+        assertThat(ScanValueParser.tidyPostcode(null)).isEmpty();
+    }
+
+    @Test
+    void shouldReadPostcodesOfBoxedAddressesWithStraySpacesAndDots() {
+        // When
+        AddressUK address = ScanValueParser.address(
+            ScanValueParser.addressBoxes("Flat 2", "", "Manchester", "", "M 13 .9PL")).orElseThrow();
+
+        // Then
+        assertThat(address.getPostCode()).isEqualTo("M13 9PL");
+    }
+
+    @Test
+    void shouldKeepEachPartysAddressAgainstTheNumberOfItsBlock() {
+        // Given
+        String text = ScanValueParser.partyAddressLine(1, ScanValueParser.addressBoxes(
+            "41 High Street", "", "Leeds", "West Yorkshire", "LS6 2QR")) + "\n"
+            + ScanValueParser.partyAddressLine(3, ScanValueParser.addressBoxes("9 Low Road", "Flat 1", "York", "",
+                                                                                "YO1 7HH"));
+
+        // When
+        var addresses = ScanValueParser.partyAddresses(text);
+
+        // Then
+        assertThat(addresses).containsOnlyKeys(1, 3);
+        assertThat(addresses.get(1).getAddressLine1()).isEqualTo("41 High Street");
+        assertThat(addresses.get(3)).returns("Flat 1", AddressUK::getAddressLine2)
+            .returns("YO1 7HH", AddressUK::getPostCode);
+        assertThat(ScanValueParser.partyAddresses(null)).isEmpty();
+        assertThat(ScanValueParser.partyAddresses("not an address")).isEmpty();
+    }
+
+    @Test
+    void shouldTellTheSamePlaceWrittenTwoWaysFromADifferentOne() {
+        // Given
+        AddressUK boxes = AddressUK.builder().addressLine1("Flat 2, 17 Fictional Road").addressLine2("Ardwick")
+            .postTown("Manchester").county("Greater Manchester").postCode("M13 9PL").build();
+        AddressUK oneLine = ScanValueParser.address("flat 2, 17 fictional road, Ardwick, Manchester, M139PL")
+            .orElseThrow();
+        AddressUK elsewhere = AddressUK.builder().addressLine1("9 Sample Close").postTown("Stockport")
+            .postCode("SK4 4AB").build();
+        AddressUK otherFlat = AddressUK.builder().addressLine1("Flat 3, 17 Fictional Road").addressLine2("Ardwick")
+            .postTown("Manchester").postCode("M13 9PL").build();
+
+        // Then
+        assertThat(ScanValueParser.sameAddress(boxes, oneLine)).isTrue();
+        assertThat(ScanValueParser.sameAddress(boxes, elsewhere)).isFalse();
+        assertThat(ScanValueParser.sameAddress(boxes, otherFlat)).isFalse();
+        assertThat(ScanValueParser.sameAddress(boxes, null)).isFalse();
+    }
+
+    @Test
+    void shouldReadAPersonsNameButNotAnOrganisationsOrALabel() {
+        assertThat(ScanValueParser.looksLikePersonName("Harriet Quillfeather")).isTrue();
+        assertThat(ScanValueParser.looksLikePersonName("Mary-Jane O’Neil")).isTrue();
+        assertThat(ScanValueParser.looksLikePersonName("Okafor Solicitors LLP")).isFalse();
+        assertThat(ScanValueParser.looksLikePersonName("Greenfield")).isFalse();
+        assertThat(ScanValueParser.looksLikePersonName("14 High Street")).isFalse();
+        assertThat(ScanValueParser.looksLikePersonName(null)).isFalse();
+    }
 }

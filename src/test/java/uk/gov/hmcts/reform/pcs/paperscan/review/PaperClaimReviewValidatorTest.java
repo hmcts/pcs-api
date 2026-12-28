@@ -229,16 +229,16 @@ class PaperClaimReviewValidatorTest {
 
     @Test
     void shouldRequireTheClaimantToBeAPersonWithBothNamesOrAnOrganisationWithAName() {
-        assertThat(underTest.validate(withClaimant(valid(), new Claimant("PERSON", "Priya", " ", null),
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("PERSON", "Priya", " ", null, ADDRESS),
                                                    "PRIVATE_LANDLORD")))
             .containsExactly("Enter the first and last name of the claimant.");
-        assertThat(underTest.validate(withClaimant(valid(), new Claimant("ORGANISATION", null, null, " "),
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("ORGANISATION", null, null, " ", ADDRESS),
                                                    "PRIVATE_LANDLORD")))
             .containsExactly("Enter the name of the organisation that is the claimant.");
-        assertThat(underTest.validate(withClaimant(valid(), new Claimant("ORGANISATION", null, null, "G".repeat(61)),
-                                                   "PRIVATE_LANDLORD")))
+        assertThat(underTest.validate(withClaimant(
+            valid(), new Claimant("ORGANISATION", null, null, "G".repeat(61), ADDRESS), "PRIVATE_LANDLORD")))
             .containsExactly("The name of the organisation that is the claimant must be 60 characters or fewer.");
-        assertThat(underTest.validate(withClaimant(valid(), new Claimant("COMPANY", null, null, "Greenfield"),
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("COMPANY", null, null, "Greenfield", ADDRESS),
                                                    "PRIVATE_LANDLORD")))
             .containsExactly("Say whether the claimant is a person or an organisation.");
     }
@@ -246,7 +246,8 @@ class PaperClaimReviewValidatorTest {
     @Test
     void shouldCheckEachFurtherClaimantAsClaimantNumberedFromTwo() {
         assertThat(underTest.validate(withAdditionalClaimants(valid(), List.of(
-            new Claimant("PERSON", "Dev", "Raman", null), new Claimant("PERSON", null, "Raman", null)))))
+            new Claimant("PERSON", "Dev", "Raman", null, ADDRESS),
+            new Claimant("PERSON", null, "Raman", null, ADDRESS)))))
             .containsExactly("Enter the first and last name of claimant 3.");
     }
 
@@ -300,7 +301,7 @@ class PaperClaimReviewValidatorTest {
         assertThat(underTest.validate(withArrears(valid(), null))).isEmpty();
     }
 
-    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
+    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null, ADDRESS);
 
     @Test
     void shouldAskHowTheCourtFeeIsPaidWhenNothingIsAnswered() {
@@ -435,6 +436,90 @@ class PaperClaimReviewValidatorTest {
         assertThat(underTest.validate(withStatementOfTruth(valid(),
             new StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "Priya Raman", null, null, "31/02/2026"))))
             .containsExactly("Enter the date the statement of truth was signed as a real date.");
+    }
+
+    @Test
+    void shouldRequireTheAddressOfEveryClaimantAsTheOnlineClaimDoes() {
+        // Given
+        Claimant noAddress = new Claimant("PERSON", "Priya", "Raman", null);
+        Claimant noTown = new Claimant("PERSON", "Dev", "Raman", null,
+                                       new Address("22 Mill Lane", "", "", " ", "", "LS6 2QR"));
+
+        // When / Then
+        assertThat(underTest.validate(withClaimant(valid(), noAddress, "PRIVATE_LANDLORD")))
+            .containsExactly("Enter the address of the claimant.");
+        assertThat(underTest.validate(withAdditionalClaimants(valid(), List.of(noAddress, noTown))))
+            .containsExactly("Enter the address of claimant 2.",
+                             "Enter the town or city of the address of claimant 3.");
+    }
+
+    @Test
+    void shouldCheckTheLinesAndPostcodeOfAClaimantsAddress() {
+        // Given
+        Address bad = new Address(" ", "x".repeat(101), "", "Leeds", "", "NOT A POSTCODE");
+
+        // When / Then
+        assertThat(underTest.validate(withClaimant(valid(), new Claimant("PERSON", "Priya", "Raman", null, bad),
+                                                   "PRIVATE_LANDLORD")))
+            .containsExactly("Enter the first line of the address of the claimant.",
+                             "Enter a valid postcode for the address of the claimant.",
+                             "Each line of the address of the claimant must be 100 characters or fewer.");
+    }
+
+    @Test
+    void shouldAcceptNoDetailsForDocumentsAndCheckThoseGiven() {
+        // Given
+        Address incomplete = new Address("Suite 5", "", "", "", "", "");
+        PaperClaimReviewRequest.Contact contact = new PaperClaimReviewRequest.Contact(
+            incomplete, "not-an-email", "0161 496");
+
+        // When / Then
+        assertThat(underTest.validate(withContact(valid(), null))).isEmpty();
+        assertThat(underTest.validate(withContact(valid(), new PaperClaimReviewRequest.Contact(
+            new Address("", "", "", "", "", ""), "", " ")))).isEmpty();
+        assertThat(underTest.validate(withContact(valid(), contact)))
+            .containsExactly("Enter the town or city of the address for documents.",
+                             "Enter the postcode of the address for documents.",
+                             "Enter the email address in the format name@example.com.",
+                             "Enter the phone number as 11 digits starting with 0, for example 01614960734.");
+    }
+
+    @Test
+    void shouldAcceptAPhoneNumberWithSpacesAndAnEmailAddressAsTheOnlineClaimDoes() {
+        assertThat(underTest.validate(withContact(valid(), new PaperClaimReviewRequest.Contact(
+            new Address("Suite 5, Notreal House", "200 Deansgate", "", "Manchester", "", "M3 4LZ"),
+            "harriet@example.com", "0161 496 0734")))).isEmpty();
+        assertThat(underTest.validate(withContact(valid(), new PaperClaimReviewRequest.Contact(
+            null, "a".repeat(250) + "@b.com", null))))
+            .containsExactly("The email address must be 254 characters or fewer.");
+    }
+
+    @Test
+    void shouldCheckTheAnswersOnlyThePaperFormsAskAsFullSentences() {
+        // Given
+        PaperClaimReviewRequest.PaperOnly paperOnly = new PaperClaimReviewRequest.PaperOnly(
+            true, false, "p".repeat(501), "seventy", "5.555", "r".repeat(251), "d".repeat(251));
+
+        // When / Then
+        assertThat(underTest.validate(withPaperOnly(valid(), paperOnly)))
+            .containsExactly("The persons in possession of the property must be 500 characters or fewer.",
+                             "Enter the legal representative's costs as an amount in pounds, for example 79.50.",
+                             "Enter the total amount as an amount in pounds, for example 483.50.",
+                             "The reference number must be 250 characters or fewer.",
+                             "The DX number must be 250 characters or fewer.");
+        assertThat(underTest.validate(withPaperOnly(valid(), new PaperClaimReviewRequest.PaperOnly(
+            false, true, "Jasper Mockridge and his son", "79.50", "483.50", "QF/FICT/017", "DX 700999"))))
+            .isEmpty();
+    }
+
+    private static PaperClaimReviewRequest withContact(PaperClaimReviewRequest r,
+                                                       PaperClaimReviewRequest.Contact contact) {
+        return r.withContactAndPaperOnly(contact, r.paperOnly());
+    }
+
+    private static PaperClaimReviewRequest withPaperOnly(PaperClaimReviewRequest r,
+                                                         PaperClaimReviewRequest.PaperOnly paperOnly) {
+        return r.withContactAndPaperOnly(r.contact(), paperOnly);
     }
 
     private static PaperClaimReviewRequest withFees(PaperClaimReviewRequest r, Fees fees) {

@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.view.PaperScanView;
 import uk.gov.hmcts.reform.pcs.hearings.service.ServiceHearingValuesMapper;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
@@ -25,6 +26,8 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Contact;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.PaperOnly;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
@@ -36,12 +39,14 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -63,7 +68,9 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     private static final String USER_ID = "caseworker-it";
     private static final long CASE_REFERENCE = 1781000000000501L;
     private static final UUID DOCUMENT_ID = UUID.fromString("6b5c7c0e-6a6a-4a52-9f0a-1f3f5a2b9d11");
-    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
+    private static final Address CLAIMANT_ADDRESS =
+        new Address("22 Mill Lane", "Heaton", "", "Leeds", "West Yorkshire", "LS6 2QR");
+    private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null, CLAIMANT_ADDRESS);
     private static final String DOCUMENT_URL = "http://dm-store/documents/" + DOCUMENT_ID;
     private static final Fees CARD = new Fees(null, null, null, "CARD", null, null);
     private static final StatementOfTruth CLAIMANT_STATEMENT = new StatementOfTruth(
@@ -87,10 +94,14 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private TransactionTemplate transactionTemplate;
+    @Autowired
+    private SecurityContextService securityContextService;
 
     @BeforeEach
     void courtHasARegion() {
         doReturn(true).when(documentAccess).documentStillHeld(any());
+        doReturn(UserInfo.builder().name("Caseworker One").build()).when(securityContextService)
+            .getCurrentUserDetails();
         LOCATION_REFERENCE_DATA.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
             .withQueryParam("epimms_id", equalTo("20262"))
             .willReturn(okJson("""
@@ -222,6 +233,135 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves each claimant's address, the details for documents, the defendants' addresses as written, "
+        + "and the tenancy type")
+    void shouldSaveThePartyAddressesTheContactDetailsAndTheTenancyType() {
+        // Given
+        Address documents = new Address("Suite 5, Notreal House", "200 Deansgate", "", "Manchester",
+                                        "Greater Manchester", "M3 4LZ");
+        PaperClaimReviewRequest base = answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON,
+                                               List.of(new Claimant("PERSON", "Dev", "Raman", null,
+                                                                    new Address("9 Sample Close", "", "", "Stockport",
+                                                                                "", "SK4 4AB"))), "GROUND_8");
+        PaperClaimReviewRequest request = new PaperClaimReviewRequest(
+            base.propertyAddress(), base.legislativeCountry(), base.claimant(), base.additionalClaimants(),
+            base.claimantType(),
+            List.of(new Defendant(true, "Tomasz", "Kowalski", true, true, null),
+                    new Defendant(true, "Elena", "Kowalska", true, false,
+                                  new Address("5 Elsewhere Road", "", "", "Leeds", "", "LS1 4AB")),
+                    new Defendant(true, "Ivan", "Roe", false, null, null)),
+            base.tenancy(), base.rent(), base.dailyRate(), base.arrearsTotal(), base.grounds(), null, CARD,
+            CLAIMANT_STATEMENT,
+            new Contact(documents, "harriet@example.com", "0161 496 0734"), null);
+        UUID scanId = savedScan(request);
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 50, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT coalesce(pa.first_name, '') || '|' || coalesce(ra.address_line1, '') || '|' || "
+                + "coalesce(ra.postcode, '') || '|' || coalesce(a.address_line1, '') || '|' || "
+                + "coalesce(a.postcode, '') || '|' || coalesce(pa.email_address, '') || '|' || "
+                + "coalesce(pa.phone_number, '') || '|' || coalesce(pa.phone_number_provided::text, '') "
+                + "FROM party pa JOIN claim_party cp ON cp.party_id = pa.id JOIN claim c ON c.id = cp.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id LEFT JOIN address a ON a.id = pa.address_id "
+                + "LEFT JOIN address ra ON ra.id = pa.registered_address_id "
+                + "WHERE p.case_reference = ? AND cp.role = 'CLAIMANT'",
+            String.class, CASE_REFERENCE + 50))
+            .containsExactlyInAnyOrder(
+                "Priya|22 Mill Lane|LS6 2QR|Suite 5, Notreal House|M3 4LZ|harriet@example.com|01614960734|YES",
+                "Dev|9 Sample Close|SK4 4AB|Suite 5, Notreal House|M3 4LZ|||");
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT pa.first_name || '|' || coalesce(pa.address_known::text, '') || '|' || "
+                + "coalesce(pa.address_same_as_property::text, '') || '|' || coalesce(a.postcode, '') "
+                + "FROM party pa JOIN claim_party cp ON cp.party_id = pa.id JOIN claim c ON c.id = cp.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id LEFT JOIN address a ON a.id = pa.address_id "
+                + "WHERE p.case_reference = ? AND cp.role = 'DEFENDANT'",
+            String.class, CASE_REFERENCE + 50))
+            .containsExactlyInAnyOrder("Tomasz|YES|YES|", "Elena|YES|NO|LS1 4AB", "Ivan|NO||");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT t.type FROM tenancy_licence t JOIN pcs_case p ON p.id = t.case_id WHERE p.case_reference = ?",
+            String.class, CASE_REFERENCE + 50)).isEqualTo("ASSURED_TENANCY");
+    }
+
+    @Test
+    @DisplayName("adds a case note of the answers with no online field, labelled as the forms label them, and none "
+        + "when there are none")
+    void shouldAddTheCaseNoteOfThePaperOnlyAnswers() {
+        // Given
+        PaperClaimReviewRequest base = answers();
+        PaperClaimReviewRequest request = base.withFeesAndStatementOfTruth(
+            new Fees(null, null, null, "PBA", "1234567", "CASE-42"), base.statementOfTruth())
+            .withContactAndPaperOnly(null, new PaperOnly(true, false, "Jasper Mockridge and his son", "79.50",
+                                                         "483.50", "QF/FICT/017", "DX 700999"));
+        UUID scanId = savedScan(request);
+        UUID plainScanId = savedScan(base.withFeesAndStatementOfTruth(
+            new Fees("HWF_ONLINE", "HWF-A1B-23C", null, null, null, null), base.statementOfTruth()));
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 51, scanId, USER_ID);
+        List<String> plainErrors = reviewService.createCase(CASE_REFERENCE + 52, plainScanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(plainErrors).isEmpty();
+        List<Map<String, Object>> notes = jdbcTemplate.queryForList(
+            "SELECT n.created_by, n.note FROM case_note n JOIN pcs_case p ON p.id = n.case_id "
+                + "WHERE p.case_reference = ? ORDER BY n.id", CASE_REFERENCE + 51);
+        assertThat(notes).hasSize(2).allSatisfy(note -> {
+            assertThat(note.get("created_by")).isEqualTo("Caseworker One");
+            assertThat(note.get("note").toString()).hasSizeLessThanOrEqualTo(500);
+        });
+        assertThat(notes.getFirst().get("note").toString())
+            .startsWith("Paper claim: answers with no online field (1 of 2):\n");
+        assertThat(notes.get(1).get("note").toString())
+            .startsWith("Paper claim: answers with no online field (2 of 2):\n");
+        assertThat(notes.stream().map(note -> note.get("note").toString()).collect(Collectors.joining("\n")))
+            .contains("N5 page 1, which includes / does not include residential property: Includes residential "
+                          + "property",
+                      "N5 page 1, Legal representative's costs: £79.50",
+                      "N5 page 1, Total amount: £483.50",
+                      "N5 3.5, Does, or will, the claim include any issues under the Human Rights Act 1998?: No",
+                      "N5 page 8, Reference number: QF/FICT/017",
+                      "N5 page 8, DX number: DX 700999",
+                      "N119 question 2, Persons in possession of the property: Jasper Mockridge and his son",
+                      "N5 page 6, How to pay the court fee: Fee account (PBA)",
+                      "N5 page 6, Fee account details, Your account number: PBA1234567",
+                      "N5 page 6, Fee account details, Your reference: CASE-42");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM case_note n JOIN pcs_case p ON p.id = n.case_id WHERE p.case_reference = ?",
+            Integer.class, CASE_REFERENCE + 52)).isZero();
+    }
+
+    @Test
+    @DisplayName("refuses to create a case from a scan of a claim that cannot be created from paper")
+    void shouldRefuseAScanOfAMortgageClaim() {
+        // Given
+        UUID scanId = paperScanService.create(USER_ID, "http://dm-store/documents/" + UUID.randomUUID(),
+                                              "http://dm-store/documents/" + UUID.randomUUID() + "/binary",
+                                              "claim.pdf", "hash");
+        paperScanService.recordExtraction(scanId, List.of(
+            new ExtractedField(ScanField.POSSESSION_GROUNDS, "Grounds for possession", "Mortgage arrears", 0.95, 5,
+                               FieldOutcome.EXTRACTED)), List.of());
+        PaperScanSnapshot scan = paperScanService.find(scanId).orElseThrow();
+
+        // When
+        List<String> saveErrors = reviewService.saveAnswers(scan, answers());
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 53, scanId, USER_ID);
+
+        // Then
+        assertThat(saveErrors).containsExactly(
+            "This claim cannot be created from paper yet. Process it as you do now.");
+        assertThat(errors).containsExactly("Check the claim details before creating the case");
+        assertThat(reviewService.review(scan).refusal().reasons())
+            .containsExactly("Mortgage arrears is ticked in section 3.1 of the N5.");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM pcs_case WHERE case_reference = ?", Integer.class, CASE_REFERENCE + 53)).isZero();
+    }
+
+    @Test
     @DisplayName("refuses the case when the fee or the statement of truth was not answered")
     void shouldRefuseTheCaseWithoutTheFeeOrTheStatementOfTruth() {
         // Given
@@ -270,8 +410,9 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         // Given
         doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.HMC_INTEGRATION);
         UUID scanId = savedScan(answers("SECURE_TENANCY", "PROVIDER_OF_SOCIAL_HOUSING",
-                                        new Claimant("ORGANISATION", null, null, "Greenfield Housing Association"),
-                                        List.of(new Claimant("PERSON", "Dev", "Raman", null)),
+                                        new Claimant("ORGANISATION", null, null, "Greenfield Housing Association",
+                                                     CLAIMANT_ADDRESS),
+                                        List.of(new Claimant("PERSON", "Dev", "Raman", null, CLAIMANT_ADDRESS)),
                                         "SECURE_BREACH_OF_TENANCY", "NUISANCE_OR_IMMORAL_USE"));
 
         // When

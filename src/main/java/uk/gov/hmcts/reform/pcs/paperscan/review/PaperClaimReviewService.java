@@ -11,7 +11,6 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5Ground;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
-import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Extraction;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Field;
@@ -62,7 +61,17 @@ public class PaperClaimReviewService {
                   List.of("fees.notIncludedReason", "fees.helpWithFeesReference", "fees.otherReason")),
         Map.entry(ScanField.FEE_PAYMENT_METHOD, List.of("fees.paymentMethod")),
         Map.entry(ScanField.FEE_ACCOUNT, List.of("fees.accountNumber", "fees.reference")),
-        Map.entry(ScanField.STATEMENT_OF_TRUTH, List.of("statementOfTruth")));
+        Map.entry(ScanField.STATEMENT_OF_TRUTH, List.of("statementOfTruth")),
+        Map.entry(ScanField.CLAIMANT_ADDRESS, List.of("claimant.address", "additionalClaimants")),
+        Map.entry(ScanField.DEFENDANT_ADDRESS, List.of("defendants")),
+        Map.entry(ScanField.DOCUMENTS_CONTACT,
+                  List.of("contact", "paperOnly.reference", "paperOnly.dxNumber")),
+        Map.entry(ScanField.TENANCY_TYPE, List.of("tenancy.type")),
+        Map.entry(ScanField.RESIDENTIAL_PROPERTY, List.of("paperOnly.includesResidentialProperty")),
+        Map.entry(ScanField.HUMAN_RIGHTS_ACT, List.of("paperOnly.humanRightsAct")),
+        Map.entry(ScanField.PERSONS_IN_POSSESSION, List.of("paperOnly.personsInPossession")),
+        Map.entry(ScanField.LEGAL_COSTS, List.of("paperOnly.legalRepresentativeCosts")),
+        Map.entry(ScanField.TOTAL_AMOUNT, List.of("paperOnly.totalAmount")));
 
     private final PaperScanService paperScanService;
     private final ScanPrefillService scanPrefillService;
@@ -92,9 +101,10 @@ public class PaperClaimReviewService {
         if (answers == null) {
             PCSCase prefilled = PCSCase.builder().build();
             scanPrefillService.prefill(prefilled, scan);
-            answers = claimantsRead(answersMapper.answers(prefilled), scan)
+            answers = partiesRead(answersMapper.answers(prefilled), scan)
                 .withFeesAndStatementOfTruth(PaperClaimScanReader.fees(scan),
-                                             PaperClaimScanReader.statementOfTruth(scan));
+                                             PaperClaimScanReader.statementOfTruth(scan))
+                .withContactAndPaperOnly(PaperClaimScanReader.contact(scan), PaperClaimScanReader.paperOnly(scan));
         } else if (answers.fees() == null || answers.statementOfTruth() == null) {
             answers = answers.withFeesAndStatementOfTruth(
                 answers.fees() == null ? PaperClaimScanReader.fees(scan) : answers.fees(),
@@ -114,7 +124,8 @@ public class PaperClaimReviewService {
                 .map(PaperClaimReviewService::field)
                 .toList(),
             answers,
-            PaperClaimOptions.all(ticksRead(scan)));
+            PaperClaimOptions.all(ticksRead(scan)),
+            PaperClaimScanReader.refusal(scan).orElse(null));
     }
 
     /**
@@ -124,6 +135,9 @@ public class PaperClaimReviewService {
      * @throws PaperScanConflictException while the scan is being read, or once a case has been made from it
      */
     public List<String> saveAnswers(PaperScanSnapshot scan, PaperClaimReviewRequest request) {
+        if (PaperClaimScanReader.refusal(scan).isPresent()) {
+            return List.of(PaperClaimScanReader.REFUSAL_MESSAGE);
+        }
         List<String> errors = validator.validate(request);
         if (!errors.isEmpty()) {
             return errors;
@@ -160,6 +174,9 @@ public class PaperClaimReviewService {
         if (scan.status() != PaperScanStatus.ANSWERS_SAVED || scan.answers() == null) {
             return List.of(ANSWERS_NOT_SAVED);
         }
+        if (PaperClaimScanReader.refusal(scan).isPresent()) {
+            return List.of(PaperClaimScanReader.REFUSAL_MESSAGE);
+        }
         List<String> errors = validator.validate(scan.answers());
         if (!errors.isEmpty()) {
             return errors;
@@ -172,19 +189,15 @@ public class PaperClaimReviewService {
         return List.of();
     }
 
-    private static PaperClaimReviewRequest claimantsRead(PaperClaimReviewRequest answers, PaperScanSnapshot scan) {
-        List<Claimant> claimants = scan.fields().stream()
-            .filter(read -> read.field() == ScanField.CLAIMANT_NAME && read.outcome().hasUsableValue())
-            .flatMap(read -> ScanValueParser.partyNames(read.text()).stream())
-            .map(name -> name.firstName() == null && ScanValueParser.looksLikeOrganisation(name.lastName())
-                ? new Claimant(Claimant.ORGANISATION, null, null, name.lastName())
-                : new Claimant(Claimant.PERSON, name.firstName(), name.lastName(), null))
-            .toList();
+    private static PaperClaimReviewRequest partiesRead(PaperClaimReviewRequest answers, PaperScanSnapshot scan) {
+        PaperClaimReviewRequest read = answers.withDefendants(
+            PaperClaimScanReader.defendants(scan, answers.defendants(), answers.propertyAddress()));
+        List<Claimant> claimants = PaperClaimScanReader.claimants(scan);
         if (claimants.isEmpty()) {
-            return answers;
+            return read;
         }
-        return answers.withClaimants(claimants.getFirst(),
-                                     claimants.size() > 1 ? claimants.subList(1, claimants.size()) : null);
+        return read.withClaimants(claimants.getFirst(),
+                                  claimants.size() > 1 ? claimants.subList(1, claimants.size()) : null);
     }
 
     private static Set<N5Ground> ticksRead(PaperScanSnapshot scan) {

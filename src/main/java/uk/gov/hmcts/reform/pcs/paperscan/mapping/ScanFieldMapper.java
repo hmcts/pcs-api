@@ -59,8 +59,17 @@ public class ScanFieldMapper {
     private static final Pattern HAS_LETTER_OR_DIGIT = Pattern.compile("[\\p{L}\\d]");
     private static final Pattern HWF_REFERENCE = Pattern.compile(
         "HWF-?[A-Z0-9]{3}-?[A-Z0-9]{3}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PRINTED_QUESTION_NUMBER = Pattern.compile("^\\s*\\d{1,2}\\s*\\.\\s*");
+    private static final Pattern NEXT_QUESTION = Pattern.compile("^\\s*\\d{1,2}\\s*\\.");
     private static final Pattern REAL_REFERENCE = Pattern.compile(
         "^(?!\\s*PBA\\s*$)[\\s\\S]*[\\p{L}\\d]", Pattern.CASE_INSENSITIVE);
+    private static final List<String> REFERENCE_LABELS = List.of("reference number");
+    private static final List<String> DX_LABELS = List.of("dx number");
+    private static final List<String> EMAIL_LABELS = List.of("email", "email address");
+    private static final List<String> PHONE_LABELS = List.of("phone number", "telephone number");
+    private static final double SAME_LINE = 0.04;
+    private static final List<Box> ADDRESS_BOXES = List.of(
+        Box.FIRST_LINE, Box.SECOND_LINE, Box.TOWN, Box.COUNTY, Box.POSTCODE);
     private static final List<String> FEE_ACCOUNT_LABELS = List.of(
         "your account number", "pba account number", "fee account number", "pba");
     private static final List<String> FEE_REFERENCE_LABELS = List.of("your reference if applicable");
@@ -166,8 +175,13 @@ public class ScanFieldMapper {
     }
 
     private static boolean hasPersonWithoutFirstName(ScanField field, String text) {
-        return field == ScanField.CLAIMANT_NAME && ScanValueParser.partyNames(text).stream()
-            .anyMatch(name -> name.firstName() == null && !ScanValueParser.looksLikeOrganisation(name.lastName()));
+        return field == ScanField.CLAIMANT_NAME && ScanValueParser.partyNames(text).stream().anyMatch(name -> {
+            String first = StringUtils.trimToNull(name.firstName());
+            String last = StringUtils.trimToNull(name.lastName());
+            boolean organisation = first == null && ScanValueParser.looksLikeOrganisation(last)
+                || last == null && ScanValueParser.looksLikeOrganisation(first);
+            return !organisation && (first == null || last == null);
+        });
     }
 
     private Optional<Found> read(Source source, FormLayout layout) {
@@ -183,6 +197,12 @@ public class ScanFieldMapper {
             case FEE_METHOD -> readFeeMethod(source, layout);
             case FEE_ACCOUNT -> readFeeAccount(source, layout);
             case STATEMENT_OF_TRUTH -> readStatementOfTruth(source, layout);
+            case PARTY_ADDRESSES -> readPartyAddresses(source, layout);
+            case CONTACT -> readContact(source, layout);
+            case TENANCY_TYPE -> readTenancyType(source, layout);
+            case RESIDENTIAL -> readResidential(source, layout);
+            case YES_NO -> readYesNo(source, layout);
+            case FREE_TEXT -> readFreeText(source, layout);
         };
     }
 
@@ -210,6 +230,11 @@ public class ScanFieldMapper {
                     || labelScore(item.label(), FEE_REFERENCE_LABELS) >= MATCH_THRESHOLD)
                 .toList();
             case STATEMENT_OF_TRUTH -> statementOfTruthBoxes(layout, source.form());
+            case PARTY_ADDRESSES -> partyAddressBoxes(layout, source);
+            case CONTACT -> contactBoxes(layout, source.form());
+            case RESIDENTIAL -> items(layout, source.form())
+                .filter(item -> isSelectionMark(item.value()) && residentialOption(item) != null)
+                .toList();
             default -> List.of();
         };
     }
@@ -249,11 +274,10 @@ public class ScanFieldMapper {
         String detail = null;
         if (reason == N5FeeReason.HWF_ONLINE) {
             Optional<Item> reference = items(layout, source.form())
-                .filter(item -> item.page() == box.page() && HWF_REFERENCE.matcher(
-                    Objects.toString(item.value(), "") + " " + item.label()).find())
+                .filter(item -> item.page() == box.page() && HWF_REFERENCE.matcher(hwfText(item)).find())
                 .findFirst();
             detail = reference.map(item -> HelpWithFeesReference.canonicalReference(
-                firstMatch(HWF_REFERENCE, Objects.toString(item.value(), "") + " " + item.label()))).orElse(null);
+                firstMatch(HWF_REFERENCE, hwfText(item)))).orElse(null);
             reference.ifPresent(used::add);
         } else if (reason == N5FeeReason.OTHER) {
             List<Item> explanation = otherExplanation(layout, source.form(), box);
@@ -319,9 +343,15 @@ public class ScanFieldMapper {
         if (ticked.isEmpty()) {
             return Optional.empty();
         }
-        Item box = ticked.getFirst().getKey();
-        return Optional.of(new Found(clean(box.label()), ticked.getFirst().getValue().getDisplayName(),
-                                     box.pair().confidence(), box.page(), ticked.size() > 1, List.of(box)));
+        // The card payment is the heading of the phone and email options beneath it, and ticked with one of them
+        List<Map.Entry<Item, N5PaymentMethod>> others = ticked.stream()
+            .filter(box -> box.getValue() != N5PaymentMethod.CARD).toList();
+        boolean cardWithItsOption = others.size() == ticked.size() - 1 && !others.isEmpty() && others.stream()
+            .allMatch(box -> box.getValue() == N5PaymentMethod.PHONE || box.getValue() == N5PaymentMethod.EMAIL);
+        List<Map.Entry<Item, N5PaymentMethod>> chosen = cardWithItsOption ? others : ticked;
+        Item box = chosen.getFirst().getKey();
+        return Optional.of(new Found(clean(box.label()), chosen.getFirst().getValue().getDisplayName(),
+                                     box.pair().confidence(), box.page(), chosen.size() > 1, List.of(box)));
     }
 
     private Optional<Found> readFeeAccount(Source source, FormLayout layout) {
@@ -394,6 +424,13 @@ public class ScanFieldMapper {
         Optional<Item> name = signing(layout, source.form(), page, List.of("full name"), HAS_LETTER_OR_DIGIT);
         Optional<Item> position = signing(layout, source.form(), page, POSITION_LABELS, HAS_LETTER_OR_DIGIT);
         Optional<Item> firm = signing(layout, source.form(), page, FIRM_LABELS, HAS_LETTER_OR_DIGIT);
+        N5Signer signer = tickedSigners.isEmpty() ? null : signers.get(tickedSigners.getFirst());
+        boolean nameInFirmBox = name.isEmpty() && firm.isPresent() && signer != N5Signer.LEGAL_REPRESENTATIVE
+            && ScanValueParser.looksLikePersonName(firm.get().value());
+        if (nameInFirmBox) {
+            name = firm;
+            firm = Optional.empty();
+        }
         Optional<DateRead> date = signedDate(layout, source.form(), page);
         List<Item> used = new ArrayList<>(ticked);
         Stream.of(name, position, firm).flatMap(Optional::stream).forEach(used::add);
@@ -403,8 +440,7 @@ public class ScanFieldMapper {
         }
 
         StatementOfTruthReading reading = new StatementOfTruthReading(
-            tickedStatements.isEmpty() ? null : statements.get(tickedStatements.getFirst()),
-            tickedSigners.isEmpty() ? null : signers.get(tickedSigners.getFirst()),
+            tickedStatements.isEmpty() ? null : statements.get(tickedStatements.getFirst()), signer,
             name.map(Item::value).orElse(null), position.map(Item::value).orElse(null),
             firm.map(Item::value).orElse(null), date.map(DateRead::date).orElse(null));
         return Optional.of(new Found("Statement of truth", reading.text(), minConfidence(used), page,
@@ -414,7 +450,7 @@ public class ScanFieldMapper {
     private Optional<Item> signing(FormLayout layout, Form form, int page, List<String> labels, Pattern realValue) {
         return items(layout, form)
             .filter(item -> item.page() == page && item.value() != null && !isSelectionMark(item.value())
-                && realValue.matcher(item.value()).find())
+                && !PrintedText.isPrinted(item.value()) && realValue.matcher(item.value()).find())
             .map(item -> new Scored(item, labelScore(item.label(), labels)))
             .filter(scored -> scored.score() >= MATCH_THRESHOLD)
             .max(Comparator.comparingDouble(Scored::score))
@@ -469,7 +505,7 @@ public class ScanFieldMapper {
         }
         String text = ScanValueParser.addressBoxes(
             value(boxes, Box.FIRST_LINE), value(boxes, Box.SECOND_LINE), value(boxes, Box.TOWN),
-            value(boxes, Box.COUNTY), value(boxes, Box.POSTCODE));
+            value(boxes, Box.COUNTY), ScanValueParser.tidyPostcode(value(boxes, Box.POSTCODE)));
         return Optional.of(new Found("Address", text, minConfidence(boxes.values()),
                                      boxes.values().iterator().next().page(),
                                      ScanValueParser.hasInvalidPostcodeBox(text)
@@ -487,8 +523,8 @@ public class ScanFieldMapper {
             String last = value(boxes, Box.LAST_NAME);
             if (!(first + last).isBlank()) {
                 names.add(ScanValueParser.partyLine(first, last));
-                used.addAll(List.of(boxes.get(Box.FIRST_NAME), boxes.get(Box.LAST_NAME)).stream()
-                                .filter(Objects::nonNull).toList());
+                Stream.of(boxes.get(Box.FIRST_NAME), boxes.get(Box.LAST_NAME)).filter(Objects::nonNull)
+                    .forEach(used::add);
             }
         }
         if (names.isEmpty()) {
@@ -515,8 +551,30 @@ public class ScanFieldMapper {
         }
         String text = ticked.stream().map(item -> optionName(item.label()))
             .collect(Collectors.joining(", "));
-        return Optional.of(new Found(clean(ticked.getFirst().label()), text, minConfidence(ticked),
-                                     ticked.getFirst().page(), ticked));
+        List<Item> used = new ArrayList<>(ticked);
+        if (ticked.size() == 1 && "other".equals(text)) {
+            List<Item> written = otherWriting(layout, source, ticked.getFirst());
+            if (!written.isEmpty()) {
+                text = "other: " + written.stream().map(Item::value).collect(Collectors.joining(" "));
+                used.addAll(written);
+            }
+        }
+        return Optional.of(new Found(clean(ticked.getFirst().label()), text, minConfidence(used),
+                                     ticked.getFirst().page(), used));
+    }
+
+    /**
+     * What was written beside or below a ticked "other - please specify" option: the text of the section after the
+     * option, other than the printed options.
+     */
+    private static List<Item> otherWriting(FormLayout layout, Source source, Item option) {
+        return layout.lines().stream()
+            .filter(line -> inScope(line, source) && line.page() == option.page()
+                && line.top() >= option.top() - SAME_LINE)
+            .filter(line -> line.value() != null && !hasPrintedOption(line.value(), Set.of())
+                && !PrintedText.isPrinted(line.value())
+                && labelScore(line.label(), List.of("other please specify", "please specify")) < MATCH_THRESHOLD)
+            .toList();
     }
 
     private Optional<Found> readTicks(Source source, FormLayout layout) {
@@ -543,6 +601,230 @@ public class ScanFieldMapper {
         return clean(label).split(" ")[0].toLowerCase(Locale.UK);
     }
 
+    private static String hwfText(Item item) {
+        return StringUtils.deleteWhitespace(Objects.toString(item.value(), "") + " " + item.label());
+    }
+
+    private static List<Item> partyAddressBoxes(FormLayout layout, Source source) {
+        String roleName = source.role().name().toLowerCase(Locale.UK);
+        List<Item> boxes = new ArrayList<>();
+        for (int block = 1; block <= PARTY_BLOCKS; block++) {
+            String section = FormLayout.PARTY_SECTION.formatted(roleName, block);
+            for (Box box : ADDRESS_BOXES) {
+                items(layout, source.form())
+                    .filter(item -> section.equals(item.section())
+                        && labelScore(item.label(), box.getLabels()) >= MATCH_THRESHOLD)
+                    .max(Comparator.comparingDouble((Item item) -> labelScore(item.label(), box.getLabels())))
+                    .ifPresent(boxes::add);
+            }
+        }
+        return boxes;
+    }
+
+    private Optional<Found> readPartyAddresses(Source source, FormLayout layout) {
+        String roleName = source.role().name().toLowerCase(Locale.UK);
+        List<String> lines = new ArrayList<>();
+        List<Item> used = new ArrayList<>();
+        boolean needsChecking = false;
+        int named = 0;
+        for (int block = 1; block <= PARTY_BLOCKS; block++) {
+            Map<Box, Item> boxes = boxes(layout, source.form(), FormLayout.PARTY_SECTION.formatted(roleName, block));
+            if ((value(boxes, Box.FIRST_NAME) + value(boxes, Box.LAST_NAME)).isBlank()) {
+                continue;
+            }
+            named++;
+            Map<Box, Item> address = new EnumMap<>(Box.class);
+            ADDRESS_BOXES.stream().filter(boxes::containsKey).forEach(box -> address.put(box, boxes.get(box)));
+            if (address.isEmpty()) {
+                continue;
+            }
+            String text = ScanValueParser.addressBoxes(
+                value(address, Box.FIRST_LINE), value(address, Box.SECOND_LINE), value(address, Box.TOWN),
+                value(address, Box.COUNTY), ScanValueParser.tidyPostcode(value(address, Box.POSTCODE)));
+            lines.add(ScanValueParser.partyAddressLine(named, text));
+            used.addAll(address.values());
+            needsChecking |= ScanValueParser.hasInvalidPostcodeBox(text) || ScanValueParser.hasBlankFirstLineBox(text);
+        }
+        if (lines.isEmpty()) {
+            return Optional.empty();
+        }
+        String label = source.role() == Role.CLAIMANT ? "Claimant address(es)" : "Defendant address(es)";
+        return Optional.of(new Found(label, String.join("\n", lines), minConfidence(used), used.getFirst().page(),
+                                     needsChecking, used));
+    }
+
+    private static Stream<Item> documentsItems(FormLayout layout, Form form) {
+        return items(layout, form).filter(item -> FormLayout.DOCUMENTS_SECTION.equals(item.section()));
+    }
+
+    private static List<Item> contactBoxes(FormLayout layout, Form form) {
+        return documentsItems(layout, form)
+            .filter(item -> ADDRESS_BOXES.stream().anyMatch(box -> labelScore(item.label(), box.getLabels())
+                >= MATCH_THRESHOLD)
+                || labelScore(item.label(), REFERENCE_LABELS) >= MATCH_THRESHOLD
+                || labelScore(item.label(), DX_LABELS) >= MATCH_THRESHOLD
+                || labelScore(item.label(), EMAIL_LABELS) >= MATCH_THRESHOLD
+                || labelScore(item.label(), PHONE_LABELS) >= MATCH_THRESHOLD)
+            .toList();
+    }
+
+    private static Optional<Item> documentsValue(FormLayout layout, Form form, List<String> labels) {
+        return documentsItems(layout, form)
+            .filter(item -> item.value() != null && !isSelectionMark(item.value())
+                && !PrintedText.isPrinted(item.value()) && HAS_LETTER_OR_DIGIT.matcher(item.value()).find())
+            .map(item -> new Scored(item, labelScore(item.label(), labels)))
+            .filter(scored -> scored.score() >= MATCH_THRESHOLD)
+            .max(Comparator.comparingDouble(Scored::score))
+            .map(Scored::item);
+    }
+
+    private Optional<Found> readContact(Source source, FormLayout layout) {
+        Map<Box, Item> boxes = new EnumMap<>(Box.class);
+        Map<Box, Item> all = boxes(layout, source.form(), FormLayout.DOCUMENTS_SECTION);
+        ADDRESS_BOXES.stream().filter(all::containsKey).forEach(box -> boxes.put(box, all.get(box)));
+        Optional<Item> reference = documentsValue(layout, source.form(), REFERENCE_LABELS);
+        Optional<Item> dx = documentsValue(layout, source.form(), DX_LABELS);
+        Optional<Item> email = documentsValue(layout, source.form(), EMAIL_LABELS);
+        Optional<Item> phone = documentsValue(layout, source.form(), PHONE_LABELS);
+        List<Item> used = new ArrayList<>(boxes.values());
+        Stream.of(reference, dx, email, phone).flatMap(Optional::stream).forEach(used::add);
+        if (used.isEmpty()) {
+            return Optional.empty();
+        }
+        String address = boxes.isEmpty() ? null : ScanValueParser.addressBoxes(
+            value(boxes, Box.FIRST_LINE), value(boxes, Box.SECOND_LINE), value(boxes, Box.TOWN),
+            value(boxes, Box.COUNTY), ScanValueParser.tidyPostcode(value(boxes, Box.POSTCODE)));
+        DocumentsContactReading reading = new DocumentsContactReading(
+            address, reference.map(Item::value).orElse(null), dx.map(Item::value).orElse(null),
+            email.map(item -> StringUtils.deleteWhitespace(item.value())).orElse(null),
+            phone.map(Item::value).orElse(null));
+        boolean needsChecking = address != null && (ScanValueParser.hasInvalidPostcodeBox(address)
+            || ScanValueParser.hasBlankFirstLineBox(address));
+        return Optional.of(new Found("Address and contact details for documents", reading.text(),
+                                     minConfidence(used), used.getFirst().page(), needsChecking, used));
+    }
+
+    /**
+     * The type of tenancy as it is written: the text of question 3.1 after its printed heading, up to the start date.
+     */
+    private Optional<Found> readTenancyType(Source source, FormLayout layout) {
+        List<Item> written = new ArrayList<>();
+        for (Item line : layout.lines()) {
+            if (line.form() != source.form() || !"3.1".equals(line.section())) {
+                continue;
+            }
+            String normalised = normalise(line.label());
+            if (normalised.startsWith("date tenancy started")) {
+                break;
+            }
+            if (normalised.isEmpty() || normalised.contains("what type of tenancy")
+                || normalised.equals("type of tenancy")) {
+                continue;
+            }
+            written.add(line);
+        }
+        if (written.isEmpty()) {
+            return Optional.empty();
+        }
+        String text = clean(written.stream().map(Item::label).collect(Collectors.joining(" ")));
+        return Optional.of(new Found("Type of tenancy", text, minConfidence(written), written.getFirst().page(),
+                                     TenancyTypeReading.match(text).isEmpty(), written));
+    }
+
+    private static Item residentialOption(Item item) {
+        String label = normalise(item.label());
+        return label.contains("residential property") ? item : null;
+    }
+
+    private Optional<Found> readResidential(Source source, FormLayout layout) {
+        List<Item> options = items(layout, source.form())
+            .filter(item -> isSelectionMark(item.value()) && residentialOption(item) != null)
+            .toList();
+        List<Item> ticked = options.stream().filter(item -> ScanValueParser.SELECTED.equals(item.value())).toList();
+        if (ticked.isEmpty()) {
+            return Optional.empty();
+        }
+        Item first = ticked.getFirst();
+        String text = normalise(first.label()).startsWith("does not include")
+            ? "Does not include residential property" : "Includes residential property";
+        return Optional.of(new Found(clean(first.label()), text, minConfidence(ticked), first.page(),
+                                     ticked.size() > 1, ticked));
+    }
+
+    private Optional<Found> readYesNo(Source source, FormLayout layout) {
+        Optional<Item> heading = layout.lines().stream()
+            .filter(line -> line.form() == source.form() && line.section() != null
+                && normalise(line.label()).contains(source.labels().getFirst()))
+            .findFirst();
+        if (heading.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Item> ticked = items(layout, source.form())
+            .filter(item -> heading.get().section().equals(item.section()) && item.page() == heading.get().page()
+                && ScanValueParser.SELECTED.equals(item.value()))
+            .filter(item -> Set.of("yes", "no").contains(normalise(item.label())))
+            .toList();
+        if (ticked.isEmpty()) {
+            return Optional.empty();
+        }
+        Item first = ticked.getFirst();
+        return Optional.of(new Found(clean(heading.get().label()),
+                                     "yes".equals(normalise(first.label())) ? "Yes" : "No",
+                                     minConfidence(ticked), first.page(), ticked.size() > 1, ticked));
+    }
+
+    /**
+     * The text written in a box that is a paragraph below its printed heading: the paragraphs of the question's
+     * section, with the printed heading taken out, up to the next numbered question.
+     */
+    private Optional<Found> readFreeText(Source source, FormLayout layout) {
+        List<Item> written = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        boolean started = false;
+        for (Item line : layout.lines()) {
+            if (line.form() != source.form() || !source.section().equals(line.section())) {
+                continue;
+            }
+            String content = line.label();
+            boolean heading = labelScore(content, source.labels()) >= MATCH_THRESHOLD
+                || normalise(content).contains(source.labels().getFirst());
+            if (started && !heading && NEXT_QUESTION.matcher(content).find()) {
+                break;
+            }
+            String rest = heading ? withoutPrintedHeading(content, source.labels().getFirst()) : content;
+            started = true;
+            if (StringUtils.isNotBlank(rest) && !PrintedText.isPrinted(rest)) {
+                texts.add(clean(rest));
+                written.add(line);
+                if (heading) {
+                    break;
+                }
+            }
+        }
+        if (texts.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Found(source.labels().getFirst(), String.join(" ", texts), minConfidence(written),
+                                     written.getFirst().page(), written));
+    }
+
+    /**
+     * What follows the printed words of a heading in the same paragraph, as the Wales form's answer does.
+     */
+    private static String withoutPrintedHeading(String content, String printed) {
+        String[] words = printed.split(" ");
+        String[] contentWords = PRINTED_QUESTION_NUMBER.matcher(content).replaceFirst("").trim().split("\\s+");
+        int matched = 0;
+        while (matched < contentWords.length && matched < words.length
+            && normalise(contentWords[matched]).equals(words[matched])) {
+            matched++;
+        }
+        if (matched < words.length) {
+            return "";
+        }
+        return String.join(" ", Arrays.copyOfRange(contentWords, matched, contentWords.length));
+    }
+
     private static boolean isSelectionMark(String value) {
         return ScanValueParser.SELECTED.equals(value) || ScanValueParser.UNSELECTED.equals(value);
     }
@@ -551,7 +833,8 @@ public class ScanFieldMapper {
         Map<Box, Item> boxes = new EnumMap<>(Box.class);
         for (Box box : Box.values()) {
             layout.items().stream()
-                .filter(item -> item.form() == form && section.equals(item.section()) && item.value() != null)
+                .filter(item -> item.form() == form && section.equals(item.section()) && item.value() != null
+                    && !PrintedText.isPrinted(item.value()))
                 .filter(item -> labelScore(item.label(), box.getLabels()) >= MATCH_THRESHOLD)
                 .max(Comparator.comparingDouble((Item item) -> labelScore(item.label(), box.getLabels())))
                 .ifPresent(item -> boxes.put(box, item));
@@ -563,7 +846,7 @@ public class ScanFieldMapper {
         return layout.items().stream()
             .filter(item -> inScope(item, source))
             .filter(item -> item.value() != null && realValue.matcher(item.value()).find())
-            .filter(item -> !isSelectionMark(item.value()))
+            .filter(item -> !isSelectionMark(item.value()) && !PrintedText.isPrinted(item.value()))
             .map(item -> new Scored(item, labelScore(item.label(), labels)))
             .filter(scored -> scored.score() >= MATCH_THRESHOLD)
             .max(Comparator.comparingDouble(Scored::score)

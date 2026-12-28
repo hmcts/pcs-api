@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseNoteService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
@@ -58,6 +59,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -88,6 +90,8 @@ class ScanReviewServiceTest {
     private PaperScanService paperScanService;
     @Mock
     private StatementOfTruthService statementOfTruthService;
+    @Mock
+    private CaseNoteService caseNoteService;
 
     private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
 
@@ -110,7 +114,7 @@ class ScanReviewServiceTest {
         underTest = new ScanReviewService(pcsCaseService, claimRepository, partyRepository,
                                           documentRepository, partyService, tenancyLicenceService,
                                           rentArrearsService, addressMapper, moneyFormatter, paperScanService,
-                                          statementOfTruthService);
+                                          statementOfTruthService, caseNoteService);
     }
 
     @Test
@@ -408,6 +412,111 @@ class ScanReviewServiceTest {
             .filteredOn(party -> !party.isClaimCreator() && party.getType() != null)
             .extracting(party -> party.getType() + ":" + party.getFirstName() + ":" + party.getOrgName())
             .containsExactlyInAnyOrder("INDIVIDUAL:Dev:null", "ORGANISATION:null:Raman Lettings");
+    }
+
+    @Test
+    void shouldSaveEachClaimantsAddressAsTheirRegisteredAddressAndTheAddressForDocuments() {
+        // Given
+        PaperClaimReviewRequest.Address first = new PaperClaimReviewRequest.Address(
+            "41 Placeholder Gardens", "Didsbury", "", "Manchester", "Greater Manchester", "M20 2RN");
+        PaperClaimReviewRequest.Address second = new PaperClaimReviewRequest.Address(
+            "9 Sample Close", "", "", "Stockport", "", "SK4 4AB");
+        mapAddresses();
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(answers(
+            new Claimant("PERSON", "Priya", "Raman", null, first),
+            List.of(new Claimant("PERSON", "Dev", "Raman", null, second)), "ASSURED_TENANCY", "GROUND_8")),
+                              reviewedClaim());
+
+        // Then
+        assertThat(claimantStub.getRegisteredAddress().getAddressLine1()).isEqualTo("41 Placeholder Gardens");
+        assertThat(claimantStub.getAddress().getPostcode()).isEqualTo("M20 2RN");
+        assertThat(claimantStub.getAddress()).isNotSameAs(claimantStub.getRegisteredAddress());
+        assertThat(pcsCaseEntity.getParties())
+            .filteredOn(party -> "Dev".equals(party.getFirstName()))
+            .singleElement().satisfies(party -> {
+                assertThat(party.getRegisteredAddress().getPostcode()).isEqualTo("SK4 4AB");
+                assertThat(party.getAddress().getPostcode()).isEqualTo("SK4 4AB");
+            });
+    }
+
+    @Test
+    void shouldSendDocumentsToTheAddressGivenForThemAndKeepTheEmailAndPhoneOnTheFirstClaimant() {
+        // Given
+        mapAddresses();
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+        PaperClaimReviewRequest request = base.withContactAndPaperOnly(new PaperClaimReviewRequest.Contact(
+            new PaperClaimReviewRequest.Address("Suite 5, Notreal House", "200 Deansgate", "", "Manchester", "",
+                                                "M3 4LZ"),
+            "harriet@example.com", "0161 496 0734"), null);
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        assertThat(claimantStub.getAddress().getAddressLine1()).isEqualTo("Suite 5, Notreal House");
+        assertThat(claimantStub.getRegisteredAddress().getAddressLine1()).isEqualTo("22 Mill Lane");
+        assertThat(claimantStub.getEmailAddress()).isEqualTo("harriet@example.com");
+        assertThat(claimantStub.getPhoneNumberProvided()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claimantStub.getPhoneNumber()).isEqualTo("01614960734");
+    }
+
+    @Test
+    void shouldKeepNoPhoneNumberWhenNoneWasGiven() {
+        // Given
+        mapAddresses();
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(base.withContactAndPaperOnly(
+            new PaperClaimReviewRequest.Contact(null, "harriet@example.com", null), null)), reviewedClaim());
+
+        // Then
+        assertThat(claimantStub.getPhoneNumberProvided()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claimantStub.getPhoneNumber()).isNull();
+        assertThat(claimantStub.getAddress().getAddressLine1()).isEqualTo("22 Mill Lane");
+    }
+
+    @Test
+    void shouldAddACaseNoteOfTheAnswersWithNoOnlineFieldToTheNewCase() {
+        // Given
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+        PaperClaimReviewRequest request = base.withContactAndPaperOnly(null, new PaperClaimReviewRequest.PaperOnly(
+            true, false, null, null, null, "QF/FICT/017", null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        ArgumentCaptor<List<String>> notes = ArgumentCaptor.captor();
+        verify(caseNoteService).addCaseNotes(org.mockito.ArgumentMatchers.same(pcsCaseEntity), notes.capture());
+        assertThat(notes.getValue()).singleElement().asString()
+            .contains("N5 page 8, Reference number: QF/FICT/017")
+            .contains("N5 3.5, Does, or will, the claim include any issues under the Human Rights Act 1998?: No");
+    }
+
+    @Test
+    void shouldAddNoCaseNoteWhenNoAnswerHasNoOnlineField() {
+        // Given
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+
+        // When
+        underTest.createClaim(CASE_REFERENCE,
+                              scan(base.withFeesAndStatementOfTruth(null, base.statementOfTruth())), reviewedClaim());
+
+        // Then
+        verify(caseNoteService, never()).addCaseNotes(any(), any());
+    }
+
+    private void mapAddresses() {
+        lenient().when(partyService.mapAddress(any(AddressUK.class))).thenAnswer(call -> {
+            AddressUK address = call.getArgument(0);
+            AddressEntity entity = new AddressEntity();
+            entity.setAddressLine1(address.getAddressLine1());
+            entity.setPostcode(address.getPostCode());
+            return entity;
+        });
     }
 
     @Test

@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +34,9 @@ public final class ScanValueParser {
 
     public static final Pattern POSTCODE = Pattern.compile(
         "\\b([A-Z]{1,2}\\d[A-Z\\d]?)\\s*(\\d[A-Z]{2})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern POSTCODE_SHAPE = Pattern.compile("^[A-Z]{1,2}\\d[A-Z\\d]?\\d[A-Z]{2}$");
+    private static final Pattern NOT_ALPHANUMERIC = Pattern.compile("[^A-Z0-9]");
+    private static final Pattern PARTY_ADDRESS_LINE = Pattern.compile("^(\\d)#(.*)$", Pattern.DOTALL);
     private static final Pattern AMOUNT = Pattern.compile("(\\d{1,3}(?:,\\d{3})+|\\d+)(\\.\\d{1,2})?");
     private static final Pattern NUMBER = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
     private static final Pattern ORDINAL_SUFFIX = Pattern.compile("(?<=\\d)(st|nd|rd|th)\\b", Pattern.CASE_INSENSITIVE);
@@ -92,7 +96,7 @@ public final class ScanValueParser {
         String lastMatch = null;
         while (matcher.find()) {
             lastMatch = matcher.group();
-            postcode = (matcher.group(1) + " " + matcher.group(2)).toUpperCase(Locale.UK);
+            postcode = postcode(matcher.group()).orElse(null);
         }
         if (lastMatch != null) {
             remainder = text.substring(0, text.lastIndexOf(lastMatch)) + text.substring(
@@ -139,15 +143,125 @@ public final class ScanValueParser {
         String[] boxes = text.split("\t", -1);
         boolean firstLineBlank = boxes[0].isBlank();
         String postcode = boxes[ADDRESS_BOXES - 1].trim();
-        Matcher postcodeMatcher = POSTCODE.matcher(postcode);
         return AddressUK.builder()
             .addressLine1(firstLineBlank ? blankToNull(boxes[1]) : boxes[0].trim())
             .addressLine2(firstLineBlank ? null : blankToNull(boxes[1]))
             .postTown(blankToNull(boxes[2]))
             .county(blankToNull(boxes[3]))
-            .postCode(postcode.isEmpty() ? null : postcodeMatcher.matches()
-                ? (postcodeMatcher.group(1) + " " + postcodeMatcher.group(2)).toUpperCase(Locale.UK) : postcode)
+            .postCode(postcode.isEmpty() ? null : postcode(postcode).orElse(postcode.replaceAll("\\s+", " ")))
             .build();
+    }
+
+    /**
+     * A postcode as it is written on the post: upper case, one space before the last three characters. Stray spaces,
+     * dots and hyphens are dropped, and the letter O and the digit 0 are put right by where each can stand in a
+     * postcode: the first character and the last two are letters, and the character before them is a digit. Empty
+     * when what is left is not the shape of a postcode.
+     */
+    public static Optional<String> postcode(String text) {
+        if (isBlank(text)) {
+            return Optional.empty();
+        }
+        String compact = NOT_ALPHANUMERIC.matcher(text.toUpperCase(Locale.UK)).replaceAll("");
+        int length = compact.length();
+        if (length < 5 || length > 7) {
+            return Optional.empty();
+        }
+        char[] chars = compact.toCharArray();
+        int outward = length - 3;
+        chars[0] = asLetter(chars[0]);
+        if (outward == 2) {
+            chars[1] = asDigit(chars[1]);
+        } else if (outward == 4) {
+            chars[1] = asLetter(chars[1]);
+            chars[2] = asDigit(chars[2]);
+        }
+        chars[outward] = asDigit(chars[outward]);
+        chars[outward + 1] = asLetter(chars[outward + 1]);
+        chars[outward + 2] = asLetter(chars[outward + 2]);
+        String fixed = new String(chars);
+        return POSTCODE_SHAPE.matcher(fixed).matches()
+            ? Optional.of(fixed.substring(0, outward) + " " + fixed.substring(outward)) : Optional.empty();
+    }
+
+    /**
+     * The postcode as {@link #postcode} puts it, or the text as it was read, with its spacing collapsed, when it is
+     * not the shape of a postcode.
+     */
+    public static String tidyPostcode(String text) {
+        return text == null ? "" : postcode(text).orElse(text.trim().replaceAll("\\s+", " "));
+    }
+
+    private static char asLetter(char c) {
+        return c == '0' ? 'O' : c;
+    }
+
+    private static char asDigit(char c) {
+        return c == 'O' ? '0' : c;
+    }
+
+    /**
+     * The address of one party from the address boxes of the form, as one line of the text of a field that reads the
+     * addresses of up to three parties: the number of the party's block, then the boxes made by {@link #addressBoxes}.
+     */
+    public static String partyAddressLine(int block, String boxedAddress) {
+        return block + "#" + boxedAddress;
+    }
+
+    /**
+     * The addresses read by {@link #partyAddressLine}, each against the number of its block.
+     */
+    public static Map<Integer, AddressUK> partyAddresses(String text) {
+        Map<Integer, AddressUK> addresses = new java.util.TreeMap<>();
+        if (isBlank(text)) {
+            return addresses;
+        }
+        for (String line : text.split("\\R")) {
+            Matcher matcher = PARTY_ADDRESS_LINE.matcher(line);
+            if (matcher.matches() && isBoxedAddress(matcher.group(2))) {
+                addresses.put(Integer.parseInt(matcher.group(1)), boxedAddress(matcher.group(2)));
+            }
+        }
+        return addresses;
+    }
+
+    /**
+     * Whether two addresses are the same place once spacing, case and punctuation are ignored: the same lines down to
+     * the town, and the same postcode. The county is left out, as it is often written on one and not the other.
+     */
+    public static boolean sameAddress(AddressUK first, AddressUK second) {
+        if (first == null || second == null) {
+            return false;
+        }
+        String firstPostcode = postcode(Objects.toString(first.getPostCode(), "")).orElse(
+            squash(first.getPostCode()));
+        String secondPostcode = postcode(Objects.toString(second.getPostCode(), "")).orElse(
+            squash(second.getPostCode()));
+        return !firstPostcode.isEmpty() && firstPostcode.equals(secondPostcode)
+            && lines(first).equals(lines(second));
+    }
+
+    private static String lines(AddressUK address) {
+        return squash(String.join("", Objects.toString(address.getAddressLine1(), ""),
+                                  Objects.toString(address.getAddressLine2(), ""),
+                                  Objects.toString(address.getAddressLine3(), ""),
+                                  Objects.toString(address.getPostTown(), "")));
+    }
+
+    private static String squash(String text) {
+        return text == null ? "" : text.toLowerCase(Locale.UK).replaceAll("[^a-z0-9]", "");
+    }
+
+    /**
+     * Whether text reads as one person's name: two to four words of letters, with no word that marks an organisation.
+     */
+    public static boolean looksLikePersonName(String text) {
+        if (isBlank(text) || isNotPerson(text)) {
+            return false;
+        }
+        String[] words = text.trim().split("\\s+");
+        return words.length >= 2 && words.length <= 4
+            && Arrays.stream(words).allMatch(word -> word.matches("[\\p{L}][\\p{L}'’.-]*"));
     }
 
     /**
@@ -167,7 +281,7 @@ public final class ScanValueParser {
             return false;
         }
         String postcode = boxes[ADDRESS_BOXES - 1].trim();
-        return !postcode.isEmpty() && !POSTCODE.matcher(postcode).matches();
+        return !postcode.isEmpty() && postcode(postcode).isEmpty();
     }
 
     private static String nullToEmpty(String value) {

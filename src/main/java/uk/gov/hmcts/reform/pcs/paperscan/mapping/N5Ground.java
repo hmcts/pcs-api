@@ -11,10 +11,10 @@ import java.util.Optional;
  */
 @Getter
 public enum N5Ground {
-    RENT_ARREARS("Rent arrears", "rent arrears (online issue available)"),
+    RENT_ARREARS("Rent arrears", "rent arrears (online issue available)", "rent arrears"),
     OTHER_BREACH_OF_TENANCY("Other breach of tenancy", "other breach of tenancy"),
-    FORFEITURE_OF_LEASE("Forfeiture of the lease", "forfeiture of the lease"),
-    MORTGAGE_ARREARS("Mortgage arrears", "mortgage arrears (online issue available)"),
+    FORFEITURE_OF_LEASE("Forfeiture of the lease", "forfeiture of the lease", "forfeiture"),
+    MORTGAGE_ARREARS("Mortgage arrears", "mortgage arrears (online issue available)", "mortgage arrears"),
     OTHER_BREACH_OF_MORTGAGE("Other breach of the mortgage", "other breach of the mortgage"),
     TRESPASS("Trespass", "trespass"),
     LANDLORD_OR_FAMILY_TO_MOVE_IN("Landlord or a family member wants to move in",

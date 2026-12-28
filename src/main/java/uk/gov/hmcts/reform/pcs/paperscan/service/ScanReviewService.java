@@ -5,6 +5,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.HelpWithFeesReference;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -27,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseNoteService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
@@ -37,12 +39,14 @@ import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimCaseNote;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGrounds;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Makes the case for a paper claim from the answers a caseworker confirmed, in the same tables a claim made through
@@ -53,6 +57,8 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class ScanReviewService {
+
+    private static final Pattern PHONE_SEPARATORS = Pattern.compile("[\\s\\-()]");
 
     private final PcsCaseService pcsCaseService;
     private final ClaimRepository claimRepository;
@@ -65,6 +71,7 @@ public class ScanReviewService {
     private final MoneyFormatter moneyFormatter;
     private final PaperScanService paperScanService;
     private final StatementOfTruthService statementOfTruthService;
+    private final CaseNoteService caseNoteService;
 
     @Transactional
     public void createClaim(long caseReference, PaperScanSnapshot scan, PCSCase reviewed) {
@@ -91,13 +98,14 @@ public class ScanReviewService {
         claimRepository.save(claim);
 
         PartyEntity claimant = claimantParty(pcsCaseEntity);
-        applyClaimant(claimant, answers.claimant());
+        applyClaimant(claimant, answers.claimant(), answers.contact());
+        applyContactDetails(claimant, answers.contact());
         claimant.setNameOverridden(YesOrNo.NO);
         claim.addParty(partyRepository.save(claimant), PartyRole.CLAIMANT);
         Optional.ofNullable(answers.additionalClaimants()).orElse(List.of()).forEach(additional -> {
             PartyEntity party = new PartyEntity();
             party.setRemoved(false);
-            applyClaimant(party, additional);
+            applyClaimant(party, additional, answers.contact());
             pcsCaseEntity.addParty(party);
             claim.addParty(partyRepository.save(party), PartyRole.CLAIMANT);
         });
@@ -120,6 +128,11 @@ public class ScanReviewService {
         pcsCaseEntity.addDocument(document);
         documentRepository.save(document);
         claim.addClaimDocuments(List.of(document));
+
+        List<String> notes = PaperClaimCaseNote.notes(answers);
+        if (!notes.isEmpty()) {
+            caseNoteService.addCaseNotes(pcsCaseEntity, notes);
+        }
 
         paperScanService.markCaseCreated(scan.id(), pcsCaseEntity);
     }
@@ -208,7 +221,17 @@ public class ScanReviewService {
         return grounds.stream().anyMatch(ClaimGroundEntity::getIsRentArrears) ? YesOrNo.YES : YesOrNo.NO;
     }
 
-    private static void applyClaimant(PartyEntity party, PaperClaimReviewRequest.Claimant claimant) {
+    /**
+     * The claimant as the online claim saves a claimant that a legal representative or a private landlord names: the
+     * address written for them is their registered address, and the address documents are sent to is the one given for
+     * documents, else their own.
+     */
+    private void applyClaimant(PartyEntity party, PaperClaimReviewRequest.Claimant claimant,
+                               PaperClaimReviewRequest.Contact contact) {
+        AddressUK own = claimant.address() == null ? null : claimant.address().toAddressUK();
+        boolean documentsElsewhere = contact != null && contact.address() != null && !contact.address().isBlank();
+        party.setRegisteredAddress(partyService.mapAddress(own));
+        party.setAddress(partyService.mapAddress(documentsElsewhere ? contact.address().toAddressUK() : own));
         party.setNameKnown(VerticalYesNo.YES);
         if (PaperClaimReviewRequest.Claimant.ORGANISATION.equals(claimant.type())) {
             party.setType(PartyType.ORGANISATION);
@@ -218,5 +241,16 @@ public class ScanReviewService {
             party.setFirstName(claimant.firstName());
             party.setLastName(claimant.lastName());
         }
+    }
+
+    private static void applyContactDetails(PartyEntity claimant, PaperClaimReviewRequest.Contact contact) {
+        if (contact == null) {
+            return;
+        }
+        claimant.setEmailAddress(StringUtils.trimToNull(contact.email()));
+        String phone = StringUtils.trimToNull(PHONE_SEPARATORS.matcher(StringUtils.defaultString(contact.phoneNumber()))
+                                                  .replaceAll(""));
+        claimant.setPhoneNumberProvided(VerticalYesNo.from(phone != null));
+        claimant.setPhoneNumber(phone);
     }
 }

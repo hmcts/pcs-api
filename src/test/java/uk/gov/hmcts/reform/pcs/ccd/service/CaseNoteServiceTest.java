@@ -201,4 +201,37 @@ class CaseNoteServiceTest {
         assertThat(persistedCaseEntity.getCaseNotes().getLast().getCreatedBy()).isEqualTo(newAuthor);
         assertThat(persistedCaseEntity.getCaseNotes().getLast().getCreatedOn()).isEqualTo(FIXED_INSTANT);
     }
+
+    @Test
+    void shouldAddEachNoteOfANewCaseWithTheNameOfTheCurrentUserCutToWhatTheTableHolds() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().name("N".repeat(60)).build());
+
+        // When
+        caseNoteService.addCaseNotes(pcsCaseEntity, List.of("First", "Second"));
+
+        // Then
+        assertThat(pcsCaseEntity.getCaseNotes()).extracting(CaseNoteEntity::getNote).containsExactly("First", "Second");
+        assertThat(pcsCaseEntity.getCaseNotes()).allSatisfy(note -> {
+            assertThat(note.getCreatedBy()).isEqualTo("N".repeat(50));
+            assertThat(note.getCreatedOn()).isEqualTo(FIXED_INSTANT);
+            assertThat(note.getPcsCase()).isSameAs(pcsCaseEntity);
+        });
+    }
+
+    @Test
+    void shouldNameTheAuthorOfNotesAddedToANewCaseWhenTheUserHasNoName() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().build());
+
+        // When
+        caseNoteService.addCaseNotes(pcsCaseEntity, List.of("Note"));
+
+        // Then
+        assertThat(pcsCaseEntity.getCaseNotes()).singleElement()
+            .extracting(CaseNoteEntity::getCreatedBy).isEqualTo("Caseworker");
+    }
 }

@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService.AnswersOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
@@ -342,6 +344,161 @@ class PaperClaimReviewServiceTest {
             .filter(PaperClaimReviewStart.GroundOption::preselected)
             .map(PaperClaimReviewStart.GroundOption::value)
             .toList();
+    }
+
+    @Test
+    void shouldSayAClaimCannotBeCreatedFromPaperWithItsReasonsWhenAMortgageClaimOrTrespassIsTicked() {
+        // Given
+        ExtractedField ticks = new ExtractedField(ScanField.POSSESSION_GROUNDS, "Grounds for possession",
+            "Mortgage arrears; Trespass; Rent arrears", 0.9, 5, FieldOutcome.EXTRACTED);
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(ticks)).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        JsonNode refusal = objectMapper.valueToTree(start).path("refusal");
+        assertThat(refusal.path("code").asText()).isEqualTo("CANNOT_CREATE_FROM_PAPER");
+        assertThat(refusal.path("message").asText())
+            .isEqualTo("This claim cannot be created from paper yet. Process it as you do now.");
+        assertThat(refusal.path("reasons")).extracting(JsonNode::asText).containsExactly(
+            "Mortgage arrears is ticked in section 3.1 of the N5.", "Trespass is ticked in section 3.1 of the N5.");
+        assertThat(start.fields()).isNotEmpty();
+    }
+
+    @Test
+    void shouldSendNoRefusalWhenOnlyGroundsTheServiceTakesAreTicked() {
+        // Given
+        ExtractedField ticks = new ExtractedField(ScanField.POSSESSION_GROUNDS, "Grounds for possession",
+            "Rent arrears; Other breach of tenancy", 0.9, 5, FieldOutcome.EXTRACTED);
+
+        // When
+        PaperClaimReviewStart start = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(ticks)).build());
+
+        // Then
+        assertThat(start.refusal()).isNull();
+        assertThat(objectMapper.valueToTree(start).has("refusal")).isFalse();
+    }
+
+    @Test
+    void shouldNotSaveAnswersOrCreateACaseForAClaimThatCannotBeCreatedFromPaper() {
+        // Given
+        ExtractedField ticks = new ExtractedField(ScanField.POSSESSION_GROUNDS, "Grounds for possession",
+            "Forfeiture of the lease", 0.9, 5, FieldOutcome.EXTRACTED);
+        PaperClaimReviewRequest answers = validRequest();
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).fields(List.of(ticks))
+            .answers(answers).build();
+        when(paperScanService.lockForCaseCreation(SCAN_ID)).thenReturn(Optional.of(scan));
+
+        // When / Then
+        assertThat(underTest.saveAnswers(scan, answers))
+            .containsExactly("This claim cannot be created from paper yet. Process it as you do now.");
+        assertThat(underTest.createCase(CASE_REFERENCE, SCAN_ID, USER_ID))
+            .containsExactly("This claim cannot be created from paper yet. Process it as you do now.");
+        verify(paperScanService, never()).saveAnswers(any(), any());
+        verify(scanReviewService, never()).createClaim(anyLong(), any(), any());
+    }
+
+    @Test
+    void shouldReadEachDefendantsAddressAsItWasWrittenAndSayItIsThePropertyOnlyWhenItIs() {
+        // Given
+        String property = ScanValueParser.addressBoxes("Flat 2, 17 Fictional Road", "Ardwick", "Manchester",
+                                                       "Greater Manchester", "M13 9PL");
+        String defendantTwo = ScanValueParser.addressBoxes("9 Sample Close", "Heaton Moor", "Stockport", "", "SK4 4AB");
+        List<ExtractedField> fields = List.of(
+            extractedText(ScanField.PROPERTY_ADDRESS, property),
+            extractedText(ScanField.DEFENDANT_NAMES, "Jasper\tMockridge\nLena\tTestbury\nIvan\tRoe"),
+            extractedText(ScanField.DEFENDANT_ADDRESS, ScanValueParser.partyAddressLine(1, property) + "\n"
+                + ScanValueParser.partyAddressLine(2, defendantTwo)));
+
+        // When
+        PaperClaimReviewStart start = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(fields).build());
+
+        // Then
+        assertThat(start.answers().defendants()).satisfiesExactly(
+            first -> {
+                assertThat(first.addressKnown()).isTrue();
+                assertThat(first.addressSameAsProperty()).isTrue();
+                assertThat(first.correspondenceAddress()).isNull();
+            },
+            second -> {
+                assertThat(second.addressKnown()).isTrue();
+                assertThat(second.addressSameAsProperty()).isFalse();
+                assertThat(second.correspondenceAddress()).isEqualTo(
+                    new PaperClaimReviewRequest.Address("9 Sample Close", "Heaton Moor", "", "Stockport", "",
+                                                        "SK4 4AB"));
+            },
+            third -> {
+                assertThat(third.addressKnown()).isNull();
+                assertThat(third.addressSameAsProperty()).isNull();
+            });
+    }
+
+    @Test
+    void shouldReadAnOrganisationNamedInTheFirstNameBoxAndGiveEachClaimantTheAddressWrittenForThem() {
+        // Given
+        List<ExtractedField> fields = List.of(
+            extractedText(ScanField.CLAIMANT_NAME, "Brightwater Example Housing Association Limited\t\nDev\tRaman"),
+            extractedText(ScanField.CLAIMANT_ADDRESS,
+                  ScanValueParser.partyAddressLine(1, ScanValueParser.addressBoxes(
+                      "Brightwater House", "100 Nominal Street", "London", "Greater London", "W5 2AB")) + "\n"
+                      + ScanValueParser.partyAddressLine(2, ScanValueParser.addressBoxes(
+                      "22 Mill Lane", "", "Leeds", "", "LS6 2QR"))));
+
+        // When
+        PaperClaimReviewStart start = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(fields).build());
+
+        // Then
+        assertThat(start.answers().claimant()).returns("ORGANISATION", Claimant::type)
+            .returns("Brightwater Example Housing Association Limited", Claimant::organisationName)
+            .returns("W5 2AB", claimant -> claimant.address().postCode());
+        assertThat(start.answers().additionalClaimants()).singleElement()
+            .returns("PERSON", Claimant::type).returns("Dev", Claimant::firstName)
+            .returns("LS6 2QR", claimant -> claimant.address().postCode());
+    }
+
+    @Test
+    void shouldPrefillTheDetailsForDocumentsAndTheAnswersOnlyThePaperFormsAsk() {
+        // Given
+        String address = ScanValueParser.addressBoxes("7th Floor, Fiction House", "22 Example Street", "London", "",
+                                                      "SE1 9GF");
+        List<ExtractedField> fields = List.of(
+            extractedText(ScanField.DOCUMENTS_CONTACT, "Address: " + address + "\nReference number: RL/BW/2291\n"
+                + "DX number: DX 700999\nEmail: rowena@example.com\nPhone number: 020 7946 0381"),
+            extractedText(ScanField.RESIDENTIAL_PROPERTY, "Does not include residential property"),
+            extractedText(ScanField.HUMAN_RIGHTS_ACT, "Yes"),
+            extractedText(ScanField.PERSONS_IN_POSSESSION, "Dorian Fakesmith and his partner"),
+            extractedText(ScanField.LEGAL_COSTS, "79.5"),
+            extractedText(ScanField.TOTAL_AMOUNT, "483.50"));
+
+        // When
+        PaperClaimReviewRequest answers = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(fields).build()).answers();
+
+        // Then
+        assertThat(answers.contact()).returns("rowena@example.com", PaperClaimReviewRequest.Contact::email)
+            .returns("020 7946 0381", PaperClaimReviewRequest.Contact::phoneNumber)
+            .returns("SE1 9GF", contact -> contact.address().postCode());
+        assertThat(answers.paperOnly()).isEqualTo(new PaperClaimReviewRequest.PaperOnly(
+            false, true, "Dorian Fakesmith and his partner", "79.50", "483.50", "RL/BW/2291", "DX 700999"));
+    }
+
+    @Test
+    void shouldPrefillNoDetailsForDocumentsAndNoPaperOnlyAnswersWhenNothingWasRead() {
+        // When
+        PaperClaimReviewRequest answers = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build()).answers();
+
+        // Then
+        assertThat(answers.contact()).isNull();
+        assertThat(answers.paperOnly()).isNull();
+    }
+
+    private static ExtractedField extractedText(ScanField field, String text) {
+        return new ExtractedField(field, null, text, 0.95, 1, FieldOutcome.EXTRACTED);
     }
 
     @Test

@@ -71,7 +71,36 @@ public enum ScanField {
         Source.of(Kind.FEE_ACCOUNT, N5)),
 
     STATEMENT_OF_TRUTH("statementOfTruth", "Statement of truth", ScanField::applyStatementOfTruth,
-        Source.of(Kind.STATEMENT_OF_TRUTH, N5));
+        Source.of(Kind.STATEMENT_OF_TRUTH, N5)),
+
+    CLAIMANT_ADDRESS("claimantAddress", "Claimant address(es)", ScanField::applyPartyAddresses,
+        Source.partyAddresses(N5, Role.CLAIMANT)),
+
+    DEFENDANT_ADDRESS("defendantAddress", "Defendant address(es)", ScanField::applyPartyAddresses,
+        Source.partyAddresses(N5, Role.DEFENDANT)),
+
+    DOCUMENTS_CONTACT("documentsContact", "Address and contact details for documents",
+        ScanField::applyDocumentsContact, Source.of(Kind.CONTACT, N5)),
+
+    TENANCY_TYPE("tenancyType", "Type of tenancy", ScanField::applyTenancyType,
+        Source.of(Kind.TENANCY_TYPE, N119)),
+
+    RESIDENTIAL_PROPERTY("residentialProperty", "Whether the claim includes residential property",
+        ScanField::applyText, Source.of(Kind.RESIDENTIAL, N5)),
+
+    HUMAN_RIGHTS_ACT("humanRightsAct", "Human Rights Act 1998 issues", ScanField::applyText,
+        Source.yesNo(N5, "human rights act")),
+
+    PERSONS_IN_POSSESSION("personsInPossession", "Persons in possession of the property", ScanField::applyText,
+        Source.freeText(N119, "2",
+                        "to the best of the claimants knowledge the following persons are in possession of the "
+                            + "property")),
+
+    LEGAL_COSTS("legalCosts", "Legal representative's costs", ScanField::applyMoney,
+        Source.money(N5, null, "legal representatives costs")),
+
+    TOTAL_AMOUNT("totalAmount", "Total amount", ScanField::applyMoney,
+        Source.money(N5, null, "total amount"));
 
     public enum Role {
         CLAIMANT, DEFENDANT
@@ -100,7 +129,7 @@ public enum ScanField {
 
     public enum Kind {
         VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION, TICKS, FEE_REASON, FEE_METHOD, FEE_ACCOUNT,
-        STATEMENT_OF_TRUTH
+        STATEMENT_OF_TRUTH, PARTY_ADDRESSES, CONTACT, TENANCY_TYPE, RESIDENTIAL, YES_NO, FREE_TEXT
     }
 
     /**
@@ -126,6 +155,18 @@ public enum ScanField {
 
         static Source parties(Form form, Role role) {
             return new Source(Kind.PARTIES, form, null, role, List.of());
+        }
+
+        static Source partyAddresses(Form form, Role role) {
+            return new Source(Kind.PARTY_ADDRESSES, form, null, role, List.of());
+        }
+
+        static Source yesNo(Form form, String heading) {
+            return new Source(Kind.YES_NO, form, null, null, List.of(heading));
+        }
+
+        static Source freeText(Form form, String section, String... headings) {
+            return new Source(Kind.FREE_TEXT, form, section, null, List.of(headings));
         }
 
         static Source selection(Form form, String section) {
@@ -205,6 +246,35 @@ public enum ScanField {
         return StatementOfTruthReading.read(text).isPresent();
     }
 
+    private static boolean applyPartyAddresses(PCSCase caseData, String text) {
+        return !ScanValueParser.partyAddresses(text).isEmpty();
+    }
+
+    private static boolean applyDocumentsContact(PCSCase caseData, String text) {
+        return DocumentsContactReading.read(text).isPresent();
+    }
+
+    private static boolean applyTenancyType(PCSCase caseData, String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        TenancyTypeReading.match(text).ifPresent(type -> {
+            TenancyLicenceDetails details = caseData.getTenancyLicenceDetails() != null
+                ? caseData.getTenancyLicenceDetails() : new TenancyLicenceDetails();
+            details.setTypeOfTenancyLicence(type);
+            caseData.setTenancyLicenceDetails(details);
+        });
+        return true;
+    }
+
+    private static boolean applyText(PCSCase caseData, String text) {
+        return text != null && !text.isBlank();
+    }
+
+    private static boolean applyMoney(PCSCase caseData, String text) {
+        return ScanValueParser.money(text).isPresent();
+    }
+
     private static boolean applyDefendantNames(PCSCase caseData, String text) {
         List<PersonName> names = ScanValueParser.partyNames(text);
         if (names.isEmpty()) {
@@ -228,8 +298,6 @@ public enum ScanField {
             .nameKnown(VerticalYesNo.YES)
             .firstName(name.firstName())
             .lastName(name.lastName())
-            .addressKnown(VerticalYesNo.YES)
-            .addressSameAsPossession(VerticalYesNo.YES)
             .build();
     }
 

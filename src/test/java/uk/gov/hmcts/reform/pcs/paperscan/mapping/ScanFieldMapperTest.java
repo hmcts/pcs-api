@@ -87,7 +87,7 @@ class ScanFieldMapperTest {
 
         // Then
         assertThat(field(fields, ScanField.PROPERTY_ADDRESS))
-            .returns("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB", ExtractedField::text)
+            .returns("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM21 9TB", ExtractedField::text)
             .returns(1, ExtractedField::pageNumber)
             .returns(FieldOutcome.LOW_CONFIDENCE, ExtractedField::outcome);
         assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Priya Raman and Dev Raman");
@@ -114,7 +114,7 @@ class ScanFieldMapperTest {
         assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Priya\tRaman\nDev\tRaman");
         assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Tomasz\tKowalski\nElena\tKowalska");
         assertThat(field(fields, ScanField.PROPERTY_ADDRESS))
-            .returns("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB", ExtractedField::text)
+            .returns("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM21 9TB", ExtractedField::text)
             .returns(9, ExtractedField::pageNumber);
         assertThat(field(fields, ScanField.TENANCY_START_DATE).pageNumber()).isEqualTo(10);
         assertThat(field(fields, ScanField.RENT_AMOUNT).text()).isEqualTo("£ 650.00");

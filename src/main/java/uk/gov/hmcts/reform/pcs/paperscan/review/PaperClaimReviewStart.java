@@ -14,7 +14,13 @@ public record PaperClaimReviewStart(
     Extraction extraction,
     List<Field> fields,
     PaperClaimReviewRequest answers,
-    Options options) {
+    Options options,
+    Refusal refusal) {
+
+    public PaperClaimReviewStart(String scanId, Scan scan, Extraction extraction, List<Field> fields,
+                                 PaperClaimReviewRequest answers, Options options) {
+        this(scanId, scan, extraction, fields, answers, options, null);
+    }
 
     public record Scan(String documentId, String fileName, List<Page> pages) {
     }
@@ -23,6 +29,13 @@ public record PaperClaimReviewStart(
     }
 
     public record Extraction(String status, String failureReason) {
+    }
+
+    /**
+     * Why the claim cannot be made from the scan. Present only then: a claim is made from the scan, and the review
+     * of it can go ahead, only when it is absent.
+     */
+    public record Refusal(String code, String message, List<String> reasons) {
     }
 
     public record Field(String key, String label, String formLabel, String text, Double confidence, String outcome,
