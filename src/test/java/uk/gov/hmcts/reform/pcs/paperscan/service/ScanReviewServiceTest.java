@@ -70,6 +70,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -570,12 +572,12 @@ class ScanReviewServiceTest {
     }
 
     @Test
-    void shouldSaveEachGroundWithTheReasonWrittenForItsNumberAsTheOnlineClaimKeepsAGroundsReason() {
+    void shouldSaveEachGroundWithTheReasonKeyedByItAsTheOnlineClaimKeepsAGroundsReason() {
         // Given
         PaperClaimReviewRequest base = answers(PERSON, null, "ASSURED_TENANCY", "GROUND_8", "GROUND_12");
         PaperClaimReviewRequest request = base.withParticulars(new Particulars(
-            List.of(new GroundReason(null, "The claimants rely on grounds 8 and 12."),
-                    new GroundReason("12", "Breach of clause 4."), new GroundReason("8", "Over two months.")),
+            List.of(new GroundReason("GROUND_12", "Breach of clause 4."),
+                    new GroundReason("GROUND_8", "Over two months.")),
             null, null, null, null, null, null, null));
 
         // When
@@ -586,6 +588,25 @@ class ScanReviewServiceTest {
             .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getReason)
             .containsExactlyInAnyOrder(tuple("GROUND_8", "Over two months."),
                                        tuple("GROUND_12", "Breach of clause 4."));
+    }
+
+    @Test
+    void shouldNotPutTheReasonsOfUnchosenGroundsOnTheOnlyChosenGroundWhenItsReasonIsEmptied() {
+        // Given
+        PaperClaimReviewRequest base = answers(PERSON, null, "ASSURED_TENANCY", "GROUND_8");
+        PaperClaimReviewRequest request = base.withParticulars(new Particulars(
+            List.of(new GroundReason("GROUND_8", " "), new GroundReason("GROUND_10", "Rent unpaid.")),
+            null, null, null, null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        assertThat(pcsCaseEntity.getMainClaim().getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getReason)
+            .containsExactly(tuple("GROUND_8", null));
+        verify(caseNoteService).addCaseNotes(eq(pcsCaseEntity), argThat(notes -> notes.stream().anyMatch(
+            note -> note.contains("reason for ground") && note.contains("which was not chosen: Rent unpaid."))));
     }
 
     @Test
@@ -744,8 +765,8 @@ class ScanReviewServiceTest {
     void shouldAddTheAnswersThatHaveNoOnlineFieldToTheCaseNotes() {
         // Given
         PaperClaimReviewRequest request = PaperScanFixtures.validAnswers().withParticulars(new Particulars(
-            List.of(new GroundReason(null, "The claimants rely on ground 8."),
-                    new GroundReason("8", "Over two months.")), null, null, null, null, null, null, null));
+            List.of(new GroundReason("GROUND_8", "Over two months.")), null, null, null, null, null, null, null,
+            List.of("The claimants rely on ground 8."), null));
 
         // When
         underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());

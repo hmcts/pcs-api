@@ -53,10 +53,10 @@ class PaperClaimCaseNoteTest {
     void shouldKeepTheReasonsThatAreForNoChosenGroundAndTheStepsToRecoverArrearsThatHaveNoTotalToGoWith() {
         // Given
         PaperClaimReviewRequest answers = withFees(PaperScanFixtures.validAnswers(), null).withParticulars(
-            new Particulars(List.of(new GroundReason(null, "The claimants rely on ground 8."),
-                                    new GroundReason("8", "Over two months."),
-                                    new GroundReason("14", "Noise.")),
-                            new Information(true, "Letters were sent."), null, null, null, null, null, null));
+            new Particulars(List.of(new GroundReason("GROUND_8", "Over two months."),
+                                    new GroundReason("GROUND_14", "Noise.")),
+                            new Information(true, "Letters were sent."), null, null, null, null, null, null,
+                            List.of("The claimants rely on ground 8."), null));
         PaperClaimReviewRequest withoutTotal = new PaperClaimReviewRequest(answers.propertyAddress(),
             answers.legislativeCountry(), answers.claimant(), null, answers.claimantType(), answers.defendants(),
             answers.tenancy(), answers.rent(), answers.dailyRate(), "", answers.grounds(), null, null, null, null,
@@ -69,8 +69,9 @@ class PaperClaimCaseNoteTest {
         assertThat(notes).singleElement().isEqualTo("""
             Paper claim: answers with no online field:
             N119 4.1, reason not for a ground: The claimants rely on ground 8.
-            N119 4.1, reason for ground 14, which was not chosen: Noise.
-            N119 5, Steps already taken to recover any arrears: Letters were sent.""".strip());
+            N119 4.1, reason for ground %s, which was not chosen: Noise.
+            N119 5, Steps already taken to recover any arrears: Letters were sent.""".strip().formatted(
+            PaperGroundReasons.labelOf(PaperGrounds.Family.ASSURED_PRIVATE_LANDLORD, "GROUND_14")));
     }
 
     @Test

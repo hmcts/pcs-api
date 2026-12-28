@@ -71,8 +71,11 @@ class PaperClaimReviewServiceParticularsTest {
 
         // Then
         Particulars particulars = start.answers().particulars();
-        assertThat(particulars.groundReasons()).extracting(GroundReason::ground)
-            .containsExactly(null, "14", "12", "10");
+        assertThat(particulars.groundReasons()).extracting(GroundReason::ground).containsExactlyInAnyOrder(
+            "BREACH_TENANCY_GROUND12", "NUISANCE_ANNOYANCE_GROUND14", "RENT_ARREARS_GROUND10");
+        assertThat(particulars.unassignedReasons()).containsExactly(
+            "The claimant relies on grounds 12, 14 and 10 of Schedule 2 to the Housing Act 1988.");
+        assertThat(particulars.namedGrounds()).containsExactly("14", "12", "10");
         assertThat(particulars.arrearsRecovery()).returns(true, Information::provided)
             .satisfies(recovery -> assertThat(recovery.details()).startsWith("Arrears letters were sent"));
         assertThat(particulars.notice()).returns(true, PaperClaimReviewRequest.Notice::served)
@@ -150,10 +153,69 @@ class PaperClaimReviewServiceParticularsTest {
 
         // Then
         Particulars particulars = start.answers().particulars();
-        assertThat(particulars.groundReasons()).containsExactly(new GroundReason("8", "Edited by the caseworker."));
+        assertThat(particulars.groundReasons()).containsExactly(
+            new GroundReason("GROUND_8", "Edited by the caseworker."));
         assertThat(particulars.arrearsRecovery()).isSameAs(emptied);
         assertThat(particulars.notice()).isNotNull();
         assertThat(particulars.defendantCircumstances().details()).startsWith("The first defendant works");
+    }
+
+    @Test
+    void shouldOfferTheGroundsTheReasonsNameAndKeepTheReasonsAsWrittenUntilTheClaimantTypeIsKnown()
+        throws IOException {
+        // When
+        PaperClaimReviewStart start = underTest.review(extracted("private-landlord-arrears", null));
+
+        // Then
+        Particulars particulars = start.answers().particulars();
+        assertThat(start.answers().claimantType()).isNull();
+        assertThat(particulars.namedGrounds()).containsExactly("8", "10", "11");
+        assertThat(particulars.groundReasons()).extracting(GroundReason::ground).containsExactly(null, "8", "10", "11");
+        String family = start.options().groundSetFor().get("ENGLAND.ASSURED_TENANCY.PRIVATE_LANDLORD");
+        assertThat(family).isEqualTo("ASSURED_PRIVATE_LANDLORD");
+        assertThat(start.options().groundSets().get(family))
+            .filteredOn(PaperClaimReviewStart.GroundOption::preselected)
+            .extracting(PaperClaimReviewStart.GroundOption::value)
+            .containsExactlyInAnyOrder("GROUND_8", "GROUND_10", "GROUND_11");
+        assertThat(start.fields()).filteredOn(field -> field.key().equals("POSSESSION_GROUNDS")).singleElement()
+            .returns("LOW_CONFIDENCE", PaperClaimReviewStart.Field::outcome);
+    }
+
+    @Test
+    void shouldChooseGrounds8And10And11ForAnAssuredTenancyWithAPrivateLandlord() throws IOException {
+        // Given
+        PaperClaimReviewRequest valid = PaperClaimReviewServiceTest.validRequest();
+        PaperClaimReviewRequest saved = new PaperClaimReviewRequest(
+            valid.propertyAddress(), valid.legislativeCountry(), valid.claimant(), null, "PRIVATE_LANDLORD",
+            valid.defendants(), valid.tenancy(), valid.rent(), valid.dailyRate(), valid.arrearsTotal(), null, null,
+            valid.fees(), valid.statementOfTruth(), null, null, null);
+
+        // When
+        PaperClaimReviewStart start = underTest.review(extracted("private-landlord-arrears", saved));
+
+        // Then
+        Particulars particulars = start.answers().particulars();
+        assertThat(particulars.groundReasons()).extracting(GroundReason::ground)
+            .containsExactlyInAnyOrder("GROUND_8", "GROUND_10", "GROUND_11");
+        assertThat(particulars.groundReasons()).extracting(GroundReason::reason).noneMatch(String::isBlank);
+        assertThat(particulars.unassignedReasons()).singleElement().asString()
+            .contains("rely on grounds 8, 10 and 11");
+        assertThat(start.fields()).filteredOn(field -> field.key().equals("POSSESSION_GROUNDS")).singleElement()
+            .returns("LOW_CONFIDENCE", PaperClaimReviewStart.Field::outcome);
+    }
+
+    @Test
+    void shouldNotChooseGroundsOrFlagThemWhenTheCaseworkerAlreadyChoseThem() throws IOException {
+        // Given
+        PaperClaimReviewRequest saved = PaperClaimReviewServiceTest.validRequest();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(extracted("private-landlord-arrears", saved));
+
+        // Then
+        assertThat(start.answers().grounds()).containsExactly("GROUND_8");
+        assertThat(start.fields()).filteredOn(field -> field.key().equals("POSSESSION_GROUNDS"))
+            .extracting(PaperClaimReviewStart.Field::outcome).doesNotContain("LOW_CONFIDENCE");
     }
 
     private PaperScanSnapshot extracted(String scan, PaperClaimReviewRequest answers) throws IOException {

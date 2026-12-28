@@ -3,22 +3,30 @@ package uk.gov.hmcts.reform.pcs.paperscan.mapping;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Splits what was written under question 4.1 of the N119 into the reasons for each ground. A ground's reason starts
- * with the words "Ground" and its number, as the form's guidance has the claimant write them. Writing before the
- * first ground is not for a ground, and a paragraph that follows a ground's is part of it. Text with no numbered
- * ground is not split.
+ * with the words "Ground" and its number, or its letter A to I for a Welsh estate management ground, as the form's
+ * guidance has the claimant write them. Writing before the first ground is not for a ground, and a paragraph that
+ * follows a ground's is part of it. Text with no numbered ground is not split.
  */
 public final class GroundReasonsReading {
 
     private static final Pattern PARAGRAPH_BREAK = Pattern.compile("\\R\\s*\\R");
     private static final Pattern NUMBERED_GROUND = Pattern.compile(
-        "(?is)^\\s*grounds?\\s+(\\d{1,2}[A-Za-z]{0,3})\\s*[:.\\-–—)]\\s*(.*)$");
+        "(?is)^\\s*grounds?\\s+(\\d{1,2}[A-Za-z]{0,3}|[A-I])\\s*[:.\\-–—)]\\s*(.*)$");
+
+    private static final String NUMBER = "\\d{1,2}[A-Za-z]{0,3}";
+    private static final Pattern RELY_ON = Pattern.compile(
+        "(?i)\\brel(?:y|ies)\\s+(?:up)?on\\s+grounds?\\s+(" + NUMBER + "(?:\\s*(?:,|and|&)\\s*" + NUMBER + ")*)");
+    private static final Pattern LIST_SEPARATOR = Pattern.compile("(?i)\\s*(?:,|\\band\\b|&)\\s*");
 
     /**
      * A reason and the number of the ground it is for, as written, or a null number for writing that is not for
@@ -57,6 +65,27 @@ public final class GroundReasonsReading {
             entries.add(new Entry(numbers.get(i), reasons.get(i).toString()));
         }
         return entries;
+    }
+
+    /**
+     * The numbers or letters of the grounds the text names: the ones that start a paragraph with "Ground" and the
+     * ones in a "rely on grounds 8, 10 and 11" sentence, in the order they are first written.
+     */
+    public static List<String> named(String text) {
+        if (StringUtils.isBlank(text)) {
+            return List.of();
+        }
+        Set<String> named = new LinkedHashSet<>();
+        split(text).stream().map(Entry::ground).filter(Objects::nonNull).forEach(named::add);
+        Matcher sentence = RELY_ON.matcher(text);
+        while (sentence.find()) {
+            for (String number : LIST_SEPARATOR.split(sentence.group(1).strip())) {
+                if (!number.isBlank()) {
+                    named.add(number.strip().toUpperCase(Locale.UK));
+                }
+            }
+        }
+        return List.copyOf(named);
     }
 
     /**

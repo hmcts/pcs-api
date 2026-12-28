@@ -44,4 +44,27 @@ class GroundReasonsReadingTest {
         assertThat(GroundReasonsReading.isSplit("Ground 8: arrears.")).isTrue();
         assertThat(GroundReasonsReading.split(" ")).isEmpty();
     }
+
+    @Test
+    void shouldSplitOnTheLetterOfAWalesEstateManagementGround() {
+        // When
+        var entries = GroundReasonsReading.split("Ground A: the building is to be rebuilt.\n\nGround i - other.");
+
+        // Then
+        assertThat(entries).containsExactly(new Entry("A", "the building is to be rebuilt."),
+                                            new Entry("I", "other."));
+    }
+
+    @Test
+    void shouldNameTheGroundsByParagraphAndByASentenceThatListsThem() {
+        assertThat(GroundReasonsReading.named("""
+            The claimants rely on grounds 8, 10 and 11 of Schedule 2 to the Housing Act 1988.
+
+            Ground 8: arrears.
+
+            Ground 14A: noise.""")).containsExactly("8", "14A", "10", "11");
+        assertThat(GroundReasonsReading.named("The claimant relies on ground 12 and 14.")).containsExactly("12", "14");
+        assertThat(GroundReasonsReading.named("The defendants owe rent.")).isEmpty();
+        assertThat(GroundReasonsReading.named(" ")).isEmpty();
+    }
 }

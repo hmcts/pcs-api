@@ -162,7 +162,7 @@ class PaperScansAgainstExpectedTest {
             particulars = new PaperClaimReviewRequest.Particulars(null, null, null, null, null, null, null, null);
         }
         checks.add(textCheck(scan, "72 reasons for possession", expected.path(wales ? "N119W-4e" : "72"),
-                             reasons(particulars.groundReasons())));
+                             reasons(answers, particulars)));
         checks.add(textCheck(scan, "73 steps to recover the arrears", expected.path(wales ? "N119W-5" : "73"),
                              details(particulars.arrearsRecovery())));
         checks.add(textCheck(scan, "77 defendant's circumstances", expected.path(wales ? "N119W-8" : "77"),
@@ -172,8 +172,7 @@ class PaperScansAgainstExpectedTest {
         checks.add(check(scan, "72 reasons are split by ground", String.valueOf(!wales
                              && text(expected.path("72"), "value") != null
                              && text(expected.path("72"), "value").contains("\nGround ")),
-                         String.valueOf(particulars.groundReasons() != null && particulars.groundReasons().stream()
-                             .anyMatch(reason -> reason.ground() != null))));
+                         String.valueOf(particulars.namedGrounds() != null && !particulars.namedGrounds().isEmpty())));
         notice(scan, expected, particulars.notice(), wales, checks);
         if (!wales) {
             underlessee(scan, expected, particulars.underlesseeOrMortgagee(), checks);
@@ -344,11 +343,23 @@ class PaperScansAgainstExpectedTest {
         };
     }
 
-    private static String reasons(List<PaperClaimReviewRequest.GroundReason> reasons) {
-        return reasons == null ? null : reasons.stream()
-            .map(reason -> reason.ground() == null ? reason.reason() : "Ground %s: %s".formatted(reason.ground(),
-                                                                                              reason.reason()))
-            .collect(java.util.stream.Collectors.joining("\n\n"));
+    private static String reasons(PaperClaimReviewRequest answers, PaperClaimReviewRequest.Particulars particulars) {
+        if (particulars.groundReasons() == null && particulars.unassignedReasons() == null) {
+            return null;
+        }
+        java.util.Optional<PaperGrounds.Family> family = PaperGroundReasons.family(answers);
+        List<String> paragraphs = new ArrayList<>();
+        for (PaperClaimReviewRequest.GroundReason reason : particulars.groundReasons() == null
+            ? List.<PaperClaimReviewRequest.GroundReason>of() : particulars.groundReasons()) {
+            String number = family.flatMap(found -> PaperGrounds.grounds(found).stream()
+                    .filter(ground -> ground.value().equals(reason.ground())).findFirst())
+                .flatMap(PaperGroundReasons::number).orElse(family.isEmpty() ? reason.ground() : null);
+            paragraphs.add(number == null ? reason.reason() : "Ground %s: %s".formatted(number, reason.reason()));
+        }
+        paragraphs.addAll(particulars.unassignedReasons() == null ? List.of() : particulars.unassignedReasons());
+        return paragraphs.stream().sorted(java.util.Comparator.comparing(
+            (String paragraph) -> paragraph.startsWith("Ground ") ? 1 : 0)).collect(
+                java.util.stream.Collectors.joining("\n\n"));
     }
 
     private static String details(PaperClaimReviewRequest.Information information) {

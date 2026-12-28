@@ -61,13 +61,13 @@ class PaperClaimReviewValidatorParticularsTest {
     void shouldAcceptAClaimWithNoParticularsAndOneWithEveryParticularAnswered() {
         assertThat(underTest.validate(PaperClaimReviewServiceTest.validRequest())).isEmpty();
         assertThat(underTest.validate(with(new Particulars(
-            List.of(new GroundReason(null, "The claimants rely on ground 8."),
-                    new GroundReason("8", "The arrears were over two months.")),
+            List.of(new GroundReason("GROUND_8", "The arrears were over two months.")),
             new Information(true, "Letters were sent."), new Notice(true, "NOTICE_SEEKING_POSSESSION", null,
                                                                    "FIRST_CLASS_POST", "2026-09-03"),
             new Information(true, "He works part time."), new Information(false, null),
             new Underlessee(true, true, "Halifax", true, ADDRESS),
-            null, new Arrears("2026-12-01", "4075.00", null))))).isEmpty();
+            null, new Arrears("2026-12-01", "4075.00", null), List.of("The claimants rely on ground 8."),
+            List.of("8"))))).isEmpty();
     }
 
     @Test
@@ -77,21 +77,81 @@ class PaperClaimReviewValidatorParticularsTest {
 
         // When / Then
         assertThat(underTest.validate(with(particulars().withGroundReasons(
-            List.of(new GroundReason("8", longReason))))))
+            List.of(new GroundReason("GROUND_8", longReason))))))
             .containsExactly(
                 "The reason for the ground Serious rent arrears (ground 8) must be 500 characters or fewer.");
     }
 
     @Test
-    void shouldCheckTheReasonsThatGoToTheFirstGroundWhenNoneIsForAChosenGround() {
+    void shouldCheckEachReasonAgainstTheLimitAndNotTheirTotal() {
         // Given
-        List<GroundReason> reasons = List.of(new GroundReason(null, "a".repeat(300)),
-                                             new GroundReason("14", "b".repeat(300)));
+        List<GroundReason> reasons = List.of(new GroundReason("GROUND_8", "a".repeat(300)),
+                                             new GroundReason("GROUND_10", "b".repeat(300)));
 
         // When / Then
-        assertThat(underTest.validate(with(particulars().withGroundReasons(reasons))))
-            .containsExactly(
-                "The reason for the ground Serious rent arrears (ground 8) must be 500 characters or fewer.");
+        assertThat(underTest.validate(withGrounds(List.of("GROUND_8", "GROUND_10"),
+                                                  particulars().withGroundReasons(reasons)))).isEmpty();
+    }
+
+    @Test
+    void shouldCheckTheReasonsOfTwoGroundsTheOnlineClaimKeepsAsOneTogether() {
+        // Given
+        PaperClaimReviewRequest valid = PaperClaimReviewServiceTest.validRequest();
+        List<GroundReason> reasons = List.of(new GroundReason("SECURE_RENT_ARREARS", "a".repeat(300)),
+                                             new GroundReason("SECURE_BREACH_OF_TENANCY", "b".repeat(300)));
+        PaperClaimReviewRequest secure = new PaperClaimReviewRequest(
+            valid.propertyAddress(), valid.legislativeCountry(), valid.claimant(), null, "PROVIDER_OF_SOCIAL_HOUSING",
+            valid.defendants(), new PaperClaimReviewRequest.Tenancy("SECURE_TENANCY", null, null, null, "2019-03-01"),
+            valid.rent(), valid.dailyRate(), valid.arrearsTotal(),
+            List.of("SECURE_RENT_ARREARS", "SECURE_BREACH_OF_TENANCY"), null, valid.fees(), valid.statementOfTruth(),
+            null, null, particulars().withGroundReasons(reasons));
+
+        // When / Then
+        assertThat(underTest.validate(secure)).containsExactly(
+            "The reasons for the grounds Rent arrears (ground 1) and Breach of the tenancy (ground 1) together must "
+                + "be 500 characters or fewer.");
+    }
+
+    @Test
+    void shouldRefuseAReasonForAGroundThatIsNotChosenOrForNoGround() {
+        // Given
+        List<GroundReason> reasons = List.of(new GroundReason("GROUND_14", "Noise."),
+                                             new GroundReason(null, "Everything."));
+
+        // When / Then
+        assertThat(underTest.validate(with(particulars().withGroundReasons(reasons)))).containsExactly(
+            "A reason was given for the ground " + PaperGroundReasons.labelOf(
+                PaperGrounds.Family.ASSURED_PRIVATE_LANDLORD, "GROUND_14")
+                + ", which is not one of the grounds chosen. Choose the ground or remove its reason.",
+            "A reason was given without a ground. Choose the ground it is for or remove it.");
+    }
+
+    @Test
+    void shouldAcceptAReasonOfTheLimitWithLineBreaksCountedAsOneCharacterEach() {
+        // Given
+        String atTheLimit = "x".repeat(250) + "\r\n" + "x".repeat(249);
+        String overTheLimit = atTheLimit + "x";
+
+        // When / Then
+        assertThat(atTheLimit.length()).isEqualTo(501);
+        assertThat(underTest.validate(with(particulars().withGroundReasons(
+            List.of(new GroundReason("GROUND_8", atTheLimit)))))).isEmpty();
+        assertThat(underTest.validate(with(particulars().withGroundReasons(
+            List.of(new GroundReason("GROUND_8", overTheLimit)))))).hasSize(1);
+    }
+
+    @Test
+    void shouldCountALineBreakAsOneCharacterInEveryFreeTextField() {
+        // Given
+        String atTheLimit = "x".repeat(474) + "\r\n" + "x".repeat(25);
+
+        // When / Then
+        assertThat(underTest.validate(with(particulars().withArrearsRecovery(new Information(true, atTheLimit)))))
+            .isEmpty();
+        assertThat(underTest.validate(with(particulars().withArrearsRecovery(
+            new Information(true, atTheLimit + "x"))))).hasSize(1);
+        assertThat(underTest.validate(with(particulars().withClaimantCircumstances(
+            new Information(true, "x".repeat(474) + "\r\n".repeat(475)))))).isEmpty();
     }
 
     @Test
@@ -194,6 +254,15 @@ class PaperClaimReviewValidatorParticularsTest {
 
     private static PaperClaimReviewRequest with(Particulars particulars) {
         return PaperClaimReviewServiceTest.validRequest().withParticulars(particulars);
+    }
+
+    private static PaperClaimReviewRequest withGrounds(List<String> grounds, Particulars particulars) {
+        PaperClaimReviewRequest valid = PaperClaimReviewServiceTest.validRequest();
+        return new PaperClaimReviewRequest(
+            valid.propertyAddress(), valid.legislativeCountry(), valid.claimant(), valid.additionalClaimants(),
+            valid.claimantType(), valid.defendants(), valid.tenancy(), valid.rent(), valid.dailyRate(),
+            valid.arrearsTotal(), grounds, valid.otherGroundDescription(), valid.fees(), valid.statementOfTruth(),
+            valid.contact(), valid.paperOnly(), particulars);
     }
 
     private static Particulars particulars() {

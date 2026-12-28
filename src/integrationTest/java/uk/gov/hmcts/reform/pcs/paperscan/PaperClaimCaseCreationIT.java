@@ -352,15 +352,15 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         PaperClaimReviewRequest request = answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON, null, "GROUND_8",
                                                   "GROUND_11")
             .withParticulars(new Particulars(
-                List.of(new GroundReason(null, "The claimants rely on grounds 8 and 11."),
-                        new GroundReason("8", "Over two months of rent was unpaid."),
-                        new GroundReason("11", "The defendants persistently delay.")),
+                List.of(new GroundReason("GROUND_8", "Over two months of rent was unpaid."),
+                        new GroundReason("GROUND_11", "The defendants persistently delay.")),
                 new Information(true, "Letters were sent on 10 April and 12 May 2026."),
                 new Notice(true, "NOTICE_SEEKING_POSSESSION", null, "FIRST_CLASS_POST", "2026-09-03"),
                 new Information(true, "He works part time."), new Information(false, null),
                 new Underlessee(true, true, "Halifax Building Society", true, bank), null,
                 new Arrears("2026-12-01", "4075.00", new ArrearsSchedule(19, "2026-01-01", "2026-12-01", "10500.00",
-                                                                        "4000.00", "6500.00", 18))));
+                                                                        "4000.00", "6500.00", 18)),
+                List.of("The claimants rely on grounds 8 and 11."), null));
         UUID scanId = savedScan(request);
 
         // When
@@ -427,7 +427,7 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
 
     @Test
     @DisplayName("saves a demotion of the tenancy of a social landlord's claim as the online claim does, and keeps "
-        + "all the reasons on the first ground when none is for a chosen ground")
+        + "all the reasons, saved by number, on the first ground when none is for a chosen ground")
     void shouldSaveTheDemotionOfASocialLandlordsClaim() {
         // Given
         PaperClaimReviewRequest request = answers("ASSURED_TENANCY", "PROVIDER_OF_SOCIAL_HOUSING", PERSON, null,
@@ -463,6 +463,94 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         assertThat(jdbcTemplate.queryForObject(
             "SELECT count(*) FROM case_note n JOIN pcs_case p ON p.id = n.case_id WHERE p.case_reference = ? "
                 + "AND n.note LIKE '%demotion%'", Integer.class, CASE_REFERENCE + 61)).isZero();
+    }
+
+    @Test
+    @DisplayName("keeps the reason of each of two chosen grounds that share a number, and only its own, on the one "
+        + "ground the online claim saves them as")
+    void shouldSaveTheReasonOfEachOfTwoGroundsThatShareANumber() {
+        // Given
+        PaperClaimReviewRequest request = answers("SECURE_TENANCY", "PROVIDER_OF_SOCIAL_HOUSING", PERSON, null,
+                                                  "SECURE_RENT_ARREARS", "SECURE_BREACH_OF_TENANCY")
+            .withParticulars(new Particulars(
+                List.of(new GroundReason("SECURE_RENT_ARREARS", "Rent of 650 pounds a month is unpaid."),
+                        new GroundReason("SECURE_BREACH_OF_TENANCY", "A dog was kept against clause 7.")),
+                null, null, null, null, null, null, null));
+        UUID scanId = savedScan(request);
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 63, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.reason FROM claim_ground g JOIN claim c ON c.id = g.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", String.class,
+            CASE_REFERENCE + 63))
+            .containsExactly("Rent of 650 pounds a month is unpaid.\n\nA dog was kept against clause 7.");
+    }
+
+    @Test
+    @DisplayName("keeps the reasons that are for no chosen ground in the case note and not on the only chosen "
+        + "ground, when its reason is emptied")
+    void shouldKeepTheLeftoverReasonsInTheCaseNoteWhenTheOnlyGroundsReasonIsEmptied() {
+        // Given
+        PaperClaimReviewRequest request = answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON, null, "GROUND_8")
+            .withParticulars(new Particulars(
+                List.of(new GroundReason("GROUND_8", " ")),
+                null, null, null, null, null, null, null,
+                List.of("The claimants rely on grounds 8 and 10.", "Ground 10: Rent was unpaid when the notice was "
+                    + "served."), null));
+        UUID scanId = savedScan(request);
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 64, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.code || ':' || coalesce(g.reason, '') FROM claim_ground g JOIN claim c ON c.id = g.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", String.class,
+            CASE_REFERENCE + 64)).containsExactly("GROUND_8:");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT n.note FROM case_note n JOIN pcs_case p ON p.id = n.case_id WHERE p.case_reference = ?",
+            String.class, CASE_REFERENCE + 64))
+            .contains("N119 4.1, reason not for a ground: The claimants rely on grounds 8 and 10.")
+            .contains("N119 4.1, reason not for a ground: Ground 10: Rent was unpaid when the notice was served.");
+    }
+
+    @Test
+    @DisplayName("saves the reason for a Wales estate management ground, which has a letter and no number")
+    void shouldSaveTheReasonOfAWalesEstateManagementGround() {
+        // Given
+        PaperClaimReviewRequest base = answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON, null,
+                                               "BUILDING_WORKS");
+        PaperClaimReviewRequest request = new PaperClaimReviewRequest(
+            new Address("1 Cardiff Road", "", "", "Cardiff", "", "CF99 1ZZ"), "WALES", base.claimant(), null,
+            "PRIVATE_LANDLORD", base.defendants(), new Tenancy(null, null, "STANDARD_CONTRACT", null, "2023-09-01"),
+            base.rent(), base.dailyRate(), base.arrearsTotal(), List.of("BUILDING_WORKS"), null, CARD,
+            CLAIMANT_STATEMENT, null, null,
+            new Particulars(List.of(new GroundReason("BUILDING_WORKS", "The block is being rebuilt.")), null, null,
+                            null, null, null, null, null));
+        UUID scanId = savedScan(request);
+        jdbcTemplate.update("INSERT INTO postcode_court_mapping (postcode, epims_id, legislative_country, "
+                                + "effective_from, effective_to, audit) VALUES ('CF991ZZ', 20262, 'Wales', "
+                                + "'2025-01-01', NULL, '{}'::jsonb)");
+
+        // When
+        List<String> errors;
+        try {
+            errors = reviewService.createCase(CASE_REFERENCE + 65, scanId, USER_ID);
+        } finally {
+            jdbcTemplate.update("DELETE FROM postcode_court_mapping WHERE postcode = 'CF991ZZ'");
+        }
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.code || ':' || coalesce(g.reason, '') FROM claim_ground g JOIN claim c ON c.id = g.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ? AND g.code = 'BUILDING_WORKS'",
+            String.class, CASE_REFERENCE + 65)).containsExactly("BUILDING_WORKS:The block is being rebuilt.");
     }
 
     @Test

@@ -53,7 +53,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -130,12 +132,12 @@ public class PaperClaimReviewValidator {
     }
 
     /**
-     * The reasons each chosen ground ends up with are no longer than the online claim's reason for a ground.
+     * Each reason is for one of the chosen grounds, and none is longer than the online claim's reason for a ground.
      */
     private static void groundReasons(PaperClaimReviewRequest request, LegislativeCountry country,
                                       List<String> errors) {
-        List<GroundReason> reasons = request.particulars().groundReasons();
-        if (reasons == null || reasons.isEmpty()) {
+        List<GroundReason> reasons = PaperGroundReasons.written(request.particulars().groundReasons());
+        if (reasons.isEmpty()) {
             return;
         }
         Tenancy tenancy = request.tenancy();
@@ -146,13 +148,49 @@ public class PaperClaimReviewValidator {
         if (family.isEmpty() || request.grounds() == null) {
             return;
         }
-        PaperGroundReasons.resolve(family.get(), request.grounds(), reasons).byGround().forEach((ground, reason) -> {
-            if (reason.length() > PaperGroundReasons.MAX_REASON) {
-                String label = PaperGrounds.grounds(family.get()).stream()
-                    .filter(offered -> offered.value().equals(ground)).findFirst()
-                    .map(PaperGrounds.Ground::label).orElse(ground);
+        List<String> chosen = PaperGrounds.chosen(family.get(), request.grounds()).stream()
+            .map(PaperGrounds.Ground::value).toList();
+        for (GroundReason reason : reasons) {
+            String ground = StringUtils.trimToEmpty(reason.ground());
+            if (!chosen.contains(ground)) {
+                errors.add(ground.isEmpty()
+                               ? "A reason was given without a ground. Choose the ground it is for or remove it."
+                               : "A reason was given for the ground %s, which is not one of the grounds chosen. "
+                                   .formatted(PaperGroundReasons.labelOf(family.get(), ground))
+                                   + "Choose the ground or remove its reason.");
+            }
+        }
+        Map<String, String> byGround = PaperGroundReasons.resolve(family.get(), request.grounds(), reasons, null)
+            .byGround();
+        byGround.forEach((ground, reason) -> {
+            if (length(reason) > PaperGroundReasons.MAX_REASON) {
                 errors.add("The reason for the ground %s must be %d characters or fewer."
-                               .formatted(label, PaperGroundReasons.MAX_REASON));
+                               .formatted(PaperGroundReasons.labelOf(family.get(), ground),
+                                          PaperGroundReasons.MAX_REASON));
+            }
+        });
+        sharedRows(family.get(), request.grounds(), byGround, errors);
+    }
+
+    /**
+     * Grounds the online claim keeps as one, as the rent arrears and the breach of a secure tenancy, keep the reasons
+     * of both in the one reason it has room for.
+     */
+    private static void sharedRows(PaperGrounds.Family family, List<String> grounds, Map<String, String> byGround,
+                                   List<String> errors) {
+        Map<String, List<PaperGrounds.Ground>> rows = new LinkedHashMap<>();
+        PaperGrounds.chosen(family, grounds).stream().filter(ground -> byGround.containsKey(ground.value()))
+            .forEach(ground -> rows.computeIfAbsent(ground.category() + ground.code(), key -> new ArrayList<>())
+                .add(ground));
+        rows.values().stream().filter(row -> row.size() > 1).forEach(row -> {
+            String together = row.stream().map(ground -> byGround.get(ground.value()))
+                .collect(Collectors.joining("\n\n"));
+            if (length(together) > PaperGroundReasons.MAX_REASON
+                && row.stream().allMatch(ground -> length(byGround.get(ground.value()))
+                    <= PaperGroundReasons.MAX_REASON)) {
+                errors.add("The reasons for the grounds %s together must be %d characters or fewer."
+                               .formatted(row.stream().map(PaperGrounds.Ground::label)
+                                              .collect(Collectors.joining(" and ")), PaperGroundReasons.MAX_REASON));
             }
         });
     }
@@ -166,7 +204,7 @@ public class PaperClaimReviewValidator {
             errors.add("Say whether %s.".formatted(question));
         } else if (information.provided() && StringUtils.isBlank(information.details())) {
             errors.add("Give details of %s.".formatted(subject));
-        } else if (information.provided() && information.details().length() > limit) {
+        } else if (information.provided() && length(information.details()) > limit) {
             errors.add("The details of %s must be %d characters or fewer.".formatted(subject, limit));
         }
     }
@@ -188,7 +226,7 @@ public class PaperClaimReviewValidator {
         } else if (type == NoticeType.OTHER) {
             if (StringUtils.isBlank(notice.otherTypeDetails())) {
                 errors.add("Give details of the type of notice that was served.");
-            } else if (notice.otherTypeDetails().length() > NOTICE_TYPE_DETAILS_MAX_LENGTH) {
+            } else if (length(notice.otherTypeDetails()) > NOTICE_TYPE_DETAILS_MAX_LENGTH) {
                 errors.add("The details of the type of notice that was served must be %d characters or fewer."
                                .formatted(NOTICE_TYPE_DETAILS_MAX_LENGTH));
             }
@@ -222,7 +260,7 @@ public class PaperClaimReviewValidator {
             errors.add("Say whether you know the name of the underlessee or mortgagee.");
         } else if (underlessee.nameKnown() && StringUtils.isBlank(underlessee.name())) {
             errors.add("Enter the name of the underlessee or mortgagee.");
-        } else if (underlessee.nameKnown() && underlessee.name().length() > ClaimFieldLimits.NAME) {
+        } else if (underlessee.nameKnown() && length(underlessee.name()) > ClaimFieldLimits.NAME) {
             errors.add("The name of the underlessee or mortgagee must be %d characters or fewer."
                            .formatted(ClaimFieldLimits.NAME));
         }
@@ -254,7 +292,7 @@ public class PaperClaimReviewValidator {
             } else if (alternatives.expressTermsServed()) {
                 if (StringUtils.isBlank(alternatives.expressTermsDetails())) {
                     errors.add("Give details of the terms of the demoted tenancy.");
-                } else if (alternatives.expressTermsDetails().length() > ClaimFieldLimits.LONG_TEXT) {
+                } else if (length(alternatives.expressTermsDetails()) > ClaimFieldLimits.LONG_TEXT) {
                     errors.add("The details of the terms of the demoted tenancy must be %d characters or fewer."
                                    .formatted(ClaimFieldLimits.LONG_TEXT));
                 }
@@ -272,7 +310,7 @@ public class PaperClaimReviewValidator {
     private static void reason(String reason, String subject, List<String> errors) {
         if (StringUtils.isBlank(reason)) {
             errors.add("Give the reason for %s.".formatted(subject));
-        } else if (reason.length() > ClaimFieldLimits.SHORT_TEXT) {
+        } else if (length(reason) > ClaimFieldLimits.SHORT_TEXT) {
             errors.add("The reason for %s must be %d characters or fewer.".formatted(subject,
                                                                                     ClaimFieldLimits.SHORT_TEXT));
         }
@@ -397,13 +435,13 @@ public class PaperClaimReviewValidator {
             errors.add("Enter the postcode of %s.".formatted(subject));
         } else if (!AddressRules.isValidPostcode(address.postCode())) {
             errors.add("Enter a valid postcode for %s.".formatted(subject));
-        } else if (address.postCode().length() > ClaimFieldLimits.POSTCODE) {
+        } else if (length(address.postCode()) > ClaimFieldLimits.POSTCODE) {
             errors.add("The postcode of %s must be %d characters or fewer.".formatted(subject,
                                                                                     ClaimFieldLimits.POSTCODE));
         }
         if (Stream.of(address.addressLine1(), address.addressLine2(), address.addressLine3(), address.postTown(),
                       address.county())
-            .anyMatch(line -> line != null && line.length() > ClaimFieldLimits.ADDRESS_LINE)) {
+            .anyMatch(line -> line != null && length(line) > ClaimFieldLimits.ADDRESS_LINE)) {
             errors.add("Each line of %s must be %d characters or fewer.".formatted(subject,
                                                                                  ClaimFieldLimits.ADDRESS_LINE));
         }
@@ -417,7 +455,7 @@ public class PaperClaimReviewValidator {
             address(contact.address(), "the address for documents", errors);
         }
         if (StringUtils.isNotBlank(contact.email())) {
-            if (contact.email().length() > ClaimFieldLimits.EMAIL) {
+            if (length(contact.email()) > ClaimFieldLimits.EMAIL) {
                 errors.add("The email address must be %d characters or fewer.".formatted(ClaimFieldLimits.EMAIL));
             } else if (!EMAIL.matcher(contact.email().trim()).matches()) {
                 errors.add("Enter the email address in the format name@example.com.");
@@ -434,7 +472,7 @@ public class PaperClaimReviewValidator {
             return;
         }
         if (paperOnly.personsInPossession() != null
-            && paperOnly.personsInPossession().length() > ClaimFieldLimits.MEDIUM_TEXT) {
+            && length(paperOnly.personsInPossession()) > ClaimFieldLimits.MEDIUM_TEXT) {
             errors.add("The persons in possession of the property must be %d characters or fewer."
                            .formatted(ClaimFieldLimits.MEDIUM_TEXT));
         }
@@ -445,10 +483,10 @@ public class PaperClaimReviewValidator {
         if (StringUtils.isNotBlank(paperOnly.totalAmount()) && !isAmount(paperOnly.totalAmount())) {
             errors.add("Enter the total amount as an amount in pounds, for example 483.50.");
         }
-        if (paperOnly.reference() != null && paperOnly.reference().length() > ClaimFieldLimits.SHORT_TEXT) {
+        if (paperOnly.reference() != null && length(paperOnly.reference()) > ClaimFieldLimits.SHORT_TEXT) {
             errors.add("The reference number must be %d characters or fewer.".formatted(ClaimFieldLimits.SHORT_TEXT));
         }
-        if (paperOnly.dxNumber() != null && paperOnly.dxNumber().length() > ClaimFieldLimits.SHORT_TEXT) {
+        if (paperOnly.dxNumber() != null && length(paperOnly.dxNumber()) > ClaimFieldLimits.SHORT_TEXT) {
             errors.add("The DX number must be %d characters or fewer.".formatted(ClaimFieldLimits.SHORT_TEXT));
         }
     }
@@ -458,15 +496,15 @@ public class PaperClaimReviewValidator {
         if (Claimant.PERSON.equals(type)) {
             if (StringUtils.isBlank(claimant.firstName()) || StringUtils.isBlank(claimant.lastName())) {
                 errors.add("Enter the first and last name of %s.".formatted(who));
-            } else if (claimant.firstName().length() > ClaimFieldLimits.NAME
-                || claimant.lastName().length() > ClaimFieldLimits.NAME) {
+            } else if (length(claimant.firstName()) > ClaimFieldLimits.NAME
+                || length(claimant.lastName()) > ClaimFieldLimits.NAME) {
                 errors.add("The first and last name of %s must be %d characters or fewer."
                                .formatted(who, ClaimFieldLimits.NAME));
             }
         } else if (Claimant.ORGANISATION.equals(type)) {
             if (StringUtils.isBlank(claimant.organisationName())) {
                 errors.add("Enter the name of the organisation that is %s.".formatted(who));
-            } else if (claimant.organisationName().length() > ClaimFieldLimits.NAME) {
+            } else if (length(claimant.organisationName()) > ClaimFieldLimits.NAME) {
                 errors.add("The name of the organisation that is %s must be %d characters or fewer."
                                .formatted(who, ClaimFieldLimits.NAME));
             }
@@ -498,7 +536,7 @@ public class PaperClaimReviewValidator {
         if (PaperGrounds.needsDescription(family.get(), chosen)) {
             if (StringUtils.isBlank(description)) {
                 errors.add("Give details of the other ground for possession.");
-            } else if (description.length() > ClaimFieldLimits.MEDIUM_TEXT) {
+            } else if (length(description) > ClaimFieldLimits.MEDIUM_TEXT) {
                 errors.add("The details of the other ground for possession must be %d characters or fewer."
                                .formatted(ClaimFieldLimits.MEDIUM_TEXT));
             }
@@ -531,7 +569,7 @@ public class PaperClaimReviewValidator {
             String reference = fees.helpWithFeesReference();
             if (StringUtils.isBlank(reference)) {
                 errors.add("Enter the Help with Fees reference number.");
-            } else if (reference.length() > CitizenClaimHelpWithFees.HWF_REFERENCE_MAX) {
+            } else if (length(reference) > CitizenClaimHelpWithFees.HWF_REFERENCE_MAX) {
                 errors.add("The Help with Fees reference number must be %d characters or fewer."
                                .formatted(CitizenClaimHelpWithFees.HWF_REFERENCE_MAX));
             } else if (!HelpWithFeesReference.HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference))
@@ -541,7 +579,7 @@ public class PaperClaimReviewValidator {
         } else if (reason == N5FeeReason.OTHER) {
             if (StringUtils.isBlank(fees.otherReason())) {
                 errors.add("Explain why payment of the court fee is not included.");
-            } else if (fees.otherReason().length() > ClaimFieldLimits.SHORT_TEXT) {
+            } else if (length(fees.otherReason()) > ClaimFieldLimits.SHORT_TEXT) {
                 errors.add("The reason payment of the court fee is not included must be %d characters or fewer."
                                .formatted(ClaimFieldLimits.SHORT_TEXT));
             }
@@ -559,7 +597,7 @@ public class PaperClaimReviewValidator {
             } else if (!PBA_ACCOUNT.matcher(account).matches()) {
                 errors.add("Enter the fee account number as PBA followed by 7 numbers, for example PBA1234567.");
             }
-            if (fees.reference() != null && fees.reference().length() > ClaimFieldLimits.SHORT_TEXT) {
+            if (fees.reference() != null && length(fees.reference()) > ClaimFieldLimits.SHORT_TEXT) {
                 errors.add("The fee account reference must be %d characters or fewer."
                                .formatted(ClaimFieldLimits.SHORT_TEXT));
             }
@@ -588,7 +626,7 @@ public class PaperClaimReviewValidator {
         }
         if (StringUtils.isBlank(statement.fullName())) {
             errors.add("Enter the full name of the person who signed the statement of truth.");
-        } else if (statement.fullName().length() > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
+        } else if (length(statement.fullName()) > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
             errors.add("The full name of the person who signed the statement of truth must be %d characters or fewer."
                            .formatted(ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME));
         }
@@ -596,7 +634,7 @@ public class PaperClaimReviewValidator {
             requiredSigningText(statement.firmName(), "the name of the firm", errors);
             requiredSigningText(statement.position(), "the position or office held", errors);
         } else if (statement.position() != null
-            && statement.position().length() > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
+            && length(statement.position()) > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
             errors.add("The position or office held must be %d characters or fewer."
                            .formatted(ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME));
         }
@@ -608,7 +646,7 @@ public class PaperClaimReviewValidator {
     private static void requiredSigningText(String value, String what, List<String> errors) {
         if (StringUtils.isBlank(value)) {
             errors.add("Enter %s of the claimant's legal representative.".formatted(what));
-        } else if (value.length() > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
+        } else if (length(value) > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
             errors.add("%s of the claimant's legal representative must be %d characters or fewer."
                            .formatted(StringUtils.capitalize(what), ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME));
         }
@@ -696,7 +734,7 @@ public class PaperClaimReviewValidator {
             errors.add("Select how often the rent is paid from the list.");
         } else if (frequency == RentPaymentFrequency.OTHER) {
             if (StringUtils.isBlank(rent.otherFrequency())
-                || rent.otherFrequency().length() > OTHER_FREQUENCY_MAX_LENGTH) {
+                || length(rent.otherFrequency()) > OTHER_FREQUENCY_MAX_LENGTH) {
                 errors.add("Enter how often the rent is paid, in up to 60 characters.");
             }
             if (!isAmount(rent.dailyCharge())) {
@@ -775,5 +813,9 @@ public class PaperClaimReviewValidator {
             .county(address.county())
             .postCode(address.postCode())
             .build();
+    }
+
+    private static int length(String value) {
+        return PaperGroundReasons.length(value);
     }
 }

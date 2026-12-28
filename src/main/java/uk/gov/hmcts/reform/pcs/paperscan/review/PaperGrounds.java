@@ -168,13 +168,43 @@ public final class PaperGrounds {
         return chosen;
     }
 
+    /**
+     * The grounds of the family that are chosen when the review starts: the ones an N5 tick means, and the ones the
+     * N119's reasons name by number. A number that two grounds share, as the rent arrears and the breach of a secure
+     * tenancy share ground 1, chooses neither when a tick has chosen one of them.
+     */
+    public static Set<String> preselected(Family family, Set<N5Ground> ticked, Collection<String> named) {
+        Set<String> values = new LinkedHashSet<>(ticks(family, ticked));
+        List<Ground> offered = grounds(family);
+        for (String number : named == null ? List.<String>of() : named) {
+            List<Ground> numbered = offered.stream()
+                .filter(ground -> PaperGroundReasons.number(ground).filter(number::equalsIgnoreCase).isPresent())
+                .toList();
+            if (numbered.stream().noneMatch(ground -> values.contains(ground.value()))) {
+                numbered.forEach(ground -> values.add(ground.value()));
+            }
+        }
+        return values;
+    }
+
+    /**
+     * The grounds of the family that an N5 tick means.
+     */
+    public static Set<String> ticks(Family family, Set<N5Ground> ticked) {
+        Set<String> values = new LinkedHashSet<>();
+        grounds(family).stream().filter(ground -> ground.n5Grounds().stream().anyMatch(ticked::contains))
+            .forEach(ground -> values.add(ground.value()));
+        return values;
+    }
+
     public static boolean needsDescription(Family family, Collection<String> values) {
         return chosen(family, values).stream().anyMatch(Ground::needsDescription);
     }
 
     /**
      * The claim grounds a claim is saved with. A ground that two answers share, as the rent arrears and the breach
-     * of a secure tenancy do, is one row that is a rent arrears ground if either is. A Wales estate management
+     * of a secure tenancy do, is one row that is a rent arrears ground if either is and has the reasons of both. A
+     * Wales estate management
      * ground is saved with the section 160 ground the online claim saves it under.
      */
     public static List<ClaimGroundEntity> entities(Family family, Collection<String> values, String description) {
@@ -203,8 +233,9 @@ public final class PaperGrounds {
                 if (ground.rentArrears()) {
                     row.setIsRentArrears(true);
                 }
-                if (row.getReason() == null) {
-                    row.setReason(reasons.get(ground.value()));
+                String reason = reasons.get(ground.value());
+                if (reason != null) {
+                    row.setReason(row.getReason() == null ? reason : row.getReason() + "\n\n" + reason);
                 }
             }
             estateManagement |= ESTATE_MANAGEMENT.equals(ground.group());

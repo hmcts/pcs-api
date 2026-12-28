@@ -227,6 +227,13 @@ final class PaperClaimScanReader {
             saved.arrears() == null ? arrears(scan) : saved.arrears());
     }
 
+    /**
+     * The numbers of the grounds the N119's reasons for possession name.
+     */
+    static List<String> namedGrounds(PaperScanSnapshot scan) {
+        return text(scan, ScanField.GROUND_REASONS).map(GroundReasonsReading::named).orElse(List.of());
+    }
+
     private static List<GroundReason> groundReasons(PaperScanSnapshot scan) {
         List<GroundReason> reasons = text(scan, ScanField.GROUND_REASONS).map(GroundReasonsReading::split)
             .orElse(List.of()).stream()

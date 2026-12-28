@@ -27,6 +27,12 @@ public record PaperScanSnapshot(
     List<ScanPage> pages,
     PaperClaimReviewRequest answers) {
 
+    public PaperScanSnapshot withAnswers(PaperClaimReviewRequest value) {
+        return new PaperScanSnapshot(id, createdBy, status, operationLocation, failureReason, caseReference,
+                                     documentUrl, documentBinaryUrl, documentFileName, documentHashToken, fields,
+                                     submittedAt, pages, value);
+    }
+
     public UUID documentId() {
         return DocumentEntity.dmStoreDocumentId(documentUrl).orElse(null);
     }

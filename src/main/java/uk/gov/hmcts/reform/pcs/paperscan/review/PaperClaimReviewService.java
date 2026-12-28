@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.exception.PaperScanConflictException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5Ground;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
@@ -130,6 +131,10 @@ public class PaperClaimReviewService {
         } else {
             answers = withMissingRead(answers, scan);
         }
+        Set<N5Ground> ticked = ticksRead(scan);
+        List<String> named = PaperClaimScanReader.namedGrounds(scan);
+        boolean groundsFromReasons = answers.grounds() == null && groundsFromReasons(answers, ticked, named);
+        answers = withNamedGrounds(PaperGroundReasons.keyed(answers, ticked, named), named);
 
         return new PaperClaimReviewStart(
             scan.id().toString(),
@@ -138,13 +143,59 @@ public class PaperClaimReviewService {
             new Extraction(scan.failureReason() != null ? PaperScanStatus.FAILED.name()
                 : PaperScanStatus.EXTRACTED.name(),
                            scan.failureReason()),
-            Arrays.stream(ScanField.values())
-                .flatMap(field -> scan.fields().stream().filter(read -> read.field() == field))
-                .map(PaperClaimReviewService::field)
-                .toList(),
+            fields(scan, groundsFromReasons),
             answers,
-            PaperClaimOptions.all(ticksRead(scan)),
+            PaperClaimOptions.all(ticked, named),
             PaperClaimScanReader.refusal(scan).orElse(null));
+    }
+
+    private static List<Field> fields(PaperScanSnapshot scan, boolean groundsFromReasons) {
+        List<Field> fields = new ArrayList<>(Arrays.stream(ScanField.values())
+            .flatMap(field -> scan.fields().stream().filter(read -> read.field() == field))
+            .map(PaperClaimReviewService::field)
+            .toList());
+        if (!groundsFromReasons) {
+            return fields;
+        }
+        Optional<Field> read = fields.stream()
+            .filter(field -> field.key().equals(ScanField.POSSESSION_GROUNDS.name())).findFirst();
+        Field checking = read.map(field -> new Field(field.key(), field.label(), field.formLabel(), field.text(),
+                                                     field.confidence(), FieldOutcome.LOW_CONFIDENCE.name(),
+                                                     field.regions(), field.answers()))
+            .orElseGet(() -> new Field(ScanField.POSSESSION_GROUNDS.name(),
+                                       ScanField.POSSESSION_GROUNDS.getDisplayName(), null, null, null,
+                                       FieldOutcome.LOW_CONFIDENCE.name(), List.of(),
+                                       ANSWERS.get(ScanField.POSSESSION_GROUNDS)));
+        if (read.isPresent()) {
+            fields.set(fields.indexOf(read.get()), checking);
+        } else {
+            fields.add(checking);
+        }
+        return fields;
+    }
+
+    /**
+     * Whether a ground is chosen from the reasons for possession and not from an N5 tick, or may be once the grounds
+     * that apply are known.
+     */
+    private static boolean groundsFromReasons(PaperClaimReviewRequest answers, Set<N5Ground> ticked,
+                                              List<String> named) {
+        if (named.isEmpty()) {
+            return false;
+        }
+        Optional<PaperGrounds.Family> family = PaperGroundReasons.family(answers);
+        return family.isEmpty() || !PaperGrounds.ticks(family.get(), ticked)
+            .containsAll(PaperGrounds.preselected(family.get(), ticked, named));
+    }
+
+    private static PaperClaimReviewRequest withNamedGrounds(PaperClaimReviewRequest answers, List<String> named) {
+        PaperClaimReviewRequest.Particulars particulars = answers.particulars();
+        if (particulars == null && named.isEmpty()) {
+            return answers;
+        }
+        PaperClaimReviewRequest.Particulars base = particulars == null
+            ? new PaperClaimReviewRequest.Particulars(null, null, null, null, null, null, null, null) : particulars;
+        return answers.withParticulars(base.withNamedGrounds(named.isEmpty() ? null : named));
     }
 
     /**
@@ -184,6 +235,9 @@ public class PaperClaimReviewService {
             return List.of(SCAN_NOT_FOUND);
         }
         PaperScanSnapshot scan = locked.get();
+        if (scan.answers() != null) {
+            scan = scan.withAnswers(PaperGroundReasons.keyed(scan.answers()));
+        }
         if (scan.status() == PaperScanStatus.CASE_CREATED) {
             return List.of(ALREADY_CREATED);
         }

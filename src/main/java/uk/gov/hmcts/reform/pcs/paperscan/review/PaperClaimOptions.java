@@ -44,6 +44,10 @@ public final class PaperClaimOptions {
     }
 
     public static Options all(Set<N5Ground> ticked) {
+        return all(ticked, List.of());
+    }
+
+    public static Options all(Set<N5Ground> ticked, List<String> namedGrounds) {
         Map<String, List<Option>> claimantTypes = new LinkedHashMap<>();
         SUPPORTED_COUNTRIES.forEach(country -> claimantTypes.put(country.name(), Arrays.stream(ClaimantType.values())
             .filter(type -> type.isApplicableFor(country))
@@ -59,10 +63,11 @@ public final class PaperClaimOptions {
 
         Map<String, List<GroundOption>> groundSets = new LinkedHashMap<>();
         for (PaperGrounds.Family family : PaperGrounds.Family.values()) {
+            Set<String> preselected = PaperGrounds.preselected(family, ticked, namedGrounds);
             groundSets.put(family.name(), PaperGrounds.grounds(family).stream()
                 .map(ground -> new GroundOption(ground.value(), ground.label(), ground.group(), ground.rentArrears(),
                                                 ground.needsDescription(),
-                                                ground.n5Grounds().stream().anyMatch(ticked::contains)))
+                                                preselected.contains(ground.value())))
                 .toList());
         }
 

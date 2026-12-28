@@ -173,60 +173,85 @@ public record PaperClaimReviewRequest(
     }
 
     /**
-     * What the N119's particulars of claim say that the online claim asks in its own pages: the reasons for each
-     * ground, the steps taken to recover the arrears, the notice, what is known about the claimant and the
-     * defendants, the underlessee or mortgagee, the claim in the alternative to possession, and the arrears. Every part
-     * is optional, and a part that is absent is not asked of the caseworker or saved.
+     * What the N119's particulars of claim say that the online claim asks in its own pages: a reason for each chosen
+     * ground, the reasons that are for none of them, the numbers of the grounds the reasons name, the steps taken to
+     * recover the arrears, the notice, what is known about the claimant and the defendants, the underlessee or
+     * mortgagee, the claim in the alternative to possession, and the arrears. Every part is optional, and a part that
+     * is absent is not asked of the caseworker or saved.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Particulars(List<GroundReason> groundReasons, Information arrearsRecovery, Notice notice,
                               Information defendantCircumstances, Information claimantCircumstances,
-                              Underlessee underlesseeOrMortgagee, Alternatives alternatives, Arrears arrears) {
+                              Underlessee underlesseeOrMortgagee, Alternatives alternatives, Arrears arrears,
+                              List<String> unassignedReasons, List<String> namedGrounds) {
+
+        public Particulars(List<GroundReason> groundReasons, Information arrearsRecovery, Notice notice,
+                           Information defendantCircumstances, Information claimantCircumstances,
+                           Underlessee underlesseeOrMortgagee, Alternatives alternatives, Arrears arrears) {
+            this(groundReasons, arrearsRecovery, notice, defendantCircumstances, claimantCircumstances,
+                 underlesseeOrMortgagee, alternatives, arrears, null, null);
+        }
 
         public Particulars withGroundReasons(List<GroundReason> value) {
             return new Particulars(value, arrearsRecovery, notice, defendantCircumstances, claimantCircumstances,
-                                   underlesseeOrMortgagee, alternatives, arrears);
+                                   underlesseeOrMortgagee, alternatives, arrears, unassignedReasons, namedGrounds);
         }
 
         public Particulars withArrearsRecovery(Information value) {
             return new Particulars(groundReasons, value, notice, defendantCircumstances, claimantCircumstances,
-                                   underlesseeOrMortgagee, alternatives, arrears);
+                                   underlesseeOrMortgagee, alternatives, arrears, unassignedReasons, namedGrounds);
         }
 
         public Particulars withNotice(Notice value) {
             return new Particulars(groundReasons, arrearsRecovery, value, defendantCircumstances,
-                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, arrears);
+                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, arrears,
+                                   unassignedReasons, namedGrounds);
         }
 
         public Particulars withDefendantCircumstances(Information value) {
             return new Particulars(groundReasons, arrearsRecovery, notice, value, claimantCircumstances,
-                                   underlesseeOrMortgagee, alternatives, arrears);
+                                   underlesseeOrMortgagee, alternatives, arrears, unassignedReasons, namedGrounds);
         }
 
         public Particulars withClaimantCircumstances(Information value) {
             return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances, value,
-                                   underlesseeOrMortgagee, alternatives, arrears);
+                                   underlesseeOrMortgagee, alternatives, arrears, unassignedReasons, namedGrounds);
         }
 
         public Particulars withUnderlesseeOrMortgagee(Underlessee value) {
             return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
-                                   claimantCircumstances, value, alternatives, arrears);
+                                   claimantCircumstances, value, alternatives, arrears, unassignedReasons,
+                                   namedGrounds);
         }
 
         public Particulars withAlternatives(Alternatives value) {
             return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
-                                   claimantCircumstances, underlesseeOrMortgagee, value, arrears);
+                                   claimantCircumstances, underlesseeOrMortgagee, value, arrears, unassignedReasons,
+                                   namedGrounds);
         }
 
         public Particulars withArrears(Arrears value) {
             return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
-                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, value);
+                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, value,
+                                   unassignedReasons, namedGrounds);
+        }
+
+        public Particulars withUnassignedReasons(List<String> value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
+                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, arrears, value,
+                                   namedGrounds);
+        }
+
+        public Particulars withNamedGrounds(List<String> value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
+                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, arrears,
+                                   unassignedReasons, value);
         }
     }
 
     /**
-     * A reason for possession written in N119 4.1. {@code ground} is the number the form gives the ground, as
-     * written, for example {@code 8} or {@code 14A}, or is absent for text that is not about one ground.
+     * A reason for possession written in N119 4.1, for one of the chosen grounds. {@code ground} is the value of
+     * that ground's option, the value the chosen grounds are sent with.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GroundReason(String ground, String reason) {
