@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -136,16 +137,27 @@ public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
         return textAreaValidationService.createValidationResponse(caseData, validationErrors);
     }
 
-    // A private landlord's grounds for a contract type no longer chosen.
+    // A private landlord's grounds for a contract type no longer chosen. The grounds pages are hidden by now, so
+    // only empty sets, not nulls, reach the draft.
     private static void clearGroundsNotAskedFor(PCSCase caseData, OccupationLicenceTypeWales type) {
         if (type != OccupationLicenceTypeWales.STANDARD_CONTRACT) {
-            caseData.setGroundsForPossessionWales(new GroundsForPossessionWales());
+            caseData.setGroundsForPossessionWales(GroundsForPossessionWales.builder()
+                .discretionaryGrounds(Set.of())
+                .privateLandlordDiscretionaryGrounds(Set.of())
+                .mandatoryGrounds(Set.of())
+                .estateManagementGrounds(Set.of())
+                .build());
         }
         if (type != OccupationLicenceTypeWales.SECURE_CONTRACT) {
-            caseData.setSecureContractGroundsForPossessionWales(new SecureContractGroundsForPossessionWales());
+            caseData.setSecureContractGroundsForPossessionWales(SecureContractGroundsForPossessionWales.builder()
+                .discretionaryGrounds(Set.of())
+                .privateLandlordDiscretionaryGrounds(Set.of())
+                .mandatoryGrounds(Set.of())
+                .estateManagementGrounds(Set.of())
+                .build());
         }
         if (type != OccupationLicenceTypeWales.OTHER) {
-            caseData.privateLandlordClaim().setPrivateLandlordOtherContractGroundsWales(null);
+            caseData.privateLandlordClaim().setPrivateLandlordOtherContractGroundsWales(Set.of());
             caseData.privateLandlordClaim().setShowPrivateLandlordOtherContractReasonsWales(null);
             caseData.privateLandlordClaim()
                 .setPrivateLandlordOtherContractReasonsWales(new IntroductoryDemotedOtherGroundReason());

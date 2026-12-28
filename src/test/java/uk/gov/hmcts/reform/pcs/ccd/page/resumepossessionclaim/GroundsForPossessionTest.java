@@ -100,7 +100,7 @@ class GroundsForPossessionTest extends BasePageTest {
         PCSCase result = callMidEventHandler(caseData).getData();
 
         PrivateLandlordGroundsForPossession grounds = result.privateLandlordClaim().getGroundsForPossession();
-        assertThat(grounds.getAdditionalMandatoryGrounds()).isNull();
+        assertThat(grounds.getAdditionalMandatoryGrounds()).isEmpty();
         assertThat(result.getHasOtherAdditionalGrounds()).isNull();
         assertThat(grounds.getNoArrearsMandatoryGrounds())
             .containsExactly(PrivateLandlordAssuredMandatoryGround.GROUND_6);

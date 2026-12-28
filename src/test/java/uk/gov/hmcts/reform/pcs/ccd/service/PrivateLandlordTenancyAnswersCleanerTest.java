@@ -194,7 +194,7 @@ class PrivateLandlordTenancyAnswersCleanerTest {
         underTest.clearStaleAnswers(caseData, rentSectionRouting);
 
         assertThat(caseData.privateLandlordClaim().getGroundsForPossession().getNoArrearsDiscretionaryGrounds())
-            .isNull();
+            .isEmpty();
         assertThat(caseData.getRentDetails().getCurrentRent()).isEqualByComparingTo("850");
     }
 
@@ -225,7 +225,7 @@ class PrivateLandlordTenancyAnswersCleanerTest {
         underTest.clearAssuredRouteNotTaken(caseData);
 
         PrivateLandlordGroundsForPossession grounds = caseData.privateLandlordClaim().getGroundsForPossession();
-        assertThat(grounds.getNoArrearsMandatoryGrounds()).isNull();
+        assertThat(grounds.getNoArrearsMandatoryGrounds()).isEmpty();
     }
 
     @Test
@@ -249,10 +249,10 @@ class PrivateLandlordTenancyAnswersCleanerTest {
 
         underTest.clearAssuredRouteNotTaken(caseData);
 
-        assertThat(caseData.getAssuredRentArrearsPossessionGrounds().getRentArrearsGrounds()).isNull();
+        assertThat(caseData.getAssuredRentArrearsPossessionGrounds().getRentArrearsGrounds()).isEmpty();
         assertThat(caseData.getHasOtherAdditionalGrounds()).isNull();
         assertThat(caseData.privateLandlordClaim().getGroundsForPossession().getAdditionalMandatoryGrounds())
-            .isNull();
+            .isEmpty();
     }
 
     private static PCSCase regulatedClaim(VerticalYesNo owedRent, PrivateLandlordRegulatedDiscretionaryGround ground) {

@@ -51,7 +51,7 @@ class OccupationLicenceDetailsWalesPagePrivateLandlordTest extends BasePageTest 
 
         PCSCase result = callMidEventHandler(caseData).getData();
 
-        assertThat(result.getGroundsForPossessionWales().getDiscretionaryGrounds()).isNull();
+        assertThat(result.getGroundsForPossessionWales().getDiscretionaryGrounds()).isEmpty();
     }
 
     @ParameterizedTest
@@ -62,7 +62,7 @@ class OccupationLicenceDetailsWalesPagePrivateLandlordTest extends BasePageTest 
 
         PCSCase result = callMidEventHandler(caseData).getData();
 
-        assertThat(result.privateLandlordClaim().getPrivateLandlordOtherContractGroundsWales()).isNull();
+        assertThat(result.privateLandlordClaim().getPrivateLandlordOtherContractGroundsWales()).isEmpty();
         assertThat(result.getGroundsForPossessionWales().getDiscretionaryGrounds())
             .containsExactly(DiscretionaryGroundWales.RENT_ARREARS_S157);
     }

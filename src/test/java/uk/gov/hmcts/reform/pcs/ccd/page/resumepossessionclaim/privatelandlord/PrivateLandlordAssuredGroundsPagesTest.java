@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredDiscretionaryGround;
@@ -142,6 +143,56 @@ class PrivateLandlordAssuredGroundsPagesTest {
             callMidEventHandler(caseWith(grounds));
 
             assertThat(grounds.getShowAssuredReasonsPage()).isEqualTo(YesOrNo.NO);
+        }
+
+        @Test
+        void shouldMakeTheClaimOneForRentArrearsWithTheOtherGroundsAsAdditionalGrounds() {
+            PrivateLandlordGroundsForPossession grounds = PrivateLandlordGroundsForPossession.builder()
+                .noArrearsMandatoryGrounds(Set.of(PrivateLandlordAssuredMandatoryGround.GROUND_1,
+                                                  PrivateLandlordAssuredMandatoryGround.GROUND_8))
+                .noArrearsDiscretionaryGrounds(Set.of(PrivateLandlordAssuredDiscretionaryGround.GROUND_11,
+                                                      PrivateLandlordAssuredDiscretionaryGround.GROUND_14))
+                .noArrearsOtherGround(Set.of(AssuredAdditionalOtherGround.OTHER))
+                .noArrearsOtherGroundDescription("Unlicensed")
+                .build();
+            PCSCase caseData = caseWith(grounds);
+            caseData.setClaimDueToRentArrears(YesOrNo.NO);
+
+            AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+            assertThat(response.getErrorMessageOverride()).isNull();
+            assertThat(caseData.getClaimDueToRentArrears()).isEqualTo(YesOrNo.YES);
+            assertThat(caseData.getAssuredRentArrearsPossessionGrounds().getRentArrearsGrounds())
+                .containsExactlyInAnyOrder(AssuredRentArrearsGround.SERIOUS_RENT_ARREARS_GROUND8,
+                                           AssuredRentArrearsGround.PERSISTENT_DELAY_GROUND11);
+            assertThat(caseData.getHasOtherAdditionalGrounds()).isEqualTo(YesOrNo.YES);
+            assertThat(grounds.getAdditionalMandatoryGrounds())
+                .containsExactly(PrivateLandlordAssuredAdditionalMandatoryGround.GROUND_1);
+            assertThat(grounds.getAdditionalDiscretionaryGrounds())
+                .containsExactly(PrivateLandlordAssuredAdditionalDiscretionaryGround.GROUND_14);
+            assertThat(grounds.getAdditionalOtherGround()).containsExactly(AssuredAdditionalOtherGround.OTHER);
+            assertThat(grounds.getAdditionalOtherGroundDescription()).isEqualTo("Unlicensed");
+            assertThat(grounds.getShowAssuredReasonsPage()).isEqualTo(YesOrNo.YES);
+            assertThat(grounds.getNoArrearsMandatoryGrounds()).isEmpty();
+            assertThat(grounds.getNoArrearsDiscretionaryGrounds()).isEmpty();
+            assertThat(grounds.getNoArrearsOtherGround()).isEmpty();
+            assertThat(grounds.getNoArrearsOtherGroundDescription()).isNull();
+        }
+
+        @Test
+        void shouldKeepTheClaimNotForRentArrearsWhenNoRentArrearsGroundIsChosen() {
+            PrivateLandlordGroundsForPossession grounds = PrivateLandlordGroundsForPossession.builder()
+                .noArrearsMandatoryGrounds(Set.of(PrivateLandlordAssuredMandatoryGround.GROUND_6))
+                .build();
+            PCSCase caseData = caseWith(grounds);
+            caseData.setClaimDueToRentArrears(YesOrNo.NO);
+
+            callMidEventHandler(caseData);
+
+            assertThat(caseData.getClaimDueToRentArrears()).isEqualTo(YesOrNo.NO);
+            assertThat(caseData.getAssuredRentArrearsPossessionGrounds()).isNull();
+            assertThat(grounds.getNoArrearsMandatoryGrounds())
+                .containsExactly(PrivateLandlordAssuredMandatoryGround.GROUND_6);
         }
 
         @Test

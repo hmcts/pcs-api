@@ -22,11 +22,16 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.RentArrearsGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Drops the answers a legal representative gave for a private landlord's tenancy that the current answers no longer
- * ask for, so the saved claim holds only what applies. Unwrapped answers are replaced by empty objects rather than
- * nulled, as a null unwrapped object writes no fields and Manage Case would keep the old values.
+ * ask for, so the saved claim holds only what applies.
+ *
+ * <p>A clear made in a page's mid-event reaches the draft only as a value the page writes. A null, or an empty
+ * unwrapped object, writes no field, and the answers of a page that the new answer hides are left out of those the
+ * task list compares, so the draft would keep them. Grounds are therefore cleared to empty sets. A text or yes or no
+ * answer has no empty value, so one left behind is dropped on submit, when the claim is built from these objects.
  */
 @Component
 public class PrivateLandlordTenancyAnswersCleaner {
@@ -88,16 +93,17 @@ public class PrivateLandlordTenancyAnswersCleaner {
     public void clearAssuredRouteNotTaken(PCSCase caseData) {
         PrivateLandlordGroundsForPossession grounds = grounds(caseData);
         if (caseData.getClaimDueToRentArrears() == YesOrNo.YES) {
-            grounds.setNoArrearsMandatoryGrounds(null);
-            grounds.setNoArrearsDiscretionaryGrounds(null);
-            grounds.setNoArrearsOtherGround(null);
+            grounds.setNoArrearsMandatoryGrounds(Set.of());
+            grounds.setNoArrearsDiscretionaryGrounds(Set.of());
+            grounds.setNoArrearsOtherGround(Set.of());
             grounds.setNoArrearsOtherGroundDescription(null);
         } else {
-            caseData.setAssuredRentArrearsPossessionGrounds(new AssuredRentArrearsPossessionGrounds());
+            caseData.setAssuredRentArrearsPossessionGrounds(
+                AssuredRentArrearsPossessionGrounds.builder().rentArrearsGrounds(Set.of()).build());
             caseData.setHasOtherAdditionalGrounds(null);
-            grounds.setAdditionalMandatoryGrounds(null);
-            grounds.setAdditionalDiscretionaryGrounds(null);
-            grounds.setAdditionalOtherGround(null);
+            grounds.setAdditionalMandatoryGrounds(Set.of());
+            grounds.setAdditionalDiscretionaryGrounds(Set.of());
+            grounds.setAdditionalOtherGround(Set.of());
             grounds.setAdditionalOtherGroundDescription(null);
         }
     }
