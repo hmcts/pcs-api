@@ -1,0 +1,21 @@
+{
+  "name": "paper-scan-fixtures",
+  "private": true,
+  "type": "module",
+  "description": "Generates scanned N5 + N119 possession-claim fixtures for pcs-api",
+  "scripts": {
+    "download": "node download-forms.mjs",
+    "generate": "node generate.mjs",
+    "analyse": "bash analyse.sh"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "^0.35.6"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

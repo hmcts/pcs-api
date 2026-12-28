@@ -1,0 +1,886 @@
+{
+  "scan": "mortgage-claim.pdf",
+  "description": "A building society claiming possession for mortgage arrears, represented by solicitors. The service must refuse it.",
+  "forms": {
+    "n5": {
+      "id": "N5_ENGLAND",
+      "version": "05.26",
+      "url": "https://assets.publishing.service.gov.uk/media/69e878ba20a498c16734ada4/N5_ENGLAND_0526_save.pdf"
+    },
+    "n119": {
+      "id": "N119_ENGLAND",
+      "version": "05.26 (v3)",
+      "url": "https://assets.publishing.service.gov.uk/media/69fdf82acd2e0e8b5b20b326/N119_ENGLAND_0526v3_save.pdf"
+    }
+  },
+  "pages": 17,
+  "handwritten": false,
+  "outcome": {
+    "eligible": false,
+    "reason": "N5 3.1 \"mortgage arrears\" is ticked; mortgage possession claims are not in the service."
+  },
+  "questions": {
+    "1": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Name of court",
+      "kind": "text",
+      "value": "Brentford County Court"
+    },
+    "2": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Claim number",
+      "kind": "court-only",
+      "value": null
+    },
+    "3": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Issue date",
+      "kind": "court-only",
+      "value": null
+    },
+    "4": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Seal",
+      "kind": "court-only",
+      "value": null
+    },
+    "5": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Defendant's name",
+      "kind": "multi",
+      "value": "Simon Notaperson and Aisha Notaperson"
+    },
+    "6": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Defendant's address for service",
+      "kind": "multi",
+      "value": "27 Example Crescent, Yiewsley, West Drayton, UB7 0DG"
+    },
+    "7": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "The claimant is claiming possession of",
+      "kind": "multi",
+      "value": "27 Example Crescent, Yiewsley, West Drayton, UB7 0DG"
+    },
+    "8": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "which includes / does not include residential property",
+      "kind": "one",
+      "value": "includes residential property"
+    },
+    "9": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Full particulars of the claim are attached",
+      "kind": "tick",
+      "value": true
+    },
+    "10": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "The claimant is also making a claim for money",
+      "kind": "tick",
+      "value": true
+    },
+    "11": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Hearing date",
+      "kind": "court-only",
+      "value": null
+    },
+    "12": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Hearing time, am / pm",
+      "kind": "court-only",
+      "value": null
+    },
+    "13": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Location where the claim will be heard",
+      "kind": "court-only",
+      "value": null
+    },
+    "14": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Court fee",
+      "kind": "text",
+      "value": "404.00"
+    },
+    "15": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Legal representative's costs",
+      "kind": "text",
+      "value": "79.50"
+    },
+    "16": {
+      "form": "N5_ENGLAND",
+      "formPage": 1,
+      "scanPage": 1,
+      "question": "Total amount",
+      "kind": "text",
+      "value": "483.50"
+    },
+    "17": {
+      "form": "N5_ENGLAND",
+      "formPage": 2,
+      "scanPage": 2,
+      "question": "1. First claimant: first name(s), last name",
+      "kind": "name",
+      "value": {
+        "first": "Northgate Imaginary Building Society",
+        "last": null
+      }
+    },
+    "18": {
+      "form": "N5_ENGLAND",
+      "formPage": 2,
+      "scanPage": 2,
+      "question": "1. First claimant address",
+      "kind": "address",
+      "value": {
+        "line1": "Imaginary House",
+        "line2": "1 Pretend Plaza",
+        "town": "Leeds",
+        "county": "West Yorkshire",
+        "postcode": "LS1 4AP"
+      }
+    },
+    "19": {
+      "form": "N5_ENGLAND",
+      "formPage": 2,
+      "scanPage": 2,
+      "question": "Second claimant: first name(s), last name",
+      "kind": "name",
+      "value": {
+        "first": null,
+        "last": null
+      }
+    },
+    "20": {
+      "form": "N5_ENGLAND",
+      "formPage": 2,
+      "scanPage": 2,
+      "question": "Second claimant address",
+      "kind": "address",
+      "value": {
+        "line1": null,
+        "line2": null,
+        "town": null,
+        "county": null,
+        "postcode": null
+      }
+    },
+    "21": {
+      "form": "N5_ENGLAND",
+      "formPage": 3,
+      "scanPage": 3,
+      "question": "Third claimant: first name(s), last name",
+      "kind": "name",
+      "value": {
+        "first": null,
+        "last": null
+      }
+    },
+    "22": {
+      "form": "N5_ENGLAND",
+      "formPage": 3,
+      "scanPage": 3,
+      "question": "Third claimant address",
+      "kind": "address",
+      "value": {
+        "line1": null,
+        "line2": null,
+        "town": null,
+        "county": null,
+        "postcode": null
+      }
+    },
+    "23": {
+      "form": "N5_ENGLAND",
+      "formPage": 3,
+      "scanPage": 3,
+      "question": "2. First defendant: first name(s), last name",
+      "kind": "name",
+      "value": {
+        "first": "Simon",
+        "last": "Notaperson"
+      }
+    },
+    "24": {
+      "form": "N5_ENGLAND",
+      "formPage": 3,
+      "scanPage": 3,
+      "question": "2. First defendant address",
+      "kind": "address",
+      "value": {
+        "line1": "27 Example Crescent",
+        "line2": "Yiewsley",
+        "town": "West Drayton",
+        "county": "Greater London",
+        "postcode": "UB7 0DG"
+      }
+    },
+    "25": {
+      "form": "N5_ENGLAND",
+      "formPage": 4,
+      "scanPage": 4,
+      "question": "Second defendant: first name(s), last name",
+      "kind": "name",
+      "value": {
+        "first": "Aisha",
+        "last": "Notaperson"
+      }
+    },
+    "26": {
+      "form": "N5_ENGLAND",
+      "formPage": 4,
+      "scanPage": 4,
+      "question": "Second defendant address",
+      "kind": "address",
+      "value": {
+        "line1": "27 Example Crescent",
+        "line2": "Yiewsley",
+        "town": "West Drayton",
+        "county": "Greater London",
+        "postcode": "UB7 0DG"
+      }
+    },
+    "27": {
+      "form": "N5_ENGLAND",
+      "formPage": 4,
+      "scanPage": 4,
+      "question": "Third defendant: first name(s), last name",
+      "kind": "name",
+      "value": {
+        "first": null,
+        "last": null
+      }
+    },
+    "28": {
+      "form": "N5_ENGLAND",
+      "formPage": 4,
+      "scanPage": 4,
+      "question": "Third defendant address",
+      "kind": "address",
+      "value": {
+        "line1": null,
+        "line2": null,
+        "town": null,
+        "county": null,
+        "postcode": null
+      }
+    },
+    "29": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.1 The claim for possession is made on the following ground(s)",
+      "kind": "many",
+      "value": []
+    },
+    "30": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.1 mortgage arrears, other breach of the mortgage, trespass, forfeiture of the lease",
+      "kind": "many",
+      "value": [
+        "mortgage arrears"
+      ]
+    },
+    "31": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.1 other (please specify): the text",
+      "kind": "multi",
+      "value": null
+    },
+    "32": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.2 Is the claimant alleging",
+      "kind": "many",
+      "value": []
+    },
+    "33": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.3 Is the claimant claiming demotion of tenancy?",
+      "kind": "one",
+      "value": "No"
+    },
+    "34": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.4 Is the claimant claiming an order suspending the right to buy?",
+      "kind": "one",
+      "value": "No"
+    },
+    "35": {
+      "form": "N5_ENGLAND",
+      "formPage": 5,
+      "scanPage": 5,
+      "question": "3.5 Does the claim include issues under the Human Rights Act 1998?",
+      "kind": "one",
+      "value": "No"
+    },
+    "36": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "the court fee is £",
+      "kind": "text",
+      "value": "404.00"
+    },
+    "37": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "I have not included payment because",
+      "kind": "one",
+      "value": null
+    },
+    "38": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "Help with Fees reference number HWF______",
+      "kind": "comb",
+      "value": null
+    },
+    "40": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "Other - please explain why (text)",
+      "kind": "multi",
+      "value": null
+    },
+    "41": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "A debit or credit card payment",
+      "kind": "one",
+      "value": "please email me details on how to pay"
+    },
+    "42": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "I will pay over the phone, please call me on this number",
+      "kind": "text",
+      "value": null
+    },
+    "43": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "please email me details on how to pay, my email address is",
+      "kind": "text",
+      "value": "litigation@caldwell-placeholder.example.com"
+    },
+    "44": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "I attached a cheque or postal order",
+      "kind": "tick",
+      "value": false
+    },
+    "45": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "In person at the court/office counter",
+      "kind": "tick",
+      "value": false
+    },
+    "46": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "Fee account details (PBA)",
+      "kind": "tick",
+      "value": false
+    },
+    "47": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "Your reference (if applicable)",
+      "kind": "text",
+      "value": null
+    },
+    "48": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "Statement of truth",
+      "kind": "one",
+      "value": "The claimant(s) believe(s)"
+    },
+    "49": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "Signature",
+      "kind": "signature",
+      "value": "Imran Testwell"
+    },
+    "50": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "Signed as",
+      "kind": "one",
+      "value": "Claimant's legal representative"
+    },
+    "51": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "Date",
+      "kind": "date3",
+      "value": "2026-12-08"
+    },
+    "52": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "Full name",
+      "kind": "text",
+      "value": "Imran Testwell"
+    },
+    "53": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "Name of claimant's legal representative's firm",
+      "kind": "text",
+      "value": "Caldwell Placeholder LLP"
+    },
+    "54": {
+      "form": "N5_ENGLAND",
+      "formPage": 7,
+      "scanPage": 7,
+      "question": "If signing on behalf of firm or company, position or office held",
+      "kind": "text",
+      "value": "Solicitor"
+    },
+    "55": {
+      "form": "N5_ENGLAND",
+      "formPage": 8,
+      "scanPage": 8,
+      "question": "Claimant's or legal representative's address for documents, if different",
+      "kind": "address",
+      "value": {
+        "line1": "Caldwell Placeholder LLP",
+        "line2": "3 Simulation Row",
+        "town": "Birmingham",
+        "county": "West Midlands",
+        "postcode": "B3 2NS"
+      }
+    },
+    "56": {
+      "form": "N5_ENGLAND",
+      "formPage": 8,
+      "scanPage": 8,
+      "question": "Reference number",
+      "kind": "text",
+      "value": "NIBS/MTG/88213"
+    },
+    "57": {
+      "form": "N5_ENGLAND",
+      "formPage": 8,
+      "scanPage": 8,
+      "question": "DX number",
+      "kind": "text",
+      "value": "DX 700555 Fictionbury 2"
+    },
+    "58": {
+      "form": "N5_ENGLAND",
+      "formPage": 8,
+      "scanPage": 8,
+      "question": "Email",
+      "kind": "text",
+      "value": "litigation@caldwell-placeholder.example.com"
+    },
+    "59": {
+      "form": "N5_ENGLAND",
+      "formPage": 8,
+      "scanPage": 8,
+      "question": "Phone number",
+      "kind": "text",
+      "value": "0121 496 0219"
+    },
+    "60": {
+      "form": "N119_ENGLAND",
+      "formPage": 1,
+      "scanPage": 9,
+      "question": "Name of court",
+      "kind": "text",
+      "value": "Brentford County Court"
+    },
+    "61": {
+      "form": "N119_ENGLAND",
+      "formPage": 1,
+      "scanPage": 9,
+      "question": "Claim number",
+      "kind": "court-only",
+      "value": null
+    },
+    "62": {
+      "form": "N119_ENGLAND",
+      "formPage": 1,
+      "scanPage": 9,
+      "question": "Name of claimant (including any reference)",
+      "kind": "multi",
+      "value": "Northgate Imaginary Building Society (ref NIBS/MTG/88213)"
+    },
+    "63": {
+      "form": "N119_ENGLAND",
+      "formPage": 1,
+      "scanPage": 9,
+      "question": "Name of defendant (including any reference)",
+      "kind": "multi",
+      "value": "Simon Notaperson and Aisha Notaperson"
+    },
+    "64": {
+      "form": "N119_ENGLAND",
+      "formPage": 1,
+      "scanPage": 9,
+      "question": "1. The claimant has a right to possession of",
+      "kind": "address",
+      "value": {
+        "line1": "27 Example Crescent",
+        "line2": "Yiewsley",
+        "town": "West Drayton",
+        "county": "Greater London",
+        "postcode": "UB7 0DG"
+      }
+    },
+    "65": {
+      "form": "N119_ENGLAND",
+      "formPage": 1,
+      "scanPage": 9,
+      "question": "2. Persons in possession of the property",
+      "kind": "multi",
+      "value": "Simon Notaperson and Aisha Notaperson, the borrowers, and their two children."
+    },
+    "66": {
+      "form": "N119_ENGLAND",
+      "formPage": 2,
+      "scanPage": 10,
+      "question": "3.1 Type of tenancy",
+      "kind": "multi",
+      "value": "None. The defendants are the borrowers under a legal charge dated 14 March 2019 (mortgage account 00-FICT-4471)."
+    },
+    "67": {
+      "form": "N119_ENGLAND",
+      "formPage": 2,
+      "scanPage": 10,
+      "question": "3.1 Date tenancy started",
+      "kind": "date8",
+      "value": "2019-03-14"
+    },
+    "68": {
+      "form": "N119_ENGLAND",
+      "formPage": 2,
+      "scanPage": 10,
+      "question": "3.2 The current rent is £",
+      "kind": "text",
+      "value": "1284.16"
+    },
+    "69": {
+      "form": "N119_ENGLAND",
+      "formPage": 2,
+      "scanPage": 10,
+      "question": "3.2 and is payable each",
+      "kind": "one",
+      "value": "month"
+    },
+    "70": {
+      "form": "N119_ENGLAND",
+      "formPage": 2,
+      "scanPage": 10,
+      "question": "3.2 other - please specify",
+      "kind": "text",
+      "value": null
+    },
+    "71": {
+      "form": "N119_ENGLAND",
+      "formPage": 2,
+      "scanPage": 10,
+      "question": "3.3 Unpaid rent should be calculated at £ per day",
+      "kind": "text",
+      "value": "42.22"
+    },
+    "72": {
+      "form": "N119_ENGLAND",
+      "formPage": 3,
+      "scanPage": 11,
+      "question": "4.1 Reason the claimant is seeking possession (details are set out below)",
+      "kind": "multi",
+      "value": "The defendants have not paid the monthly instalments due under the legal charge. The arrears are £9,862.40, about seven and a half months of instalments, and the balance outstanding on the mortgage is £214,309.77. The claimant asks for possession so that it can sell the property."
+    },
+    "73": {
+      "form": "N119_ENGLAND",
+      "formPage": 4,
+      "scanPage": 12,
+      "question": "5. Steps already taken to recover any arrears",
+      "kind": "multi",
+      "value": "Arrears letters were sent every month from April 2026. The claimant offered a payment arrangement on 19 June 2026 and a further one on 2 September 2026; neither was accepted. A letter under the pre-action protocol for possession claims based on mortgage arrears was sent on 1 October 2026."
+    },
+    "74": {
+      "form": "N119_ENGLAND",
+      "formPage": 4,
+      "scanPage": 12,
+      "question": "6. The appropriate notice",
+      "kind": "one",
+      "value": "other"
+    },
+    "75": {
+      "form": "N119_ENGLAND",
+      "formPage": 4,
+      "scanPage": 12,
+      "question": "6. other - please specify",
+      "kind": "text",
+      "value": "Letter under the mortgage arrears pre-action protocol"
+    },
+    "76": {
+      "form": "N119_ENGLAND",
+      "formPage": 4,
+      "scanPage": 12,
+      "question": "6. was served on the defendant on",
+      "kind": "date8",
+      "value": "2026-10-01"
+    },
+    "77": {
+      "form": "N119_ENGLAND",
+      "formPage": 4,
+      "scanPage": 12,
+      "question": "7.1 Information known about the defendant's circumstances",
+      "kind": "multi",
+      "value": "The first defendant was made redundant in February 2026. The second defendant works part time. They have two children at primary school."
+    },
+    "78": {
+      "form": "N119_ENGLAND",
+      "formPage": 5,
+      "scanPage": 13,
+      "question": "8.1 Financial or other information about the claimant",
+      "kind": "multi",
+      "value": "The claimant has offered two payment arrangements and has referred the defendants to free debt advice."
+    },
+    "79": {
+      "form": "N119_ENGLAND",
+      "formPage": 5,
+      "scanPage": 13,
+      "question": "9.1 Underlessee or mortgagee",
+      "kind": "one",
+      "value": "There is no underlessee or mortgagee"
+    },
+    "80": {
+      "form": "N119_ENGLAND",
+      "formPage": 5,
+      "scanPage": 13,
+      "question": "9.1 Name",
+      "kind": "text",
+      "value": null
+    },
+    "81": {
+      "form": "N119_ENGLAND",
+      "formPage": 5,
+      "scanPage": 13,
+      "question": "9.1 Address",
+      "kind": "address",
+      "value": {
+        "line1": null,
+        "line2": null,
+        "town": null,
+        "county": null,
+        "postcode": null
+      }
+    },
+    "82": {
+      "form": "N119_ENGLAND",
+      "formPage": 6,
+      "scanPage": 14,
+      "question": "10.1 Orders asked for",
+      "kind": "court-only",
+      "value": null
+    },
+    "83": {
+      "form": "N119_ENGLAND",
+      "formPage": 6,
+      "scanPage": 14,
+      "question": "10.2 In the alternative, demotion or suspension of right to buy?",
+      "kind": "one",
+      "value": "No"
+    },
+    "84": {
+      "form": "N119_ENGLAND",
+      "formPage": 6,
+      "scanPage": 14,
+      "question": "11. The demotion claim / suspension claim",
+      "kind": "many",
+      "value": []
+    },
+    "85": {
+      "form": "N119_ENGLAND",
+      "formPage": 6,
+      "scanPage": 14,
+      "question": "11. is made under",
+      "kind": "many",
+      "value": []
+    },
+    "86": {
+      "form": "N119_ENGLAND",
+      "formPage": 6,
+      "scanPage": 14,
+      "question": "12. The claimant is a",
+      "kind": "one",
+      "value": null
+    },
+    "87": {
+      "form": "N119_ENGLAND",
+      "formPage": 7,
+      "scanPage": 15,
+      "question": "13. Statement of express terms served?",
+      "kind": "one",
+      "value": null
+    },
+    "88": {
+      "form": "N119_ENGLAND",
+      "formPage": 7,
+      "scanPage": 15,
+      "question": "13. Details",
+      "kind": "multi",
+      "value": null
+    },
+    "89": {
+      "form": "N119_ENGLAND",
+      "formPage": 8,
+      "scanPage": 16,
+      "question": "14. The claimant is claiming",
+      "kind": "many",
+      "value": []
+    },
+    "90": {
+      "form": "N119_ENGLAND",
+      "formPage": 8,
+      "scanPage": 16,
+      "question": "14. Details of the conduct alleged and any other matters relied upon",
+      "kind": "multi",
+      "value": null
+    },
+    "91": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "Statement of truth",
+      "kind": "one",
+      "value": "The claimant believes"
+    },
+    "92": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "Signature",
+      "kind": "signature",
+      "value": "Imran Testwell"
+    },
+    "93": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "Signed as",
+      "kind": "one",
+      "value": "Claimant's legal representative"
+    },
+    "94": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "Date",
+      "kind": "date8",
+      "value": "2026-12-08"
+    },
+    "95": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "Full name",
+      "kind": "text",
+      "value": "Imran Testwell"
+    },
+    "96": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "Name of claimant's legal representative's firm",
+      "kind": "text",
+      "value": "Caldwell Placeholder LLP"
+    },
+    "97": {
+      "form": "N119_ENGLAND",
+      "formPage": 9,
+      "scanPage": 17,
+      "question": "If signing on behalf of firm or company give position or office held",
+      "kind": "text",
+      "value": "Solicitor"
+    },
+    "46-number": {
+      "form": "N5_ENGLAND",
+      "formPage": 6,
+      "scanPage": 6,
+      "question": "Your account number PBA_______",
+      "kind": "comb",
+      "value": null
+    },
+    "86-other": {
+      "form": "N119_ENGLAND",
+      "formPage": 6,
+      "scanPage": 14,
+      "question": "12. other - please specify (text)",
+      "kind": "multi",
+      "value": null
+    }
+  },
+  "attachments": [],
+  "notes": [
+    "A real mortgage claim attaches N120, not N119; the N119 here is filled as a lender who used the wrong form would."
+  ]
+}
