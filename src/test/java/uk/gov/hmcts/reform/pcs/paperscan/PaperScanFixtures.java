@@ -29,7 +29,10 @@ public final class PaperScanFixtures {
             new PaperClaimReviewRequest.Tenancy("ASSURED_TENANCY", null, null, null, "2019-03-01"),
             new PaperClaimReviewRequest.Rent("650.00", "MONTHLY", null, null),
             new PaperClaimReviewRequest.DailyRate("21.37", true, null),
-            "1250.50", List.of("GROUND_8"), null);
+            "1250.50", List.of("GROUND_8"), null,
+            new PaperClaimReviewRequest.Fees(null, null, null, "CARD", null, null),
+            new PaperClaimReviewRequest.StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "Priya Raman", "Landlord", null,
+                                                         "2026-12-10"));
     }
 
     public static Builder snapshot(PaperScanStatus status) {

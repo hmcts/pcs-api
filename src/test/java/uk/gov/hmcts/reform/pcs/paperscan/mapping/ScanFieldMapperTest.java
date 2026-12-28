@@ -10,11 +10,14 @@ import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeRe
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Page;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Paragraph;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -507,6 +510,250 @@ class ScanFieldMapperTest {
         });
     }
 
+    @Test
+    void shouldPlaceTheGroundsOnPage5OfTheExampleScanEvenThoughNothingIsTicked() throws IOException {
+        // When
+        ExtractedField grounds = field(underTest.map(fixture("n5-n119-filled.json")), ScanField.POSSESSION_GROUNDS);
+
+        // Then
+        assertThat(grounds.outcome()).isEqualTo(FieldOutcome.MISSING);
+        assertThat(grounds.text()).isNull();
+        assertThat(grounds.pageNumber()).isEqualTo(5);
+        assertThat(grounds.regions()).hasSize(N5Ground.values().length)
+            .allSatisfy(region -> assertThat(region.page()).isEqualTo(5));
+    }
+
+    @Test
+    void shouldKeepEveryGroundBoxAsARegionWhenSomeAreTicked() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(5, "N5 ENGLAND Claim form")),
+            pair("rent arrears (online issue available)", ":selected:", 0.95, 5, 1.0),
+            pair("trespass", ":unselected:", 0.95, 5, 1.3));
+
+        // When
+        ExtractedField grounds = field(underTest.map(result), ScanField.POSSESSION_GROUNDS);
+
+        // Then
+        assertThat(grounds.text()).isEqualTo("Rent arrears");
+        assertThat(grounds.regions()).hasSize(2);
+    }
+
+    @Test
+    void shouldPlaceTheFeesOnPage6OfTheExampleScanAndReadNothingFromIt() throws IOException {
+        // When
+        List<ExtractedField> fields = underTest.map(fixture("n5-n119-filled.json"));
+
+        // Then
+        assertThat(field(fields, ScanField.FEE_NOT_INCLUDED).regions()).hasSize(4);
+        assertThat(field(fields, ScanField.FEE_PAYMENT_METHOD).regions()).hasSize(N5PaymentMethod.values().length);
+        assertThat(field(fields, ScanField.FEE_ACCOUNT).regions()).isNotEmpty();
+        assertThat(List.of(ScanField.FEE_NOT_INCLUDED, ScanField.FEE_PAYMENT_METHOD, ScanField.FEE_ACCOUNT))
+            .allSatisfy(scanField -> {
+                ExtractedField fee = field(fields, scanField);
+                assertThat(fee.outcome()).isEqualTo(FieldOutcome.MISSING);
+                assertThat(fee.text()).isNull();
+                assertThat(fee.pageNumber()).isEqualTo(6);
+                assertThat(fee.regions()).allSatisfy(region -> assertThat(region.page()).isEqualTo(6));
+            });
+    }
+
+    @Test
+    void shouldPlaceTheStatementOfTruthOnPage7OfTheExampleScanAndReadNothingFromIt() throws IOException {
+        // When
+        ExtractedField statement = field(underTest.map(fixture("n5-n119-filled.json")), ScanField.STATEMENT_OF_TRUTH);
+
+        // Then
+        assertThat(statement.outcome()).isEqualTo(FieldOutcome.MISSING);
+        assertThat(statement.text()).isNull();
+        assertThat(statement.pageNumber()).isEqualTo(7);
+        assertThat(statement.regions()).hasSize(9).allSatisfy(region -> assertThat(region.page()).isEqualTo(7));
+    }
+
+    @Test
+    void shouldReadHelpWithFeesAppliedForOnlineWithItsReference() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("I have not included payment because", ":selected:", 0.99, 6, 2.0),
+            pair("I have applied for Help with Fees online and my reference number is", ":selected:", 0.98, 6, 2.5),
+            pair("Reference", "hwf-a1b-23c", 0.95, 6, 2.6),
+            pair("H WF I am applying for Help with Fees, see attached form EX160 guidance.", ":unselected:", 0.97,
+                 6, 3.0),
+            pair("Other - please explain why", ":unselected:", 0.99, 6, 3.5));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Help with Fees applied for online: HWF-A1B-23C");
+        assertThat(reason.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(reason.confidence()).isEqualTo(0.95);
+        assertThat(reason.pageNumber()).isEqualTo(6);
+        assertThat(N5FeeReason.read(reason.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.reason()).isEqualTo(N5FeeReason.HWF_ONLINE);
+            assertThat(reading.detail()).isEqualTo("HWF-A1B-23C");
+        });
+    }
+
+    @Test
+    void shouldReadHelpWithFeesBeingAppliedForWithForm160() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("H WF I am applying for Help with Fees, see attached form EX160 guidance.", ":selected:", 0.97,
+                 6, 3.0),
+            pair("Other - please explain why", ":unselected:", 0.99, 6, 3.5));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Help with Fees being applied for, form EX160");
+        assertThat(reason.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+    }
+
+    @Test
+    void shouldReadTheTickedPaymentMethodAndAskForCheckingWhenSeveralAreTicked() {
+        // Given
+        AnalyzeResult one = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("A debit or credit card payment", ":selected:", 0.99, 6, 5.0),
+            pair("I attached a cheque or postal order, made payable to 'HMCTS'", ":unselected:", 0.99, 6, 6.0));
+        AnalyzeResult two = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("A debit or credit card payment", ":selected:", 0.99, 6, 5.0),
+            pair("I attached a cheque or postal order, made payable to 'HMCTS'", ":selected:", 0.99, 6, 6.0));
+
+        // When
+        ExtractedField method = field(underTest.map(one), ScanField.FEE_PAYMENT_METHOD);
+        ExtractedField several = field(underTest.map(two), ScanField.FEE_PAYMENT_METHOD);
+
+        // Then
+        assertThat(method.text()).isEqualTo("Debit or credit card");
+        assertThat(method.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(several.text()).isEqualTo("Debit or credit card");
+        assertThat(several.outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE);
+    }
+
+    @Test
+    void shouldReadTheFeeAccountNumberWithItsPrefixAndTheReference() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("Fee account details - for use by legal professionals Your account number", ":selected:", 0.99, 6,
+                 8.0),
+            pair("Your account number", "123 4567", 0.9, 6, 8.4),
+            pair("Your reference (if applicable)", "CASE-42", 0.92, 6, 9.0));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.FEE_PAYMENT_METHOD).text()).isEqualTo("Fee account (PBA)");
+        ExtractedField account = field(fields, ScanField.FEE_ACCOUNT);
+        assertThat(account.text()).isEqualTo("Account number: PBA1234567\nReference: CASE-42");
+        assertThat(account.confidence()).isEqualTo(0.9);
+        assertThat(FeeAccountReading.read(account.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.accountNumber()).isEqualTo("PBA1234567");
+            assertThat(reading.reference()).isEqualTo("CASE-42");
+        });
+    }
+
+    @Test
+    void shouldNotTakeThePrintedPbaPrefixForTheReference() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("Your reference (if applicable)", "PBA", 0.99, 6, 9.0));
+
+        // When
+        ExtractedField account = field(underTest.map(result), ScanField.FEE_ACCOUNT);
+
+        // Then
+        assertThat(account.outcome()).isEqualTo(FieldOutcome.MISSING);
+        assertThat(account.regions()).hasSize(1);
+    }
+
+    @Test
+    void shouldReadTheStatementOfTruthSignedByALegalRepresentative() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(7, "N5 ENGLAND Claim form")),
+            pair("I believe that the facts stated in this claim form and any attached sheets are true.",
+                 ":unselected:", 0.99, 7, 1.8),
+            pair("The claimant(s) believe(s) that the facts stated in this claim form and any attached sheets are "
+                     + "true. I am authorised by the claimant(s) to sign this statement.", ":selected:", 0.98, 7, 2.4),
+            pair("Claimant", ":unselected:", 0.99, 7, 4.5),
+            pair("Litigation friend (where Claimant is a child or a protected party)", ":unselected:", 0.99, 7, 4.8),
+            pair("Claimant's legal representative (as defined by CPR 2.3(1))", ":selected:", 0.97, 7, 5.1),
+            pair("Date", "01/03/2026", 0.96, 7, 5.6),
+            pair("Full name", "Sarah Okafor", 0.95, 7, 6.8),
+            pair("Name of claimant's legal representative's firm", "Okafor & Co", 0.94, 7, 7.4),
+            pair("If signing on behalf of firm or company, give position or office held", "Partner", 0.93, 7, 8.3));
+
+        // When
+        ExtractedField statement = field(underTest.map(result), ScanField.STATEMENT_OF_TRUTH);
+
+        // Then
+        assertThat(statement.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(statement.pageNumber()).isEqualTo(7);
+        assertThat(statement.confidence()).isEqualTo(0.93);
+        assertThat(statement.regions()).hasSize(9);
+        assertThat(StatementOfTruthReading.read(statement.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.statement()).isEqualTo(N5Statement.AGREED);
+            assertThat(reading.signer()).isEqualTo(N5Signer.LEGAL_REPRESENTATIVE);
+            assertThat(reading.fullName()).isEqualTo("Sarah Okafor");
+            assertThat(reading.position()).isEqualTo("Partner");
+            assertThat(reading.firmName()).isEqualTo("Okafor & Co");
+            assertThat(reading.dateSigned()).isEqualTo(LocalDate.of(2026, 3, 1));
+        });
+    }
+
+    @Test
+    void shouldReadALitigationFriendWhoBelievesTheFactsAndADateInSeparateBoxes() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(7, "N5 ENGLAND Claim form")),
+            pair("I believe that the facts stated in this claim form and any attached sheets are true.",
+                 ":selected:", 0.99, 7, 1.8),
+            pair("The claimant(s) believe(s) that the facts stated in this claim form and any attached sheets are "
+                     + "true. I am authorised by the claimant(s) to sign this statement.", ":unselected:", 0.98, 7,
+                 2.4),
+            pair("Litigation friend (where Claimant is a child or a protected party)", ":selected:", 0.99, 7, 4.8),
+            pair("Day", "03", 0.96, 7, 6.0),
+            pair("Month", "11", 0.96, 7, 6.0),
+            pair("Year", "2026", 0.96, 7, 6.0),
+            pair("Full name", "Joan Raman", 0.95, 7, 6.8));
+
+        // When
+        ExtractedField statement = field(underTest.map(result), ScanField.STATEMENT_OF_TRUTH);
+
+        // Then
+        assertThat(StatementOfTruthReading.read(statement.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.statement()).isEqualTo(N5Statement.BELIEVE_TRUE);
+            assertThat(reading.signer()).isEqualTo(N5Signer.LITIGATION_FRIEND);
+            assertThat(reading.fullName()).isEqualTo("Joan Raman");
+            assertThat(reading.position()).isNull();
+            assertThat(reading.dateSigned()).isEqualTo(LocalDate.of(2026, 11, 3));
+        });
+    }
+
+    @Test
+    void shouldNotReadTheSigningBoxesOfAnotherPageAsTheStatementOfTruth() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(2, "N5 ENGLAND Claim form")),
+            pair("Full name", "Someone Else", 0.95, 2, 2.0));
+
+        // When
+        ExtractedField statement = field(underTest.map(result), ScanField.STATEMENT_OF_TRUTH);
+
+        // Then
+        assertThat(statement.outcome()).isEqualTo(FieldOutcome.MISSING);
+        assertThat(statement.regions()).isEmpty();
+    }
+
     private AnalyzeResult fixture(String name) throws IOException {
         JsonNode analyzeResult = objectMapper.readTree(new File(FIXTURES + name)).path("analyzeResult");
         return objectMapper.treeToValue(analyzeResult, AnalyzeResult.class);
@@ -518,6 +765,13 @@ class ScanFieldMapperTest {
 
     private static AnalyzeResult result(List<Paragraph> paragraphs, KeyValuePair... pairs) {
         return new AnalyzeResult("prebuilt-layout", List.of(pairs), List.of(), paragraphs);
+    }
+
+    private static AnalyzeResult placed(List<Paragraph> paragraphs, KeyValuePair... pairs) {
+        List<Page> pages = IntStream.rangeClosed(1, 9)
+            .mapToObj(number -> new Page(number, 8.2639, 11.6806, "inch", List.of()))
+            .toList();
+        return new AnalyzeResult("prebuilt-layout", List.of(pairs), pages, paragraphs);
     }
 
     private static Paragraph footer(int page, String content) {

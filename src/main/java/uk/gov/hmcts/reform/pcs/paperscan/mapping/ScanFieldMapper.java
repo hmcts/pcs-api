@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.mapping;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
@@ -12,12 +13,15 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Box;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Role;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Source;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,8 +29,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reads each {@link ScanField} from a scan by placing the key-value pairs in the form and section they are printed
@@ -48,6 +55,20 @@ public class ScanFieldMapper {
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9]+");
     private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
     private static final Pattern HAS_LETTER_OR_DIGIT = Pattern.compile("[\\p{L}\\d]");
+    private static final Pattern HWF_REFERENCE = Pattern.compile(
+        "HWF-?[A-Z0-9]{3}-?[A-Z0-9]{3}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REAL_REFERENCE = Pattern.compile(
+        "^(?!\\s*PBA\\s*$)[\\s\\S]*[\\p{L}\\d]", Pattern.CASE_INSENSITIVE);
+    private static final List<String> FEE_ACCOUNT_LABELS = List.of(
+        "your account number", "pba account number", "fee account number", "pba");
+    private static final List<String> FEE_REFERENCE_LABELS = List.of("your reference if applicable");
+    private static final List<String> POSITION_LABELS = List.of(
+        "If signing on behalf of firm or company, give position or office held", "position or office held");
+    private static final List<String> FIRM_LABELS = List.of(
+        "Name of claimant's legal representative's firm", "name of firm");
+    private static final List<String> SIGNING_LABELS = Stream.of(
+        List.of("date", "date signed", "day", "month", "year", "full name"), POSITION_LABELS, FIRM_LABELS)
+        .flatMap(List::stream).toList();
 
     public List<ExtractedField> map(AnalyzeResult result) {
         FormLayout layout = FormLayout.of(result);
@@ -111,15 +132,26 @@ public class ScanFieldMapper {
             if (found.isPresent()) {
                 Found value = found.get();
                 return new ExtractedField(field, value.label(), value.text(), value.confidence(), value.page(),
-                                          outcomeFor(field, value), regionsOf(value.items(), pages));
+                                          outcomeFor(field, value),
+                                          regionsOf(withBoxes(outline(source, layout), value.items()), pages));
             }
         }
+        List<Item> boxes = field.getSources().stream()
+            .flatMap(source -> outline(source, layout).stream())
+            .toList();
         return field.getSources().stream()
             .map(source -> unansweredLabel(source, layout))
             .flatMap(Optional::stream)
             .findFirst()
-            .map(item -> ExtractedField.missing(field, clean(item.label()), item.page()))
-            .orElseGet(() -> ExtractedField.missing(field, null, null));
+            .map(item -> ExtractedField.missing(field, clean(item.label()), item.page(), regionsOf(boxes, pages)))
+            .orElseGet(() -> ExtractedField.missing(field, null, boxes.isEmpty() ? null : boxes.getFirst().page(),
+                                                    regionsOf(boxes, pages)));
+    }
+
+    private static List<Item> withBoxes(List<Item> boxes, List<Item> read) {
+        Set<Item> all = new LinkedHashSet<>(boxes);
+        all.addAll(read);
+        return List.copyOf(all);
     }
 
     private FieldOutcome outcomeFor(ScanField field, Found found) {
@@ -145,7 +177,216 @@ public class ScanFieldMapper {
             case PARTIES -> readParties(source, layout);
             case SELECTION -> readSelection(source, layout);
             case TICKS -> readTicks(source, layout);
+            case FEE_REASON -> readFeeReason(source, layout);
+            case FEE_METHOD -> readFeeMethod(source, layout);
+            case FEE_ACCOUNT -> readFeeAccount(source, layout);
+            case STATEMENT_OF_TRUTH -> readStatementOfTruth(source, layout);
         };
+    }
+
+    /**
+     * Every box a field is read from, ticked or not, so that the field is placed on its page even when nothing is
+     * ticked. Fields that are not read from boxes have none.
+     */
+    private List<Item> outline(Source source, FormLayout layout) {
+        return switch (source.kind()) {
+            case TICKS -> boxesOf(layout, source.form(), N5Ground.values(), N5Ground::getLabels).keySet().stream()
+                .toList();
+            case FEE_REASON -> {
+                List<Item> boxes = new ArrayList<>(boxesOf(layout, source.form(), N5FeeReason.values(),
+                                                           N5FeeReason::getLabels).keySet());
+                boxes.addAll(items(layout, source.form())
+                                 .filter(item -> isSelectionMark(item.value())
+                                     && labelScore(item.label(), List.of(N5FeeReason.PARENT_LABEL))
+                                     >= MATCH_THRESHOLD).toList());
+                yield boxes;
+            }
+            case FEE_METHOD -> List.copyOf(boxesOf(layout, source.form(), N5PaymentMethod.values(),
+                                                   N5PaymentMethod::getLabels).keySet());
+            case FEE_ACCOUNT -> items(layout, source.form())
+                .filter(item -> labelScore(item.label(), FEE_ACCOUNT_LABELS) >= MATCH_THRESHOLD
+                    || labelScore(item.label(), FEE_REFERENCE_LABELS) >= MATCH_THRESHOLD)
+                .toList();
+            case STATEMENT_OF_TRUTH -> statementOfTruthBoxes(layout, source.form());
+            default -> List.of();
+        };
+    }
+
+    private static Stream<Item> items(FormLayout layout, Form form) {
+        return layout.items().stream().filter(item -> item.form() == form);
+    }
+
+    /**
+     * The selection boxes that are printed with one of the options, each paired with the option whose labels it
+     * matches best, in reading order.
+     */
+    private static <T> Map<Item, T> boxesOf(FormLayout layout, Form form, T[] options,
+                                            Function<T, List<String>> labels) {
+        Map<Item, T> boxes = new LinkedHashMap<>();
+        items(layout, form)
+            .filter(item -> isSelectionMark(item.value()))
+            .forEach(item -> Arrays.stream(options)
+                .map(option -> new ScoredOption<>(option, labelScore(item.label(), labels.apply(option))))
+                .filter(scored -> scored.score() >= MATCH_THRESHOLD)
+                .max(Comparator.comparingDouble(ScoredOption::score))
+                .ifPresent(scored -> boxes.put(item, scored.option())));
+        return boxes;
+    }
+
+    private Optional<Found> readFeeReason(Source source, FormLayout layout) {
+        Map<Item, N5FeeReason> boxes = boxesOf(layout, source.form(), N5FeeReason.values(), N5FeeReason::getLabels);
+        List<Map.Entry<Item, N5FeeReason>> ticked = boxes.entrySet().stream()
+            .filter(box -> ScanValueParser.SELECTED.equals(box.getKey().value()))
+            .toList();
+        if (ticked.isEmpty()) {
+            return Optional.empty();
+        }
+        Item box = ticked.getFirst().getKey();
+        N5FeeReason reason = ticked.getFirst().getValue();
+        List<Item> used = new ArrayList<>(List.of(box));
+        String detail = null;
+        if (reason == N5FeeReason.HWF_ONLINE) {
+            Optional<Item> reference = items(layout, source.form())
+                .filter(item -> item.page() == box.page() && HWF_REFERENCE.matcher(
+                    Objects.toString(item.value(), "") + " " + item.label()).find())
+                .findFirst();
+            detail = reference.map(item -> CitizenClaimHelpWithFees.canonicalReference(
+                firstMatch(HWF_REFERENCE, Objects.toString(item.value(), "") + " " + item.label()))).orElse(null);
+            reference.ifPresent(used::add);
+        }
+        return Optional.of(new Found(clean(box.label()), reason.text(detail), minConfidence(used), box.page(),
+                                     ticked.size() > 1, used));
+    }
+
+    private Optional<Found> readFeeMethod(Source source, FormLayout layout) {
+        List<Map.Entry<Item, N5PaymentMethod>> ticked = boxesOf(layout, source.form(), N5PaymentMethod.values(),
+                                                                N5PaymentMethod::getLabels).entrySet().stream()
+            .filter(box -> ScanValueParser.SELECTED.equals(box.getKey().value()))
+            .toList();
+        if (ticked.isEmpty()) {
+            return Optional.empty();
+        }
+        Item box = ticked.getFirst().getKey();
+        return Optional.of(new Found(clean(box.label()), ticked.getFirst().getValue().getDisplayName(),
+                                     box.pair().confidence(), box.page(), ticked.size() > 1, List.of(box)));
+    }
+
+    private Optional<Found> readFeeAccount(Source source, FormLayout layout) {
+        Optional<Item> account = best(source, layout, FEE_ACCOUNT_LABELS, HAS_DIGIT);
+        Optional<Item> reference = best(source, layout, FEE_REFERENCE_LABELS, REAL_REFERENCE);
+        if (account.isEmpty() && reference.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Item> used = Stream.of(account, reference).flatMap(Optional::stream).toList();
+        String text = new FeeAccountReading(account.map(item -> FeeAccountReading.accountNumber(item.value()))
+                                                .orElse(null),
+                                            reference.map(Item::value).orElse(null)).text();
+        return Optional.of(new Found("Fee account number and reference", text, minConfidence(used),
+                                     used.getFirst().page(), used));
+    }
+
+    /**
+     * The boxes of the statement of truth: the two statements, who signed, and the date, name, firm and position
+     * boxes beneath them. They are all on the page of the statements.
+     */
+    private List<Item> statementOfTruthBoxes(FormLayout layout, Form form) {
+        Map<Item, N5Statement> statements = statementBoxes(layout, form);
+        if (statements.isEmpty()) {
+            return List.of();
+        }
+        int page = statements.keySet().iterator().next().page();
+        List<Item> boxes = new ArrayList<>(statements.keySet());
+        boxes.addAll(signerBoxes(layout, form, page).keySet());
+        boxes.addAll(items(layout, form)
+                         .filter(item -> item.page() == page && !isSelectionMark(item.value()))
+                         .filter(item -> labelScore(item.label(), SIGNING_LABELS) >= MATCH_THRESHOLD)
+                         .toList());
+        return boxes;
+    }
+
+    private static Map<Item, N5Statement> statementBoxes(FormLayout layout, Form form) {
+        Map<Item, N5Statement> boxes = new LinkedHashMap<>();
+        boxesOf(layout, form, N5Statement.values(), N5Statement::getLabels).forEach((item, statement) -> {
+            boolean authorised = normalise(item.label()).contains("authorised");
+            boxes.put(item, authorised ? N5Statement.AGREED : statement);
+        });
+        return boxes;
+    }
+
+    private static Map<Item, N5Signer> signerBoxes(FormLayout layout, Form form, int page) {
+        Map<Item, N5Signer> boxes = new LinkedHashMap<>();
+        boxesOf(layout, form, N5Signer.values(), N5Signer::getLabels).forEach((item, signer) -> {
+            if (item.page() == page) {
+                boxes.put(item, signer);
+            }
+        });
+        return boxes;
+    }
+
+    private Optional<Found> readStatementOfTruth(Source source, FormLayout layout) {
+        Map<Item, N5Statement> statements = statementBoxes(layout, source.form());
+        if (statements.isEmpty()) {
+            return Optional.empty();
+        }
+        int page = statements.keySet().iterator().next().page();
+        List<Item> ticked = new ArrayList<>();
+        List<Item> tickedStatements = statements.keySet().stream()
+            .filter(item -> ScanValueParser.SELECTED.equals(item.value())).toList();
+        Map<Item, N5Signer> signers = signerBoxes(layout, source.form(), page);
+        List<Item> tickedSigners = signers.keySet().stream()
+            .filter(item -> ScanValueParser.SELECTED.equals(item.value())).toList();
+        ticked.addAll(tickedStatements);
+        ticked.addAll(tickedSigners);
+
+        Optional<Item> name = signing(layout, source.form(), page, List.of("full name"), HAS_LETTER_OR_DIGIT);
+        Optional<Item> position = signing(layout, source.form(), page, POSITION_LABELS, HAS_LETTER_OR_DIGIT);
+        Optional<Item> firm = signing(layout, source.form(), page, FIRM_LABELS, HAS_LETTER_OR_DIGIT);
+        Optional<DateRead> date = signedDate(layout, source.form(), page);
+        List<Item> used = new ArrayList<>(ticked);
+        Stream.of(name, position, firm).flatMap(Optional::stream).forEach(used::add);
+        date.ifPresent(read -> used.addAll(read.items()));
+        if (used.isEmpty()) {
+            return Optional.empty();
+        }
+
+        StatementOfTruthReading reading = new StatementOfTruthReading(
+            tickedStatements.isEmpty() ? null : statements.get(tickedStatements.getFirst()),
+            tickedSigners.isEmpty() ? null : signers.get(tickedSigners.getFirst()),
+            name.map(Item::value).orElse(null), position.map(Item::value).orElse(null),
+            firm.map(Item::value).orElse(null), date.map(DateRead::date).orElse(null));
+        return Optional.of(new Found("Statement of truth", reading.text(), minConfidence(used), page,
+                                     tickedStatements.size() > 1 || tickedSigners.size() > 1, used));
+    }
+
+    private Optional<Item> signing(FormLayout layout, Form form, int page, List<String> labels, Pattern realValue) {
+        return items(layout, form)
+            .filter(item -> item.page() == page && item.value() != null && !isSelectionMark(item.value())
+                && realValue.matcher(item.value()).find())
+            .map(item -> new Scored(item, labelScore(item.label(), labels)))
+            .filter(scored -> scored.score() >= MATCH_THRESHOLD)
+            .max(Comparator.comparingDouble(Scored::score))
+            .map(Scored::item);
+    }
+
+    private Optional<DateRead> signedDate(FormLayout layout, Form form, int page) {
+        Optional<Item> whole = signing(layout, form, page, List.of("date", "date signed"), HAS_DIGIT);
+        if (whole.isPresent()) {
+            return ScanValueParser.date(whole.get().value())
+                .map(date -> new DateRead(date, List.of(whole.get())));
+        }
+        Optional<Item> day = signing(layout, form, page, List.of("day"), HAS_DIGIT);
+        Optional<Item> month = signing(layout, form, page, List.of("month"), HAS_DIGIT);
+        Optional<Item> year = signing(layout, form, page, List.of("year"), HAS_DIGIT);
+        if (day.isEmpty() || month.isEmpty() || year.isEmpty()) {
+            return Optional.empty();
+        }
+        return ScanValueParser.date(day.get().value() + "/" + month.get().value() + "/" + year.get().value())
+            .map(date -> new DateRead(date, List.of(day.get(), month.get(), year.get())));
+    }
+
+    private static String firstMatch(Pattern pattern, String text) {
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.group() : text;
     }
 
     private Optional<Found> readValue(Source source, FormLayout layout, Pattern realValue) {
@@ -353,6 +594,12 @@ public class ScanFieldMapper {
     }
 
     private record ScoredGround(N5Ground ground, double score) {
+    }
+
+    private record ScoredOption<T>(T option, double score) {
+    }
+
+    private record DateRead(LocalDate date, List<Item> items) {
     }
 
     private record Found(String label, String text, Double confidence, Integer page, boolean needsChecking,

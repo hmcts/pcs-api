@@ -35,8 +35,6 @@ import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.util.Locale;
-
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
 /**
@@ -161,7 +159,7 @@ public class CitizenPossessionClaimSubmitService {
      */
     private SubmittedClaim recordHelpWithFees(ClaimEntity claimEntity, PartyEntity claimant, String hwfReference) {
         HelpWithFeesEntity helpWithFeesEntity = new HelpWithFeesEntity();
-        helpWithFeesEntity.setHwfReference(canonicalHwfReference(hwfReference));
+        helpWithFeesEntity.setHwfReference(CitizenClaimHelpWithFees.canonicalReference(hwfReference));
         claimEntity.addFeePayment(FeePaymentEntity.builder()
                                       .party(claimant)
                                       .paymentCallbackHandlerType(CLAIM)
@@ -169,18 +167,6 @@ public class CitizenPossessionClaimSubmitService {
                                       .build());
         pcsCaseRepository.flush();
         return SubmittedClaim.withHelpWithFees();
-    }
-
-    /**
-     * The reference as HWF-XXX-XXX, uppercase, whatever spacing, case and hyphens the claimant typed. A reference
-     * not in that shape, which the validator refuses, is kept trimmed.
-     */
-    private static String canonicalHwfReference(String reference) {
-        String compact = StringUtils.remove(StringUtils.deleteWhitespace(reference), '-').toUpperCase(Locale.ROOT);
-        if (compact.length() != 9 || !compact.startsWith("HWF")) {
-            return reference.trim();
-        }
-        return "HWF-" + compact.substring(3, 6) + "-" + compact.substring(6);
     }
 
     private SubmittedClaim createClaimServiceRequest(long caseReference, PartyEntity claimant) {

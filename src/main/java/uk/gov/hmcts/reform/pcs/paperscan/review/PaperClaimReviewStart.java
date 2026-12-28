@@ -42,6 +42,9 @@ public record PaperClaimReviewStart(
     public record Options(Map<String, List<Option>> claimantTypes, List<Option> claimantKinds,
                           List<Option> tenancyTypes, List<Option> walesOccupationTypes,
                           List<Option> rentFrequencies, Map<String, BigDecimal> dailyRentDivisors,
-                          Map<String, List<GroundOption>> groundSets, Map<String, String> groundSetFor) {
+                          Map<String, List<GroundOption>> groundSets, Map<String, String> groundSetFor,
+                          List<Option> feeNotIncludedReasons, List<Option> paymentMethods,
+                          List<Option> statementOfTruthSigners,
+                          Map<String, List<Option>> statementOfTruthAgreements) {
     }
 }

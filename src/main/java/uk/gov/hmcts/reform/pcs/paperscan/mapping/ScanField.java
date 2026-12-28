@@ -59,7 +59,19 @@ public enum ScanField {
         Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears")),
 
     POSSESSION_GROUNDS("possessionGrounds", "Grounds for possession", ScanField::applyNothing,
-        Source.ticks(N5));
+        Source.ticks(N5)),
+
+    FEE_NOT_INCLUDED("feeNotIncluded", "Why payment of the court fee is not included",
+        ScanField::applyFeeNotIncluded, Source.of(Kind.FEE_REASON, N5)),
+
+    FEE_PAYMENT_METHOD("feePaymentMethod", "How the court fee is paid", ScanField::applyFeePaymentMethod,
+        Source.of(Kind.FEE_METHOD, N5)),
+
+    FEE_ACCOUNT("feeAccount", "Fee account number and reference", ScanField::applyFeeAccount,
+        Source.of(Kind.FEE_ACCOUNT, N5)),
+
+    STATEMENT_OF_TRUTH("statementOfTruth", "Statement of truth", ScanField::applyStatementOfTruth,
+        Source.of(Kind.STATEMENT_OF_TRUTH, N5));
 
     public enum Role {
         CLAIMANT, DEFENDANT
@@ -87,7 +99,8 @@ public enum ScanField {
     }
 
     public enum Kind {
-        VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION, TICKS
+        VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION, TICKS, FEE_REASON, FEE_METHOD, FEE_ACCOUNT,
+        STATEMENT_OF_TRUTH
     }
 
     /**
@@ -121,6 +134,10 @@ public enum ScanField {
 
         static Source ticks(Form form) {
             return new Source(Kind.TICKS, form, null, null, List.of());
+        }
+
+        static Source of(Kind kind, Form form) {
+            return new Source(kind, form, null, null, List.of());
         }
     }
 
@@ -170,6 +187,22 @@ public enum ScanField {
 
     private static boolean applyNothing(PCSCase caseData, String text) {
         return text != null && !text.isBlank();
+    }
+
+    private static boolean applyFeeNotIncluded(PCSCase caseData, String text) {
+        return N5FeeReason.read(text).isPresent();
+    }
+
+    private static boolean applyFeePaymentMethod(PCSCase caseData, String text) {
+        return N5PaymentMethod.fromDisplayName(text).isPresent();
+    }
+
+    private static boolean applyFeeAccount(PCSCase caseData, String text) {
+        return FeeAccountReading.read(text).isPresent();
+    }
+
+    private static boolean applyStatementOfTruth(PCSCase caseData, String text) {
+        return StatementOfTruthReading.read(text).isPresent();
     }
 
     private static boolean applyDefendantNames(PCSCase caseData, String text) {

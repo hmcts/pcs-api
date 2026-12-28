@@ -10,15 +10,24 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimFieldLimits;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.FeeAccountReading;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5PaymentMethod;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityStatus;
@@ -35,7 +44,8 @@ import java.util.stream.Collectors;
 
 /**
  * Checks a reviewed paper claim with the validation the online claim runs on the same answers: the address, the
- * postcode's country and court, the defendants, the rent and the tenancy. Every error is a full sentence for the
+ * postcode's country and court, the defendants, the rent, the tenancy, the grounds, how the court fee is paid and the
+ * statement of truth. Every error is a full sentence for the
  * caseworker.
  */
 @Component
@@ -47,6 +57,7 @@ public class PaperClaimReviewValidator {
         + "should be assigned to, so it cannot be made through this service.";
 
     private static final Pattern AMOUNT = Pattern.compile("\\d+(\\.\\d{1,2})?");
+    private static final Pattern PBA_ACCOUNT = Pattern.compile("PBA\\d{7}");
     private static final int OTHER_FREQUENCY_MAX_LENGTH = 60;
 
     private final AddressValidator addressValidator;
@@ -67,6 +78,8 @@ public class PaperClaimReviewValidator {
         if (StringUtils.isNotBlank(request.arrearsTotal()) && !isAmount(request.arrearsTotal())) {
             errors.add("Enter the total arrears as an amount in pounds, for example 1250.50.");
         }
+        fees(request.fees(), errors);
+        statementOfTruth(request.statementOfTruth(), errors);
         return errors;
     }
 
@@ -201,6 +214,124 @@ public class PaperClaimReviewValidator {
                                .formatted(ClaimFieldLimits.MEDIUM_TEXT));
             }
         }
+    }
+
+    private static void fees(Fees fees, List<String> errors) {
+        boolean noPayment = fees != null && StringUtils.isNotBlank(fees.notIncludedReason());
+        boolean method = fees != null && StringUtils.isNotBlank(fees.paymentMethod());
+        if (!noPayment && !method) {
+            errors.add("Say whether payment of the court fee is included or why it is not.");
+            return;
+        }
+        if (noPayment && method) {
+            errors.add("Choose either why payment of the court fee is not included or how it is paid, not both.");
+            return;
+        }
+        if (noPayment) {
+            feeNotIncluded(fees, errors);
+        } else {
+            feePaymentMethod(fees, errors);
+        }
+    }
+
+    private static void feeNotIncluded(Fees fees, List<String> errors) {
+        N5FeeReason reason = enumValue(N5FeeReason.values(), fees.notIncludedReason());
+        if (reason == null) {
+            errors.add("Select why payment of the court fee is not included from the list.");
+        } else if (reason == N5FeeReason.HWF_ONLINE) {
+            String reference = fees.helpWithFeesReference();
+            if (StringUtils.isBlank(reference)) {
+                errors.add("Enter the Help with Fees reference number.");
+            } else if (reference.length() > CitizenClaimHelpWithFees.HWF_REFERENCE_MAX) {
+                errors.add("The Help with Fees reference number must be %d characters or fewer."
+                               .formatted(CitizenClaimHelpWithFees.HWF_REFERENCE_MAX));
+            } else if (!CitizenClaimHelpWithFees.HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference))
+                .matches()) {
+                errors.add("Enter the Help with Fees reference number in the format HWF-A1B-23C.");
+            }
+        } else if (reason == N5FeeReason.OTHER) {
+            if (StringUtils.isBlank(fees.otherReason())) {
+                errors.add("Explain why payment of the court fee is not included.");
+            } else if (fees.otherReason().length() > ClaimFieldLimits.SHORT_TEXT) {
+                errors.add("The reason payment of the court fee is not included must be %d characters or fewer."
+                               .formatted(ClaimFieldLimits.SHORT_TEXT));
+            }
+        }
+    }
+
+    private static void feePaymentMethod(Fees fees, List<String> errors) {
+        N5PaymentMethod method = enumValue(N5PaymentMethod.values(), fees.paymentMethod());
+        if (method == null) {
+            errors.add("Select how the court fee is paid from the list.");
+        } else if (method == N5PaymentMethod.PBA) {
+            String account = FeeAccountReading.accountNumber(fees.accountNumber());
+            if (StringUtils.isBlank(account)) {
+                errors.add("Enter the fee account number.");
+            } else if (!PBA_ACCOUNT.matcher(account).matches()) {
+                errors.add("Enter the fee account number as PBA followed by 7 numbers, for example PBA1234567.");
+            }
+            if (fees.reference() != null && fees.reference().length() > ClaimFieldLimits.SHORT_TEXT) {
+                errors.add("The fee account reference must be %d characters or fewer."
+                               .formatted(ClaimFieldLimits.SHORT_TEXT));
+            }
+        }
+    }
+
+    private static void statementOfTruth(StatementOfTruth statement, List<String> errors) {
+        if (statement == null || StringUtils.isBlank(statement.completedBy())) {
+            errors.add("Say who signed the statement of truth.");
+            return;
+        }
+        StatementOfTruthCompletedBy completedBy = enumValue(StatementOfTruthCompletedBy.values(),
+                                                            statement.completedBy());
+        if (completedBy == null) {
+            errors.add("Select who signed the statement of truth from the list.");
+            return;
+        }
+        boolean legalRepresentative = completedBy == StatementOfTruthCompletedBy.LEGAL_REPRESENTATIVE;
+        String expected = legalRepresentative ? AgreementClaimantLegalRep.AGREED.name()
+            : StatementOfTruthAgreementClaimant.BELIEVE_TRUE.name();
+        if (!expected.equals(statement.agreement())) {
+            errors.add(legalRepresentative
+                           ? "Confirm that the claimant believes the facts stated in the claim form are true and "
+                               + "that you are authorised to sign the statement."
+                           : "Confirm that you believe the facts stated in the claim form are true.");
+        }
+        if (StringUtils.isBlank(statement.fullName())) {
+            errors.add("Enter the full name of the person who signed the statement of truth.");
+        } else if (statement.fullName().length() > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
+            errors.add("The full name of the person who signed the statement of truth must be %d characters or fewer."
+                           .formatted(ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME));
+        }
+        if (legalRepresentative) {
+            requiredSigningText(statement.firmName(), "the name of the firm", errors);
+            requiredSigningText(statement.position(), "the position or office held", errors);
+        } else if (statement.position() != null
+            && statement.position().length() > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
+            errors.add("The position or office held must be %d characters or fewer."
+                           .formatted(ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME));
+        }
+        if (StringUtils.isNotBlank(statement.dateSigned()) && !isDate(statement.dateSigned())) {
+            errors.add("Enter the date the statement of truth was signed as a real date.");
+        }
+    }
+
+    private static void requiredSigningText(String value, String what, List<String> errors) {
+        if (StringUtils.isBlank(value)) {
+            errors.add("Enter %s of the claimant's legal representative.".formatted(what));
+        } else if (value.length() > ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME) {
+            errors.add("%s of the claimant's legal representative must be %d characters or fewer."
+                           .formatted(StringUtils.capitalize(what), ClaimFieldLimits.STATEMENT_OF_TRUTH_NAME));
+        }
+    }
+
+    private static <E extends Enum<E>> E enumValue(E[] values, String name) {
+        for (E value : values) {
+            if (value.name().equals(name)) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private void defendants(List<Defendant> defendants, List<String> errors) {

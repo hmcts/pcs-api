@@ -13,6 +13,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
@@ -30,6 +34,7 @@ import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.A
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
+import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
 
 /**
@@ -72,7 +77,8 @@ public class PaperClaimAnswersMapper {
             .claimantType(claimantType(request.claimantType()))
             .rentDetails(rentDetails(request))
             .rentArrears(StringUtils.isBlank(request.arrearsTotal()) ? null
-                : RentArrearsSection.builder().total(new BigDecimal(request.arrearsTotal())).build());
+                : RentArrearsSection.builder().total(new BigDecimal(request.arrearsTotal())).build())
+            .statementOfTruth(statementOfTruth(request.statementOfTruth()));
 
         List<DefendantDetails> defendants = request.defendants().stream().map(this::defendant).toList();
         caseData.defendant1(defendants.getFirst());
@@ -101,6 +107,26 @@ public class PaperClaimAnswersMapper {
                 .build());
         }
         return caseData.build();
+    }
+
+    private static StatementOfTruthDetails statementOfTruth(StatementOfTruth statement) {
+        if (statement == null) {
+            return null;
+        }
+        StatementOfTruthCompletedBy completedBy = StatementOfTruthCompletedBy.valueOf(statement.completedBy());
+        StatementOfTruthDetails.StatementOfTruthDetailsBuilder details = StatementOfTruthDetails.builder()
+            .completedBy(completedBy);
+        if (completedBy == StatementOfTruthCompletedBy.CLAIMANT) {
+            details.agreementClaimant(List.of(StatementOfTruthAgreementClaimant.valueOf(statement.agreement())))
+                .fullNameParty(statement.fullName())
+                .positionParty(StringUtils.trimToNull(statement.position()));
+        } else {
+            details.agreementClaimantLegalRep(List.of(AgreementClaimantLegalRep.valueOf(statement.agreement())))
+                .fullNameLegalRep(statement.fullName())
+                .firmNameLegalRep(statement.firmName())
+                .positionLegalRep(statement.position());
+        }
+        return details.build();
     }
 
     private static RentDetails rentDetails(PaperClaimReviewRequest request) {

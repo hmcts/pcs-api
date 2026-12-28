@@ -22,7 +22,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimDocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -32,12 +34,14 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
+import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
@@ -45,6 +49,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -81,6 +86,8 @@ class ScanReviewServiceTest {
     private MoneyFormatter moneyFormatter = new MoneyFormatter();
     @Mock
     private PaperScanService paperScanService;
+    @Mock
+    private StatementOfTruthService statementOfTruthService;
 
     private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
 
@@ -102,7 +109,8 @@ class ScanReviewServiceTest {
 
         underTest = new ScanReviewService(pcsCaseService, claimRepository, partyRepository,
                                           documentRepository, partyService, tenancyLicenceService,
-                                          rentArrearsService, addressMapper, moneyFormatter, paperScanService);
+                                          rentArrearsService, addressMapper, moneyFormatter, paperScanService,
+                                          statementOfTruthService);
     }
 
     @Test
@@ -253,7 +261,7 @@ class ScanReviewServiceTest {
         PaperClaimReviewRequest request = new PaperClaimReviewRequest(base.propertyAddress(),
             base.legislativeCountry(), base.claimant(), base.additionalClaimants(), base.claimantType(),
             base.defendants(), base.tenancy(), base.rent(), base.dailyRate(), base.arrearsTotal(), base.grounds(),
-            "Nuisance to neighbours");
+            "Nuisance to neighbours", base.fees(), base.statementOfTruth());
 
         // When
         underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
@@ -263,6 +271,92 @@ class ScanReviewServiceTest {
             assertThat(ground.getCategory().name()).isEqualTo("PRIVATE_LANDLORD_ASSURED_OTHER");
             assertThat(ground.getDescription()).isEqualTo("Nuisance to neighbours");
         });
+    }
+
+    @Test
+    void shouldKeepHelpWithFeesAppliedForOnlineAsTheOnlineClaimKeepsItWithTheClaimantAsTheParty() {
+        // Given
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+        PaperClaimReviewRequest request = base.withFeesAndStatementOfTruth(
+            new PaperClaimReviewRequest.Fees("HWF_ONLINE", "hwf a1b 23c", null, null, null, null),
+            base.statementOfTruth());
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getFeePayments()).singleElement().satisfies(payment -> {
+            assertThat(payment.getPaymentCallbackHandlerType()).isEqualTo(PaymentCallbackHandlerType.CLAIM);
+            assertThat(payment.getParty()).isSameAs(claimantStub);
+            assertThat(payment.getServiceRequestReference()).isNull();
+            assertThat(payment.getHelpWithFees().getHwfReference()).isEqualTo("HWF-A1B-23C");
+        });
+        assertThat(claim.latestClaimFeePayment()).isPresent();
+    }
+
+    @Test
+    void shouldKeepNoFeePaymentForTheOtherWaysTheFeeIsPaidOrNotIncluded() {
+        // Given
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+        List<PaperClaimReviewRequest.Fees> others = List.of(
+            new PaperClaimReviewRequest.Fees("HWF_EX160", null, null, null, null, null),
+            new PaperClaimReviewRequest.Fees("OTHER", null, "Account being opened", null, null, null),
+            new PaperClaimReviewRequest.Fees(null, null, null, "PBA", "PBA1234567", "CASE-42"));
+
+        for (PaperClaimReviewRequest.Fees fees : others) {
+            PcsCaseEntity fresh = new PcsCaseEntity();
+            fresh.setCaseReference(CASE_REFERENCE);
+            fresh.addParty(claimantStub);
+            when(pcsCaseService.createCaseFromPaperScan(CASE_REFERENCE)).thenReturn(fresh);
+            when(partyService.findClaimantStub(fresh)).thenReturn(Optional.of(claimantStub));
+
+            // When
+            underTest.createClaim(CASE_REFERENCE,
+                                  scan(base.withFeesAndStatementOfTruth(fees, base.statementOfTruth())),
+                                  reviewedClaim());
+
+            // Then
+            assertThat(fresh.getMainClaim().getFeePayments()).as(String.valueOf(fees)).isEmpty();
+        }
+    }
+
+    @Test
+    void shouldSaveTheStatementOfTruthTheOnlineClaimBuildsWithTheDateItWasSigned() {
+        // Given
+        StatementOfTruthEntity statement = StatementOfTruthEntity.builder()
+            .completedBy(StatementOfTruthCompletedBy.CLAIMANT).fullName("Priya Raman")
+            .completedDate(LocalDateTime.of(2026, 12, 28, 10, 0)).build();
+        PCSCase reviewed = reviewedClaim();
+        when(statementOfTruthService.createStatementOfTruthEntity(reviewed)).thenReturn(statement);
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
+
+        // Then
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getStatementOfTruth()).isSameAs(statement);
+        assertThat(statement.getClaim()).isSameAs(claim);
+        assertThat(statement.getCompletedDate()).isEqualTo(LocalDateTime.of(2026, 12, 10, 0, 0));
+    }
+
+    @Test
+    void shouldKeepTheCompletedDateTheOnlineClaimGivesWhenNoSigningDateWasRead() {
+        // Given
+        PaperClaimReviewRequest base = PaperScanFixtures.validAnswers();
+        PaperClaimReviewRequest request = base.withFeesAndStatementOfTruth(base.fees(),
+            new PaperClaimReviewRequest.StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "Priya Raman", null, null,
+                                                         null));
+        StatementOfTruthEntity statement = StatementOfTruthEntity.builder()
+            .completedDate(LocalDateTime.of(2026, 12, 28, 10, 0)).build();
+        PCSCase reviewed = reviewedClaim();
+        when(statementOfTruthService.createStatementOfTruthEntity(reviewed)).thenReturn(statement);
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewed);
+
+        // Then
+        assertThat(statement.getCompletedDate()).isEqualTo(LocalDateTime.of(2026, 12, 28, 10, 0));
     }
 
     @Test
@@ -413,7 +507,7 @@ class ScanReviewServiceTest {
         return new PaperClaimReviewRequest(base.propertyAddress(), base.legislativeCountry(), claimant, others,
             base.claimantType(), base.defendants(),
             new PaperClaimReviewRequest.Tenancy(tenancyType, null, null, null, "2019-03-01"), base.rent(),
-            base.dailyRate(), base.arrearsTotal(), List.of(grounds), null);
+            base.dailyRate(), base.arrearsTotal(), List.of(grounds), null, base.fees(), base.statementOfTruth());
     }
 
     private static PCSCase reviewedClaim() {

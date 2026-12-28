@@ -13,7 +13,9 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityStatus;
@@ -300,6 +302,150 @@ class PaperClaimReviewValidatorTest {
 
     private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
 
+    @Test
+    void shouldAskHowTheCourtFeeIsPaidWhenNothingIsAnswered() {
+        assertThat(underTest.validate(withFees(valid(), null)))
+            .containsExactly("Say whether payment of the court fee is included or why it is not.");
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, " ", null, null))))
+            .containsExactly("Say whether payment of the court fee is included or why it is not.");
+    }
+
+    @Test
+    void shouldRefuseAReasonForNoPaymentTogetherWithAPaymentMethod() {
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_EX160", null, null, "CARD", null, null))))
+            .containsExactly("Choose either why payment of the court fee is not included or how it is paid, not "
+                                 + "both.");
+    }
+
+    @Test
+    void shouldRequireAValidHelpWithFeesReferenceAsTheOnlineClaimDoes() {
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_ONLINE", null, null, null, null, null))))
+            .containsExactly("Enter the Help with Fees reference number.");
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_ONLINE", "12345", null, null, null, null))))
+            .containsExactly("Enter the Help with Fees reference number in the format HWF-A1B-23C.");
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_ONLINE", "HWF-A1B-23C".repeat(6), null, null,
+                                                                  null, null))))
+            .containsExactly("The Help with Fees reference number must be 60 characters or fewer.");
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_ONLINE", "hwf a1b 23c", null, null, null,
+                                                                  null)))).isEmpty();
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_ONLINE", "HWFA1B23C", null, null, null,
+                                                                  null)))).isEmpty();
+    }
+
+    @Test
+    void shouldAcceptHelpWithFeesBeingAppliedForWithoutAReference() {
+        assertThat(underTest.validate(withFees(valid(), new Fees("HWF_EX160", null, null, null, null, null))))
+            .isEmpty();
+    }
+
+    @Test
+    void shouldRequireAnExplanationWhenThePaymentIsNotIncludedForAnotherReason() {
+        assertThat(underTest.validate(withFees(valid(), new Fees("OTHER", null, " ", null, null, null))))
+            .containsExactly("Explain why payment of the court fee is not included.");
+        assertThat(underTest.validate(withFees(valid(), new Fees("OTHER", null, "x".repeat(251), null, null, null))))
+            .containsExactly("The reason payment of the court fee is not included must be 250 characters or "
+                                 + "fewer.");
+        assertThat(underTest.validate(withFees(valid(), new Fees("OTHER", null, "Waiting for the account to be "
+            + "opened", null, null, null)))).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseAFeeAnswerThatIsNotInTheList() {
+        assertThat(underTest.validate(withFees(valid(), new Fees("PAID_LATER", null, null, null, null, null))))
+            .containsExactly("Select why payment of the court fee is not included from the list.");
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, "BITCOIN", null, null))))
+            .containsExactly("Select how the court fee is paid from the list.");
+    }
+
+    @Test
+    void shouldAcceptEachPaymentMethodThatNeedsNoAccount() {
+        for (String method : List.of("CARD", "PHONE", "EMAIL", "CHEQUE", "IN_PERSON")) {
+            assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, method, null, null))))
+                .as(method).isEmpty();
+        }
+    }
+
+    @Test
+    void shouldRequireAFeeAccountNumberForPaymentByAccount() {
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, "PBA", null, null))))
+            .containsExactly("Enter the fee account number.");
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, "PBA", "PBA12", null))))
+            .containsExactly("Enter the fee account number as PBA followed by 7 numbers, for example PBA1234567.");
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, "PBA", "1234567", "Case 42"))))
+            .isEmpty();
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, "PBA", "pba 123 4567", null))))
+            .isEmpty();
+        assertThat(underTest.validate(withFees(valid(), new Fees(null, null, null, "PBA", "PBA1234567",
+                                                                  "x".repeat(251)))))
+            .containsExactly("The fee account reference must be 250 characters or fewer.");
+    }
+
+    @Test
+    void shouldAskWhoSignedTheStatementOfTruth() {
+        assertThat(underTest.validate(withStatementOfTruth(valid(), null)))
+            .containsExactly("Say who signed the statement of truth.");
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth(null, "BELIEVE_TRUE", "Priya Raman", null, null, null))))
+            .containsExactly("Say who signed the statement of truth.");
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("LITIGATION_FRIEND", "BELIEVE_TRUE", "Priya Raman", null, null, null))))
+            .containsExactly("Select who signed the statement of truth from the list.");
+    }
+
+    @Test
+    void shouldRequireTheClaimantsStatementAndFullNameButNotAPosition() {
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("CLAIMANT", null, " ", null, null, null))))
+            .containsExactly("Confirm that you believe the facts stated in the claim form are true.",
+                             "Enter the full name of the person who signed the statement of truth.");
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("CLAIMANT", "AGREED", "Priya Raman", null, null, null))))
+            .containsExactly("Confirm that you believe the facts stated in the claim form are true.");
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "Priya Raman", null, null, "2026-12-10")))).isEmpty();
+    }
+
+    @Test
+    void shouldLimitTheStatementOfTruthNamesAsTheOnlineClaimDoes() {
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "x".repeat(101), "y".repeat(101), null, null))))
+            .containsExactly("The full name of the person who signed the statement of truth must be 100 characters "
+                                 + "or fewer.",
+                             "The position or office held must be 100 characters or fewer.");
+    }
+
+    @Test
+    void shouldRequireTheFirmAndPositionOfALegalRepresentativeAsTheOnlineClaimDoes() {
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("LEGAL_REPRESENTATIVE", "AGREED", "Sarah Okafor", null, " ", null))))
+            .containsExactly("Enter the name of the firm of the claimant's legal representative.",
+                             "Enter the position or office held of the claimant's legal representative.");
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("LEGAL_REPRESENTATIVE", "BELIEVE_TRUE", "Sarah Okafor", "Partner", "Okafor & Co",
+                                 null))))
+            .containsExactly("Confirm that the claimant believes the facts stated in the claim form are true and "
+                                 + "that you are authorised to sign the statement.");
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("LEGAL_REPRESENTATIVE", "AGREED", "Sarah Okafor", "Partner", "Okafor & Co",
+                                 "2026-12-10")))).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseADateSignedThatIsNotARealDate() {
+        assertThat(underTest.validate(withStatementOfTruth(valid(),
+            new StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "Priya Raman", null, null, "31/02/2026"))))
+            .containsExactly("Enter the date the statement of truth was signed as a real date.");
+    }
+
+    private static PaperClaimReviewRequest withFees(PaperClaimReviewRequest r, Fees fees) {
+        return r.withFeesAndStatementOfTruth(fees, r.statementOfTruth());
+    }
+
+    private static PaperClaimReviewRequest withStatementOfTruth(PaperClaimReviewRequest r,
+                                                                StatementOfTruth statementOfTruth) {
+        return r.withFeesAndStatementOfTruth(r.fees(), statementOfTruth);
+    }
+
     private static PaperClaimReviewRequest valid() {
         return PaperClaimReviewServiceTest.validRequest();
     }
@@ -355,6 +501,6 @@ class PaperClaimReviewValidatorTest {
                                                 String otherGroundDescription) {
         return new PaperClaimReviewRequest(r.propertyAddress(), country, claimant, additionalClaimants,
                                            claimantType, defendants, tenancy, rent, dailyRate, arrears, grounds,
-                                           otherGroundDescription);
+                                           otherGroundDescription, r.fees(), r.statementOfTruth());
     }
 }

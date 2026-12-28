@@ -48,16 +48,21 @@ public class PaperClaimReviewService {
     public static final String ANSWERS_NOT_SAVED = "Check the claim details before creating the case";
 
     /** The answers each field pre-fills, so the page can link a form input to where its value was read. */
-    private static final Map<ScanField, List<String>> ANSWERS = Map.of(
-        ScanField.PROPERTY_ADDRESS, List.of("propertyAddress"),
-        ScanField.CLAIMANT_NAME, List.of("claimant", "additionalClaimants"),
-        ScanField.DEFENDANT_NAMES, List.of("defendants"),
-        ScanField.TENANCY_START_DATE, List.of("tenancy.startDate"),
-        ScanField.RENT_AMOUNT, List.of("rent.amount"),
-        ScanField.RENT_FREQUENCY, List.of("rent.frequency"),
-        ScanField.DAILY_RENT, List.of("rent.dailyCharge", "dailyRate.onForm", "dailyRate.amended"),
-        ScanField.TOTAL_ARREARS, List.of("arrearsTotal"),
-        ScanField.POSSESSION_GROUNDS, List.of("grounds"));
+    private static final Map<ScanField, List<String>> ANSWERS = Map.ofEntries(
+        Map.entry(ScanField.PROPERTY_ADDRESS, List.of("propertyAddress")),
+        Map.entry(ScanField.CLAIMANT_NAME, List.of("claimant", "additionalClaimants")),
+        Map.entry(ScanField.DEFENDANT_NAMES, List.of("defendants")),
+        Map.entry(ScanField.TENANCY_START_DATE, List.of("tenancy.startDate")),
+        Map.entry(ScanField.RENT_AMOUNT, List.of("rent.amount")),
+        Map.entry(ScanField.RENT_FREQUENCY, List.of("rent.frequency")),
+        Map.entry(ScanField.DAILY_RENT, List.of("rent.dailyCharge", "dailyRate.onForm", "dailyRate.amended")),
+        Map.entry(ScanField.TOTAL_ARREARS, List.of("arrearsTotal")),
+        Map.entry(ScanField.POSSESSION_GROUNDS, List.of("grounds")),
+        Map.entry(ScanField.FEE_NOT_INCLUDED,
+                  List.of("fees.notIncludedReason", "fees.helpWithFeesReference", "fees.otherReason")),
+        Map.entry(ScanField.FEE_PAYMENT_METHOD, List.of("fees.paymentMethod")),
+        Map.entry(ScanField.FEE_ACCOUNT, List.of("fees.accountNumber", "fees.reference")),
+        Map.entry(ScanField.STATEMENT_OF_TRUTH, List.of("statementOfTruth")));
 
     private final PaperScanService paperScanService;
     private final ScanPrefillService scanPrefillService;
@@ -86,7 +91,9 @@ public class PaperClaimReviewService {
         if (answers == null) {
             PCSCase prefilled = PCSCase.builder().build();
             scanPrefillService.prefill(prefilled, scan);
-            answers = claimantsRead(answersMapper.answers(prefilled), scan);
+            answers = claimantsRead(answersMapper.answers(prefilled), scan)
+                .withFeesAndStatementOfTruth(PaperClaimScanReader.fees(scan),
+                                             PaperClaimScanReader.statementOfTruth(scan));
         }
 
         return new PaperClaimReviewStart(

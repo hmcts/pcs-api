@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -191,6 +192,125 @@ class PaperClaimReviewServiceTest {
             .containsExactly(new PaperClaimReviewRequest.Claimant("PERSON", null, "Smith", null));
         assertThat(alone.answers().claimant())
             .isEqualTo(new PaperClaimReviewRequest.Claimant("PERSON", null, "Smith", null));
+    }
+
+    @Test
+    void shouldPlaceTheGroundsFeesAndStatementOfTruthOfTheExampleScanOnTheirPagesWithNothingPrefilled()
+        throws IOException {
+        // When
+        PaperClaimReviewStart start = underTest.review(extracted(PaperScanStatus.EXTRACTED, null));
+
+        // Then
+        JsonNode json = objectMapper.valueToTree(start);
+        assertThat(json.path("answers").has("fees")).isFalse();
+        assertThat(json.path("answers").has("statementOfTruth")).isFalse();
+        assertThat(field(json, "POSSESSION_GROUNDS").path("outcome").asText()).isEqualTo("MISSING");
+        assertThat(pagesOf(field(json, "POSSESSION_GROUNDS"))).hasSize(12).containsOnly(5);
+        assertThat(pagesOf(field(json, "FEE_NOT_INCLUDED"))).isNotEmpty().containsOnly(6);
+        assertThat(pagesOf(field(json, "FEE_PAYMENT_METHOD"))).isNotEmpty().containsOnly(6);
+        assertThat(pagesOf(field(json, "FEE_ACCOUNT"))).isNotEmpty().containsOnly(6);
+        assertThat(pagesOf(field(json, "STATEMENT_OF_TRUTH"))).isNotEmpty().containsOnly(7);
+        assertThat(field(json, "FEE_NOT_INCLUDED").path("answers")).extracting(JsonNode::asText)
+            .containsExactly("fees.notIncludedReason", "fees.helpWithFeesReference", "fees.otherReason");
+        assertThat(field(json, "FEE_PAYMENT_METHOD").path("answers")).extracting(JsonNode::asText)
+            .containsExactly("fees.paymentMethod");
+        assertThat(field(json, "FEE_ACCOUNT").path("answers")).extracting(JsonNode::asText)
+            .containsExactly("fees.accountNumber", "fees.reference");
+        assertThat(field(json, "STATEMENT_OF_TRUTH").path("answers")).extracting(JsonNode::asText)
+            .containsExactly("statementOfTruth");
+    }
+
+    @Test
+    void shouldPrefillTheFeesAndStatementOfTruthFromWhatWasRead() {
+        // Given
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(
+            new ExtractedField(ScanField.FEE_NOT_INCLUDED, "label", "Help with Fees applied for online: HWF-A1B-23C",
+                               0.9, 6, FieldOutcome.EXTRACTED),
+            new ExtractedField(ScanField.FEE_ACCOUNT, "label", "Account number: PBA1234567\nReference: CASE-42", 0.9,
+                               6, FieldOutcome.LOW_CONFIDENCE),
+            new ExtractedField(ScanField.STATEMENT_OF_TRUTH, "label",
+                "Statement: The claimant believes the facts are true\nSigned by: Claimant's legal representative\n"
+                    + "Full name: Sarah Okafor\nPosition or office held: Partner\nFirm: Okafor & Co\n"
+                    + "Date signed: 2026-03-01", 0.9, 7, FieldOutcome.EXTRACTED))).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(start.answers().fees()).isEqualTo(new PaperClaimReviewRequest.Fees(
+            "HWF_ONLINE", "HWF-A1B-23C", null, null, "PBA1234567", "CASE-42"));
+        assertThat(start.answers().statementOfTruth()).isEqualTo(new PaperClaimReviewRequest.StatementOfTruth(
+            "LEGAL_REPRESENTATIVE", "AGREED", "Sarah Okafor", "Partner", "Okafor & Co", "2026-03-01"));
+    }
+
+    @Test
+    void shouldPrefillTheOtherReasonTheMethodAndALitigationFriendsPosition() {
+        // Given
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(
+            new ExtractedField(ScanField.FEE_NOT_INCLUDED, "label", "Other reason: Account being opened", 0.9, 6,
+                               FieldOutcome.EXTRACTED),
+            new ExtractedField(ScanField.FEE_PAYMENT_METHOD, "label", "Cheque or postal order", 0.9, 6,
+                               FieldOutcome.EXTRACTED),
+            new ExtractedField(ScanField.STATEMENT_OF_TRUTH, "label",
+                "Statement: I believe the facts are true\nSigned by: Litigation friend\nFull name: Joan Raman", 0.9,
+                7, FieldOutcome.EXTRACTED))).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(start.answers().fees()).isEqualTo(new PaperClaimReviewRequest.Fees(
+            "OTHER", null, "Account being opened", "CHEQUE", null, null));
+        assertThat(start.answers().statementOfTruth()).isEqualTo(new PaperClaimReviewRequest.StatementOfTruth(
+            "CLAIMANT", "BELIEVE_TRUE", "Joan Raman", "Litigation friend", null, null));
+    }
+
+    @Test
+    void shouldNotPrefillFromAFeeOrStatementThatWasNotUnderstood() {
+        // Given
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(
+            new ExtractedField(ScanField.FEE_PAYMENT_METHOD, "label", "Carrier pigeon", 0.9, 6,
+                               FieldOutcome.UNREADABLE))).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(start.answers().fees()).isNull();
+        assertThat(start.answers().statementOfTruth()).isNull();
+    }
+
+    @Test
+    void shouldOfferTheFeeAndStatementOfTruthChoicesLabelledAsTheOnlineClaimLabelsThem() {
+        // When
+        PaperClaimReviewStart.Options options = underTest.review(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build()).options();
+
+        // Then
+        assertThat(options.feeNotIncludedReasons()).extracting(PaperClaimReviewStart.Option::value)
+            .containsExactly("HWF_ONLINE", "HWF_EX160", "OTHER");
+        assertThat(options.paymentMethods()).extracting(PaperClaimReviewStart.Option::value)
+            .containsExactly("CARD", "PHONE", "EMAIL", "CHEQUE", "IN_PERSON", "PBA");
+        assertThat(options.paymentMethods()).filteredOn(option -> option.value().equals("PBA"))
+            .extracting(PaperClaimReviewStart.Option::label).containsExactly("Pay fee using Payment by Account (PBA)");
+        assertThat(options.paymentMethods()).filteredOn(option -> option.value().equals("CARD"))
+            .extracting(PaperClaimReviewStart.Option::label).containsExactly("Pay by credit or debit card");
+        assertThat(options.statementOfTruthSigners()).containsExactly(
+            new PaperClaimReviewStart.Option("CLAIMANT", "Claimant"),
+            new PaperClaimReviewStart.Option("LEGAL_REPRESENTATIVE",
+                                             "Claimant’s legal representative (as defined by CPR 2.3 (1))"));
+        assertThat(options.statementOfTruthAgreements().get("CLAIMANT")).containsExactly(
+            new PaperClaimReviewStart.Option("BELIEVE_TRUE", "I believe that the facts stated in this claim form are "
+                + "true."));
+        assertThat(options.statementOfTruthAgreements().get("LEGAL_REPRESENTATIVE")).containsExactly(
+            new PaperClaimReviewStart.Option("AGREED", "The claimant believes that the facts stated in this claim "
+                + "form are true. I am authorised by the claimant to sign this statement."));
+    }
+
+    private static List<Integer> pagesOf(JsonNode field) {
+        List<Integer> pages = new ArrayList<>();
+        field.path("regions").forEach(region -> pages.add(region.path("page").asInt()));
+        return pages;
     }
 
     private static List<String> preselected(PaperClaimReviewStart start, String set) {

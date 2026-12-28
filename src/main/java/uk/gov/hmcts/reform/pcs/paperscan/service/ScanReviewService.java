@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.paperscan.service;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -11,11 +12,15 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyType;
@@ -24,21 +29,26 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
+import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGrounds;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * Makes the case for a paper claim from the answers a caseworker confirmed, in the same tables a claim made through
  * the service uses, through the same services: the property and its court on the case, the claimant and defendants as
- * parties on a new claim, the tenancy with its rent, the rent arrears and the scan as a document of the claim.
+ * parties on a new claim, the tenancy with its rent, the rent arrears, the statement of truth, Help with Fees and the
+ * scan as a document of the claim.
  */
 @Service
 @RequiredArgsConstructor
@@ -54,6 +64,7 @@ public class ScanReviewService {
     private final AddressMapper addressMapper;
     private final MoneyFormatter moneyFormatter;
     private final PaperScanService paperScanService;
+    private final StatementOfTruthService statementOfTruthService;
 
     @Transactional
     public void createClaim(long caseReference, PaperScanSnapshot scan, PCSCase reviewed) {
@@ -73,6 +84,7 @@ public class ScanReviewService {
             .dueToRentArrears(dueToRentArrears(family, grounds))
             .additionalDefendants(reviewed.getAddAnotherDefendant())
             .build();
+        claim.setStatementOfTruth(statementOfTruth(reviewed, answers.statementOfTruth()));
         pcsCaseEntity.addClaim(claim);
         claim.addClaimGrounds(grounds);
         claim.setRentArrears(rentArrearsService.createRentArrearsEntity(reviewed));
@@ -89,6 +101,8 @@ public class ScanReviewService {
             pcsCaseEntity.addParty(party);
             claim.addParty(partyRepository.save(party), PartyRole.CLAIMANT);
         });
+
+        recordHelpWithFees(claim, claimant, answers.fees());
 
         partyService.createDefendants(reviewed).forEach(defendant -> {
             pcsCaseEntity.addParty(defendant);
@@ -108,6 +122,38 @@ public class ScanReviewService {
         claim.addClaimDocuments(List.of(document));
 
         paperScanService.markCaseCreated(scan.id(), pcsCaseEntity);
+    }
+
+    /**
+     * The statement of truth as the online claim saves it. The date it was signed on the form is kept as the date it
+     * was completed.
+     */
+    private StatementOfTruthEntity statementOfTruth(PCSCase reviewed,
+                                                    PaperClaimReviewRequest.StatementOfTruth signed) {
+        StatementOfTruthEntity statement = statementOfTruthService.createStatementOfTruthEntity(reviewed);
+        if (statement != null && signed != null && StringUtils.isNotBlank(signed.dateSigned())) {
+            statement.setCompletedDate(LocalDate.parse(signed.dateSigned()).atStartOfDay());
+        }
+        return statement;
+    }
+
+    /**
+     * Help with Fees applied for online is kept as the online claim keeps it: the reference in the help_with_fees
+     * table, linked from a claim fee payment that has no service request reference. The other ways of paying the
+     * fee have no place on the online claim, and stay in the answers saved on the scan.
+     */
+    private static void recordHelpWithFees(ClaimEntity claim, PartyEntity claimant,
+                                           PaperClaimReviewRequest.Fees fees) {
+        if (fees == null || !N5FeeReason.HWF_ONLINE.name().equals(fees.notIncludedReason())) {
+            return;
+        }
+        HelpWithFeesEntity helpWithFees = new HelpWithFeesEntity();
+        helpWithFees.setHwfReference(CitizenClaimHelpWithFees.canonicalReference(fees.helpWithFeesReference()));
+        claim.addFeePayment(FeePaymentEntity.builder()
+                                .party(claimant)
+                                .paymentCallbackHandlerType(PaymentCallbackHandlerType.CLAIM)
+                                .helpWithFees(helpWithFees)
+                                .build());
     }
 
     private static DocumentEntity scanDocument(PaperScanSnapshot scan) {

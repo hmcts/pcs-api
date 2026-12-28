@@ -17,6 +17,14 @@ public record ExtractedField(
     }
 
     public static ExtractedField missing(ScanField field, String printedLabel, Integer pageNumber) {
-        return new ExtractedField(field, printedLabel, null, null, pageNumber, FieldOutcome.MISSING);
+        return missing(field, printedLabel, pageNumber, List.of());
+    }
+
+    /**
+     * A field that was not found, placed where it is printed so that it can still be outlined on its page.
+     */
+    public static ExtractedField missing(ScanField field, String printedLabel, Integer pageNumber,
+                                         List<ScanRegion> regions) {
+        return new ExtractedField(field, printedLabel, null, null, pageNumber, FieldOutcome.MISSING, regions);
     }
 }

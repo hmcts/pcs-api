@@ -6,11 +6,16 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -78,7 +83,7 @@ class PaperClaimAnswersMapperTest {
             List.of(new Defendant(true, "Tomasz", "Kowalski", true, true, null),
                     new Defendant(true, "Elena", "Kowalska", true, false, base.propertyAddress())),
             base.tenancy(), base.rent(), base.dailyRate(), base.arrearsTotal(),
-            base.grounds(), base.otherGroundDescription());
+            base.grounds(), base.otherGroundDescription(), base.fees(), base.statementOfTruth());
 
         // When
         PCSCase caseData = underTest.caseData(request);
@@ -88,6 +93,66 @@ class PaperClaimAnswersMapperTest {
         assertThat(caseData.getAdditionalDefendants()).singleElement()
             .satisfies(added -> assertThat(added.getValue().getCorrespondenceAddress().getPostCode())
                 .isEqualTo("M21 9TB"));
+    }
+
+    @Test
+    void shouldSaveAClaimantsStatementOfTruthWithTheStatementTheyTicked() {
+        // When
+        PCSCase caseData = underTest.caseData(PaperClaimReviewServiceTest.validRequest());
+
+        // Then
+        StatementOfTruthDetails statement = caseData.getStatementOfTruth();
+        assertThat(statement.getCompletedBy()).isEqualTo(StatementOfTruthCompletedBy.CLAIMANT);
+        assertThat(statement.getAgreementClaimant()).containsExactly(StatementOfTruthAgreementClaimant.BELIEVE_TRUE);
+        assertThat(statement.getFullNameParty()).isEqualTo("Priya Raman");
+        assertThat(statement.getPositionParty()).isEqualTo("Landlord");
+        assertThat(statement.getAgreementClaimantLegalRep()).isNull();
+        assertThat(statement.getFullNameLegalRep()).isNull();
+    }
+
+    @Test
+    void shouldSaveALegalRepresentativesStatementOfTruthWithTheirFirm() {
+        // Given
+        PaperClaimReviewRequest base = PaperClaimReviewServiceTest.validRequest();
+        PaperClaimReviewRequest request = base.withFeesAndStatementOfTruth(base.fees(),
+            new StatementOfTruth("LEGAL_REPRESENTATIVE", "AGREED", "Sarah Okafor", "Partner", "Okafor & Co",
+                                 "2026-03-01"));
+
+        // When
+        StatementOfTruthDetails statement = underTest.caseData(request).getStatementOfTruth();
+
+        // Then
+        assertThat(statement.getCompletedBy()).isEqualTo(StatementOfTruthCompletedBy.LEGAL_REPRESENTATIVE);
+        assertThat(statement.getAgreementClaimantLegalRep()).containsExactly(AgreementClaimantLegalRep.AGREED);
+        assertThat(statement.getFullNameLegalRep()).isEqualTo("Sarah Okafor");
+        assertThat(statement.getFirmNameLegalRep()).isEqualTo("Okafor & Co");
+        assertThat(statement.getPositionLegalRep()).isEqualTo("Partner");
+        assertThat(statement.getAgreementClaimant()).isNull();
+        assertThat(statement.getFullNameParty()).isNull();
+    }
+
+    @Test
+    void shouldLeaveAClaimantsBlankPositionOutOfTheStatementOfTruth() {
+        // Given
+        PaperClaimReviewRequest base = PaperClaimReviewServiceTest.validRequest();
+        PaperClaimReviewRequest request = base.withFeesAndStatementOfTruth(base.fees(),
+            new StatementOfTruth("CLAIMANT", "BELIEVE_TRUE", "Priya Raman", "  ", null, null));
+
+        // When
+        StatementOfTruthDetails statement = underTest.caseData(request).getStatementOfTruth();
+
+        // Then
+        assertThat(statement.getPositionParty()).isNull();
+    }
+
+    @Test
+    void shouldGiveNoFeesOrStatementOfTruthAnswerForACaseWithNothingPrefilled() {
+        // When
+        PaperClaimReviewRequest answers = underTest.answers(PCSCase.builder().build());
+
+        // Then
+        assertThat(answers.fees()).isNull();
+        assertThat(answers.statementOfTruth()).isNull();
     }
 
     @Test

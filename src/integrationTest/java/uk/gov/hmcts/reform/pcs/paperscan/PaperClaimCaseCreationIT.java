@@ -27,7 +27,9 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
@@ -63,6 +65,9 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
     private static final UUID DOCUMENT_ID = UUID.fromString("6b5c7c0e-6a6a-4a52-9f0a-1f3f5a2b9d11");
     private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
     private static final String DOCUMENT_URL = "http://dm-store/documents/" + DOCUMENT_ID;
+    private static final Fees CARD = new Fees(null, null, null, "CARD", null, null);
+    private static final StatementOfTruth CLAIMANT_STATEMENT = new StatementOfTruth(
+        "CLAIMANT", "BELIEVE_TRUE", "Priya Raman", "Landlord", null, "2026-12-10");
 
     @Autowired
     private PaperScanService paperScanService;
@@ -145,6 +150,91 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         assertThat(scan.pages()).hasSize(1);
         assertThat(scan.answers().claimant().lastName()).isEqualTo("Raman");
         assertThat(scan.answers().grounds()).containsExactly("GROUND_8");
+    }
+
+    @Test
+    @DisplayName("saves Help with Fees applied for online as the online claim does, and the claimant's statement of "
+        + "truth with the date it was signed")
+    void shouldSaveHelpWithFeesAndTheClaimantsStatementOfTruth() {
+        // Given
+        UUID scanId = savedScan(answers(new Fees("HWF_ONLINE", "hwf a1b 23c", null, null, null, null),
+                                        CLAIMANT_STATEMENT));
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 40, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        Map<String, Object> payment = jdbcTemplate.queryForMap(
+            "SELECT f.payment_callback_handler_type, f.service_request_reference, f.status, h.hwf_reference, "
+                + "f.party_id = cp.party_id AS claimant_pays "
+                + "FROM fee_payment f JOIN help_with_fees h ON h.id = f.hwf_id "
+                + "JOIN claim c ON c.id = f.possession_claim_id JOIN pcs_case p ON p.id = c.case_id "
+                + "JOIN claim_party cp ON cp.claim_id = c.id AND cp.role = 'CLAIMANT' "
+                + "WHERE p.case_reference = ?", CASE_REFERENCE + 40);
+        assertThat(payment.get("payment_callback_handler_type")).isEqualTo("CLAIM");
+        assertThat(payment.get("service_request_reference")).isNull();
+        assertThat(payment.get("status")).isNull();
+        assertThat(payment.get("hwf_reference")).isEqualTo("HWF-A1B-23C");
+        assertThat(payment.get("claimant_pays")).isEqualTo(true);
+        Map<String, Object> statement = jdbcTemplate.queryForMap(
+            "SELECT s.completed_by, s.accepted::text AS accepted, s.full_name, s.position_held, s.firm_name, "
+                + "s.completed_date::date::text AS completed_date FROM statement_of_truth s "
+                + "JOIN claim c ON c.id = s.claim_id JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ?", CASE_REFERENCE + 40);
+        assertThat(statement.get("completed_by")).isEqualTo("CLAIMANT");
+        assertThat(statement.get("accepted")).isEqualTo("YES");
+        assertThat(statement.get("full_name")).isEqualTo("Priya Raman");
+        assertThat(statement.get("position_held")).isEqualTo("Landlord");
+        assertThat(statement.get("firm_name")).isNull();
+        assertThat(statement.get("completed_date")).isEqualTo("2026-12-10");
+    }
+
+    @Test
+    @DisplayName("saves a legal representative's statement of truth with their firm, and keeps no fee payment when "
+        + "the fee is paid from a fee account")
+    void shouldSaveALegalRepresentativesStatementOfTruthAndNoFeePaymentForAFeeAccount() {
+        // Given
+        UUID scanId = savedScan(answers(new Fees(null, null, null, "PBA", "PBA1234567", "CASE-42"),
+            new StatementOfTruth("LEGAL_REPRESENTATIVE", "AGREED", "Sarah Okafor", "Partner", "Okafor & Co", null)));
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 41, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        Map<String, Object> statement = jdbcTemplate.queryForMap(
+            "SELECT s.completed_by, s.accepted::text AS accepted, s.full_name, s.position_held, s.firm_name, "
+                + "s.completed_date FROM statement_of_truth s JOIN claim c ON c.id = s.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", CASE_REFERENCE + 41);
+        assertThat(statement.get("completed_by")).isEqualTo("LEGAL_REPRESENTATIVE");
+        assertThat(statement.get("accepted")).isEqualTo("YES");
+        assertThat(statement.get("full_name")).isEqualTo("Sarah Okafor");
+        assertThat(statement.get("position_held")).isEqualTo("Partner");
+        assertThat(statement.get("firm_name")).isEqualTo("Okafor & Co");
+        assertThat(statement.get("completed_date")).isNotNull();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM fee_payment f JOIN claim c ON c.id = f.possession_claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", Integer.class,
+            CASE_REFERENCE + 41)).isZero();
+        assertThat(paperScanService.find(scanId).orElseThrow().answers().fees().accountNumber())
+            .isEqualTo("PBA1234567");
+    }
+
+    @Test
+    @DisplayName("refuses the case when the fee or the statement of truth was not answered")
+    void shouldRefuseTheCaseWithoutTheFeeOrTheStatementOfTruth() {
+        // Given
+        UUID scanId = savedScan(answers(null, null));
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 42, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).contains("Say whether payment of the court fee is included or why it is not.",
+                                    "Say who signed the statement of truth.");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM pcs_case WHERE case_reference = ?", Integer.class, CASE_REFERENCE + 42)).isZero();
     }
 
     @Test
@@ -360,6 +450,10 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
             new Tenancy(tenancyType, null, null, null, "2019-03-01"),
             new Rent("650.00", "MONTHLY", null, null),
             new DailyRate("21.37", true, null),
-            "1250.50", List.of(grounds), null);
+            "1250.50", List.of(grounds), null, CARD, CLAIMANT_STATEMENT);
+    }
+
+    private static PaperClaimReviewRequest answers(Fees fees, StatementOfTruth statementOfTruth) {
+        return answers().withFeesAndStatementOfTruth(fees, statementOfTruth);
     }
 }
