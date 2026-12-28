@@ -34,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredMandator
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.GroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MediationAndSettlement;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.RentArrearsGroundsForPossessionPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredAdditionalGroundsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredNoArrearsGroundsPage;
@@ -111,7 +112,7 @@ class PrivateLandlordAssuredGroundsDraftTest {
     }
 
     @Test
-    void shouldMakeTheClaimOneForRentArrearsWhenARentArrearsGroundIsChosenWithoutRentArrears() {
+    void shouldKeepTheGroundsAsChosenUntilTheUserMovesOnFromTheGroundsPage() {
         storedDraft.set("""
             {"claimantTypePrivateLandlord":"Yes",
             "tenancy_PrivateLandlordTypeOfTenancyLicence":"ASSURED_TENANCY",
@@ -128,6 +129,31 @@ class PrivateLandlordAssuredGroundsDraftTest {
         continueFrom(PrivateLandlordAssuredNoArrearsGroundsPage.PAGE_ID, payload);
 
         JsonNode draft = draft();
+        assertThat(draft.path("claimDueToRentArrears").asText()).isEqualTo("No");
+        assertThat(draft.path("plGrounds_NoArrearsMandatoryGrounds")).extracting(JsonNode::asText)
+            .containsExactlyInAnyOrder("GROUND_1", "GROUND_8");
+        assertThat(draft.path("plGrounds_ShowAssuredReasonsPage").asText()).isEqualTo("Yes");
+    }
+
+    @Test
+    void shouldMakeTheClaimOneForRentArrearsWhenARentArrearsGroundIsChosenWithoutRentArrears() {
+        storedDraft.set("""
+            {"claimantTypePrivateLandlord":"Yes",
+            "tenancy_PrivateLandlordTypeOfTenancyLicence":"ASSURED_TENANCY",
+            "claimDueToRentArrears":"No",
+            "savedPageIds":["groundsForPossession"]}""");
+
+        PCSCase payload = assuredCase();
+        payload.setPrivateLandlordClaim(PrivateLandlordClaim.builder()
+            .groundsForPossession(PrivateLandlordGroundsForPossession.builder()
+                .noArrearsMandatoryGrounds(Set.of(PrivateLandlordAssuredMandatoryGround.GROUND_1,
+                                                  PrivateLandlordAssuredMandatoryGround.GROUND_8))
+                .build())
+            .build());
+        continueFrom(PrivateLandlordAssuredNoArrearsGroundsPage.PAGE_ID, payload);
+        continueFrom("mediationAndSettlement", assuredCase());
+
+        JsonNode draft = draft();
         assertThat(draft.path("claimDueToRentArrears").asText()).isEqualTo("Yes");
         assertThat(draft.path("rentArrears_RentArrearsGrounds")).extracting(JsonNode::asText)
             .containsExactly("SERIOUS_RENT_ARREARS_GROUND8");
@@ -136,6 +162,8 @@ class PrivateLandlordAssuredGroundsDraftTest {
             .containsExactly("GROUND_1");
         assertThat(draft.path("plGrounds_ShowAssuredReasonsPage").asText()).isEqualTo("Yes");
         assertThat(draft.path("plGrounds_NoArrearsMandatoryGrounds")).isEmpty();
+        assertThat(draft.path("savedPageIds")).extracting(JsonNode::asText)
+            .contains("groundsForPossession", "mediationAndSettlement");
 
         PCSCase saved = savedCase();
         assertThat(rentSectionRouting().shouldShowRentSection(saved)).isEqualTo(YesOrNo.YES);
@@ -160,6 +188,7 @@ class PrivateLandlordAssuredGroundsDraftTest {
                 .build())
             .build());
         continueFrom(PrivateLandlordAssuredNoArrearsGroundsPage.PAGE_ID, payload);
+        continueFrom("mediationAndSettlement", assuredCase());
 
         JsonNode draft = draft();
         assertThat(draft.path("claimDueToRentArrears").asText()).isEqualTo("Yes");
@@ -244,7 +273,7 @@ class PrivateLandlordAssuredGroundsDraftTest {
 
         PageBuilder pages = new PageBuilder(event);
         pages.section(new TaskListSectionDeclaration("about-the-tenancy", "About the tenancy",
-                                                     section -> section.completedBy("mediation")));
+                                                     section -> section.completedBy("mediationAndSettlement")));
         pages.page("tenancy")
             .optional(PCSCase::getClaimantTypePrivateLandlord)
             .complex(PCSCase::getTenancyLicenceDetails)
@@ -256,7 +285,7 @@ class PrivateLandlordAssuredGroundsDraftTest {
         new RentArrearsGroundsForPossessionPage().addTo(pages);
         new PrivateLandlordAssuredAdditionalGroundsPage(validation).addTo(pages);
         new PrivateLandlordAssuredNoArrearsGroundsPage(validation).addTo(pages);
-        pages.page("mediation").label("mediation-label", "Mediation");
+        new MediationAndSettlement().addTo(pages);
         return builder.build();
     }
 

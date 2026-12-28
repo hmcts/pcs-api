@@ -50,7 +50,8 @@ public class PrivateLandlordTenancyAnswersCleaner {
 
     /**
      * On submit, when every page's answers are present: keep only the grounds of the tenancy type chosen and the
-     * route taken, and drop the rent answers when the rent section does not apply to the grounds left.
+     * route taken, a rent arrears ground on the no-arrears list taking the rent arrears route, and drop the rent
+     * answers when the rent section does not apply to the grounds left.
      */
     public void clearStaleAnswers(PCSCase caseData, RentSectionRoutingService rentSectionRoutingService) {
         TenancyLicenceDetails tenancy = caseData.getTenancyLicenceDetails();
@@ -70,6 +71,7 @@ public class PrivateLandlordTenancyAnswersCleaner {
             clearShortListAnswers(caseData);
         }
         if (type == CombinedLicenceType.ASSURED_TENANCY && caseData.getClaimDueToRentArrears() != null) {
+            PrivateLandlordRentArrearsRoute.applyTo(caseData);
             clearAssuredRouteNotTaken(caseData);
         }
         if (type == CombinedLicenceType.REGULATED_TENANCY && !grounds(caseData).hasRegulatedGround1()) {
