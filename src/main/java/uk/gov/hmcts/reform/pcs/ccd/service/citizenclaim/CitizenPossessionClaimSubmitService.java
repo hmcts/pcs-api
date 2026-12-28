@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.HelpWithFeesReference;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -159,7 +160,7 @@ public class CitizenPossessionClaimSubmitService {
      */
     private SubmittedClaim recordHelpWithFees(ClaimEntity claimEntity, PartyEntity claimant, String hwfReference) {
         HelpWithFeesEntity helpWithFeesEntity = new HelpWithFeesEntity();
-        helpWithFeesEntity.setHwfReference(CitizenClaimHelpWithFees.canonicalReference(hwfReference));
+        helpWithFeesEntity.setHwfReference(HelpWithFeesReference.canonicalReference(hwfReference));
         claimEntity.addFeePayment(FeePaymentEntity.builder()
                                       .party(claimant)
                                       .paymentCallbackHandlerType(CLAIM)

@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.review;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.HelpWithFeesReference;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -245,7 +246,7 @@ public class PaperClaimReviewValidator {
             } else if (reference.length() > CitizenClaimHelpWithFees.HWF_REFERENCE_MAX) {
                 errors.add("The Help with Fees reference number must be %d characters or fewer."
                                .formatted(CitizenClaimHelpWithFees.HWF_REFERENCE_MAX));
-            } else if (!CitizenClaimHelpWithFees.HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference))
+            } else if (!HelpWithFeesReference.HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference))
                 .matches()) {
                 errors.add("Enter the Help with Fees reference number in the format HWF-A1B-23C.");
             }

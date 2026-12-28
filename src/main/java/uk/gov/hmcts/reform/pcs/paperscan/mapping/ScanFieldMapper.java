@@ -2,8 +2,8 @@ package uk.gov.hmcts.reform.pcs.paperscan.mapping;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.HelpWithFeesReference;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
@@ -252,7 +252,7 @@ public class ScanFieldMapper {
                 .filter(item -> item.page() == box.page() && HWF_REFERENCE.matcher(
                     Objects.toString(item.value(), "") + " " + item.label()).find())
                 .findFirst();
-            detail = reference.map(item -> CitizenClaimHelpWithFees.canonicalReference(
+            detail = reference.map(item -> HelpWithFeesReference.canonicalReference(
                 firstMatch(HWF_REFERENCE, Objects.toString(item.value(), "") + " " + item.label()))).orElse(null);
             reference.ifPresent(used::add);
         } else if (reason == N5FeeReason.OTHER) {

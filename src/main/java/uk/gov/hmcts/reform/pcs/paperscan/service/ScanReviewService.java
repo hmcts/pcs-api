@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.HelpWithFeesReference;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -12,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
@@ -148,7 +148,7 @@ public class ScanReviewService {
             return;
         }
         HelpWithFeesEntity helpWithFees = new HelpWithFeesEntity();
-        helpWithFees.setHwfReference(CitizenClaimHelpWithFees.canonicalReference(fees.helpWithFeesReference()));
+        helpWithFees.setHwfReference(HelpWithFeesReference.canonicalReference(fees.helpWithFeesReference()));
         claim.addFeePayment(FeePaymentEntity.builder()
                                 .party(claimant)
                                 .paymentCallbackHandlerType(PaymentCallbackHandlerType.CLAIM)

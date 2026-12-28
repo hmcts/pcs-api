@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.HelpWithFeesReference;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.TenancyRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ServiceMethodRules;
@@ -770,7 +771,7 @@ public class CitizenPossessionClaimValidator {
     private static void requireHwfReferenceFormat(List<String> errors, String reference) {
         if (StringUtils.isNotBlank(reference)
             && reference.length() <= CitizenClaimHelpWithFees.HWF_REFERENCE_MAX
-            && !CitizenClaimHelpWithFees.HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference)).matches()) {
+            && !HelpWithFeesReference.HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference)).matches()) {
             errors.add("INVALID_FORMAT:helpWithFees.hwfReference");
         }
     }
