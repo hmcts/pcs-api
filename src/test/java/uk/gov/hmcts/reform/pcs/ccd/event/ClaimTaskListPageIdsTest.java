@@ -40,6 +40,9 @@ class ClaimTaskListPageIdsTest {
     /** Sections that enter at their first page, so have no entry rule to check. */
     private static final Set<String> ENTERED_AT_FIRST_PAGE = Set.of("defendants", "check-and-submit");
 
+    /** The section only submitting the claim completes, so no page does. */
+    private static final Set<String> COMPLETED_BY_SUBMITTING = Set.of("check-and-submit");
+
     @Test
     void shouldNameOnlyPagesTheMakeAClaimEventHas() throws IOException {
         assertThat(EVENT_FIELDS).as("run generateCCDConfig first").isRegularFile();
@@ -68,8 +71,10 @@ class ClaimTaskListPageIdsTest {
                             .isNotEqualTo(FALLBACK);
                         named.add(entry);
                     }
-                    assertThat(section.completedByFor(data))
-                        .as("%s completing pages for %s", declaration.id(), country).isNotEmpty();
+                    if (!COMPLETED_BY_SUBMITTING.contains(declaration.id())) {
+                        assertThat(section.completedByFor(data))
+                            .as("%s completing pages for %s", declaration.id(), country).isNotEmpty();
+                    }
                     named.addAll(section.allCompletedByFor(data, Set.of()));
                 }
             }

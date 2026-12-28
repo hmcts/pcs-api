@@ -170,16 +170,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         final boolean resumingSavedAnswers = caseData.getHasUnsubmittedCaseData() == YesOrNo.YES
             && taskListHooks.usesTaskList();
 
-        final String userEmail = securityContextService.getCurrentUserDetails().getSub();
-        OrganisationDetailsResponse orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
-        final String organisationName = orgDetails != null ? orgDetails.getName() : null;
-        ClaimantInformation claimantInfo = getClaimantInfo(caseData);
-        ClaimantContactPreferences contactPreferences = caseData.getClaimantContactPreferences();
-        if (contactPreferences == null) {
-            contactPreferences = ClaimantContactPreferences.builder().build();
-        }
-        caseData.setClaimantContactPreferences(contactPreferences);
-        caseData.setClaimantInformation(claimantInfo);
+        ensureClaimantDetails(caseData);
 
         AddressUK propertyAddress = caseData.getPropertyAddress();
         if (propertyAddress == null) {
@@ -204,12 +195,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         }
         claimantTypeList.setListItems(listItems);
 
-        AddressUK organisationAddress = organisationService.getOrganisationAddress(orgDetails);
-        StartFilledValues startValues = new StartFilledValues(
-            YesOrNo.from(organisationName != null), organisationName, userEmail, organisationAddress,
-            addressFormatter.formatMediumAddress(organisationAddress, BR_DELIMITER),
-            YesOrNo.from(organisationAddress != null));
-
+        StartFilledValues startValues = startFilledValues();
         if (resumingSavedAnswers) {
             startValues.fillMissing(caseData);
             caseData.setHasUnsubmittedCaseData(YesOrNo.NO);
@@ -221,6 +207,39 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         pcsCaseService.allocateRegionId(caseData);
 
         return caseData;
+    }
+
+    private StartFilledValues startFilledValues() {
+        String userEmail = securityContextService.getCurrentUserDetails().getSub();
+        OrganisationDetailsResponse orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
+        String organisationName = orgDetails != null ? orgDetails.getName() : null;
+        AddressUK organisationAddress = organisationService.getOrganisationAddress(orgDetails);
+        return new StartFilledValues(
+            YesOrNo.from(organisationName != null), organisationName, userEmail, organisationAddress,
+            addressFormatter.formatMediumAddress(organisationAddress, BR_DELIMITER),
+            YesOrNo.from(organisationAddress != null));
+    }
+
+    private void ensureClaimantDetails(PCSCase caseData) {
+        caseData.setClaimantInformation(getClaimantInfo(caseData));
+        if (caseData.getClaimantContactPreferences() == null) {
+            caseData.setClaimantContactPreferences(ClaimantContactPreferences.builder().build());
+        }
+    }
+
+    /**
+     * Start fills in read-only fields that are not answers: the claimant's name, email and address from the user and
+     * their organisation, and the case management location. Manage Case sends them back only from the pages visited
+     * in the session, and the task list's draft keeps answers alone, so a claim saved and then submitted or saved
+     * again from a later section arrives without them, and they are worked out again.
+     */
+    private void refillStartValues(PCSCase caseData) {
+        ensureClaimantDetails(caseData);
+        startFilledValues().fillAbsent(caseData);
+        if ((caseData.getCaseManagementLocationNumber() == null || caseData.getRegionId() == null)
+            && caseData.getPropertyAddress() != null && caseData.getLegislativeCountry() != null) {
+            pcsCaseService.allocateRegionId(caseData);
+        }
     }
 
     /**
@@ -245,6 +264,16 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         }
 
         void fillMissing(PCSCase caseData) {
+            ClaimantContactPreferences preferences = caseData.getClaimantContactPreferences();
+            if (!Objects.equals(preferences.getClaimantContactEmail(), contactEmail)) {
+                // The user confirms their own email, not the one a colleague confirmed
+                preferences.setIsCorrectClaimantContactEmail(null);
+            }
+            preferences.setClaimantContactEmail(contactEmail);
+            fillAbsent(caseData);
+        }
+
+        void fillAbsent(PCSCase caseData) {
             ClaimantInformation information = caseData.getClaimantInformation();
             ClaimantContactPreferences preferences = caseData.getClaimantContactPreferences();
             if (information.getOrgNameFound() == null) {
@@ -253,11 +282,9 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             if (information.getClaimantName() == null) {
                 information.setClaimantName(claimantName);
             }
-            if (!Objects.equals(preferences.getClaimantContactEmail(), contactEmail)) {
-                // The user confirms their own email, not the one a colleague confirmed
-                preferences.setIsCorrectClaimantContactEmail(null);
+            if (preferences.getClaimantContactEmail() == null) {
+                preferences.setClaimantContactEmail(contactEmail);
             }
-            preferences.setClaimantContactEmail(contactEmail);
             if (preferences.getOrganisationAddress() == null) {
                 preferences.setOrganisationAddress(organisationAddress);
             }
@@ -284,6 +311,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     public SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
         PCSCase pcsCase = eventPayload.caseData();
+        refillStartValues(pcsCase);
 
         if (pcsCase.getCompletionNextStep() == SUBMIT_AND_PAY_NOW) {
             return submitClaim(caseReference, pcsCase);

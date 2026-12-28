@@ -174,12 +174,13 @@ class ClaimTaskListSectionsTest {
     }
 
     @Test
-    void shouldEnterTheFinalSectionAtTheClaimSummaryAndCompleteItAtTheStatementOfTruth() {
+    void shouldEnterTheFinalSectionAtTheClaimSummaryAndNeverCompleteItBySavingAPage() {
         TaskListSection<PCSCase> submit = build(ClaimTaskListSections.checkYourAnswersAndSubmit(),
-            "claimSummary", "statementOfTruth");
+            "claimSummary", "completingYourClaim", "statementOfTruth");
 
         assertThat(submit.entryPageFor(ENGLAND)).isEqualTo("claimSummary");
-        assertThat(submit.completedByFor(ENGLAND)).containsExactly("statementOfTruth");
+        assertThat(submit.completedByFor(ENGLAND)).isEmpty();
+        assertThat(submit.completedByFor(ENGLAND, Set.of("statementOfTruth"))).isEmpty();
     }
 
     private static TaskListSection<PCSCase> noticeSection() {

@@ -51,7 +51,6 @@ public final class ClaimTaskListSections {
     private static final String WANT_TO_UPLOAD_DOCUMENTS = "wantToUploadDocuments";
     private static final String UPLOAD_ADDITIONAL_DOCUMENTS = "uploadAdditionalDocuments";
     private static final String DOCUMENTS_CHECKLIST = "documentsYouveUploadedChecklist";
-    private static final String STATEMENT_OF_TRUTH = "statementOfTruth";
 
     public static TaskListSectionDeclaration aboutYou() {
         return new TaskListSectionDeclaration(ABOUT_YOU, "About you and your contact preferences", section -> section
@@ -123,7 +122,10 @@ public final class ClaimTaskListSections {
     public static TaskListSectionDeclaration checkYourAnswersAndSubmit() {
         return new TaskListSectionDeclaration(CHECK_AND_SUBMIT, "Check your answers and submit", section -> section
             .group(REVIEW_AND_SUBMIT)
-            .completedBy(STATEMENT_OF_TRUTH));
+            // Only submitting the claim completes it, and a submitted claim has no task list, so no saved page
+            // confirms the section. Without a rule the SDK would take its last shown page, which "Save it for
+            // later" saves.
+            .completedBy(data -> Set.of()));
     }
 
     private static boolean isWales(PCSCase data) {
