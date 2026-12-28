@@ -43,12 +43,12 @@ class ClaimCircumstancesEntryPageTest {
     private static final String EVENT = "resumePossessionClaim";
 
     @Test
-    void shouldReopenAtTheFirstPageNotAnswered() {
+    void shouldReopenAtTheFirstPageWhenPartAnswered() {
         String draft = """
             {"claimantCircumstancesSelect":"NO",
             "savedPageIds":["contactPreferences","claimantCircumstances"]}""";
 
-        assertThat(circumstancesEntryPage(draft)).isEqualTo("defendantCircumstances");
+        assertThat(circumstancesEntryPage(draft)).isEqualTo("claimantCircumstances");
     }
 
     @Test
