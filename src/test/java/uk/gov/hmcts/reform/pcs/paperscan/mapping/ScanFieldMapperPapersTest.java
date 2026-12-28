@@ -161,6 +161,26 @@ class ScanFieldMapperPapersTest {
     }
 
     @Test
+    void shouldKeepTheEmptyBoxesOfTheAddressForDocumentsWhenItIsReadBack() {
+        // Given
+        String address = ScanValueParser.addressBoxes("", "10 High St", "", "", "");
+        String blankPostcode = ScanValueParser.addressBoxes("10 High St", "", "Leeds", "", "");
+        DocumentsContactReading reading = new DocumentsContactReading(address, "RL/1\n2", null, null, null);
+
+        // When
+        DocumentsContactReading again = DocumentsContactReading.read(reading.text()).orElseThrow();
+        DocumentsContactReading blankPostcodeAgain = DocumentsContactReading.read(
+            new DocumentsContactReading(blankPostcode, null, null, null, null).text()).orElseThrow();
+
+        // Then
+        assertThat(again.addressBoxes()).isEqualTo(address).hasToString("\t10 High St\t\t\t");
+        assertThat(again.reference()).isEqualTo("RL/1 2");
+        assertThat(blankPostcodeAgain.addressBoxes()).isEqualTo(blankPostcode);
+        assertThat(ScanValueParser.address(blankPostcodeAgain.addressBoxes()).orElseThrow())
+            .returns("10 High St", AddressUK::getAddressLine1).returns("Leeds", AddressUK::getPostTown);
+    }
+
+    @Test
     void shouldReadTheTypeOfTenancyAsItIsWrittenAndMatchItToTheOnlineClaimsTypes() throws IOException {
         // When
         List<ExtractedField> shorthold = underTest.map(scan("private-landlord-arrears"));

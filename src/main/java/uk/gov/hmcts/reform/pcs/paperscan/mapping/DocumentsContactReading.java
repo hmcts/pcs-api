@@ -44,14 +44,20 @@ public record DocumentsContactReading(String addressBoxes, String reference, Str
 
     private static void add(List<String> lines, String label, String value) {
         if (StringUtils.isNotBlank(value)) {
-            lines.add(label + value.strip());
+            lines.add(label + (ADDRESS.equals(label) ? value : collapse(value)));
         }
+    }
+
+    private static String collapse(String value) {
+        return value.replaceAll("\\s+", " ").strip();
     }
 
     private static String line(String text, String label) {
         return text.lines()
             .filter(line -> line.startsWith(label))
-            .map(line -> StringUtils.trimToNull(line.substring(label.length())))
+            .map(line -> line.substring(label.length()))
+            .map(value -> ADDRESS.equals(label) ? value : StringUtils.trimToNull(value))
+            .filter(value -> value != null && !value.isBlank())
             .findFirst()
             .orElse(null);
     }

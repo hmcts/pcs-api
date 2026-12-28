@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5Ground;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Extraction;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Field;
@@ -23,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanDocumentAccess;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -105,11 +107,8 @@ public class PaperClaimReviewService {
                 .withFeesAndStatementOfTruth(PaperClaimScanReader.fees(scan),
                                              PaperClaimScanReader.statementOfTruth(scan))
                 .withContactAndPaperOnly(PaperClaimScanReader.contact(scan), PaperClaimScanReader.paperOnly(scan));
-        } else if (answers.fees() == null || answers.statementOfTruth() == null) {
-            answers = answers.withFeesAndStatementOfTruth(
-                answers.fees() == null ? PaperClaimScanReader.fees(scan) : answers.fees(),
-                answers.statementOfTruth() == null ? PaperClaimScanReader.statementOfTruth(scan)
-                    : answers.statementOfTruth());
+        } else {
+            answers = withMissingRead(answers, scan);
         }
 
         return new PaperClaimReviewStart(
@@ -187,6 +186,51 @@ public class PaperClaimReviewService {
         }
         scanReviewService.createClaim(caseReference, scan, answersMapper.caseData(scan.answers()));
         return List.of();
+    }
+
+    private static PaperClaimReviewRequest withMissingRead(PaperClaimReviewRequest saved, PaperScanSnapshot scan) {
+        PaperClaimReviewRequest answers = saved;
+        if (answers.fees() == null || answers.statementOfTruth() == null) {
+            answers = answers.withFeesAndStatementOfTruth(
+                answers.fees() == null ? PaperClaimScanReader.fees(scan) : answers.fees(),
+                answers.statementOfTruth() == null ? PaperClaimScanReader.statementOfTruth(scan)
+                    : answers.statementOfTruth());
+        }
+        if (answers.contact() == null || answers.paperOnly() == null) {
+            answers = answers.withContactAndPaperOnly(
+                answers.contact() == null ? PaperClaimScanReader.contact(scan) : answers.contact(),
+                answers.paperOnly() == null ? PaperClaimScanReader.paperOnly(scan) : answers.paperOnly());
+        }
+        return withMissingClaimantAddresses(answers, scan);
+    }
+
+    private static PaperClaimReviewRequest withMissingClaimantAddresses(PaperClaimReviewRequest answers,
+                                                                         PaperScanSnapshot scan) {
+        List<Claimant> read = PaperClaimScanReader.claimants(scan);
+        if (read.isEmpty()) {
+            return answers;
+        }
+        Claimant first = answers.claimant();
+        boolean firstMissing = first != null && first.address() == null && read.getFirst().address() != null;
+        if (firstMissing) {
+            first = first.withAddress(read.getFirst().address());
+        }
+        List<Claimant> others = answers.additionalClaimants();
+        boolean othersChanged = false;
+        if (others != null) {
+            List<Claimant> filled = new ArrayList<>();
+            for (int i = 0; i < others.size(); i++) {
+                Claimant other = others.get(i);
+                Address address = i + 1 < read.size() ? read.get(i + 1).address() : null;
+                if (other != null && other.address() == null && address != null) {
+                    other = other.withAddress(address);
+                    othersChanged = true;
+                }
+                filled.add(other);
+            }
+            others = filled;
+        }
+        return firstMissing || othersChanged ? answers.withClaimants(first, others) : answers;
     }
 
     private static PaperClaimReviewRequest partiesRead(PaperClaimReviewRequest answers, PaperScanSnapshot scan) {

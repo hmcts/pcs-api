@@ -425,7 +425,8 @@ public class ScanFieldMapper {
         Optional<Item> position = signing(layout, source.form(), page, POSITION_LABELS, HAS_LETTER_OR_DIGIT);
         Optional<Item> firm = signing(layout, source.form(), page, FIRM_LABELS, HAS_LETTER_OR_DIGIT);
         N5Signer signer = tickedSigners.isEmpty() ? null : signers.get(tickedSigners.getFirst());
-        boolean nameInFirmBox = name.isEmpty() && firm.isPresent() && signer != N5Signer.LEGAL_REPRESENTATIVE
+        boolean nameInFirmBox = name.isEmpty() && firm.isPresent() && signer != null
+            && signer != N5Signer.LEGAL_REPRESENTATIVE
             && ScanValueParser.looksLikePersonName(firm.get().value());
         if (nameInFirmBox) {
             name = firm;
@@ -834,12 +835,17 @@ public class ScanFieldMapper {
         for (Box box : Box.values()) {
             layout.items().stream()
                 .filter(item -> item.form() == form && section.equals(item.section()) && item.value() != null
-                    && !PrintedText.isPrinted(item.value()))
+                    && !isPrintedLabelOf(item.value(), box))
                 .filter(item -> labelScore(item.label(), box.getLabels()) >= MATCH_THRESHOLD)
                 .max(Comparator.comparingDouble((Item item) -> labelScore(item.label(), box.getLabels())))
                 .ifPresent(item -> boxes.put(box, item));
         }
         return boxes;
+    }
+
+    private static boolean isPrintedLabelOf(String value, Box box) {
+        String normalised = normalise(value);
+        return box.getLabels().stream().anyMatch(label -> normalise(label).equals(normalised));
     }
 
     private Optional<Item> best(Source source, FormLayout layout, List<String> labels, Pattern realValue) {

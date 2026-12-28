@@ -292,6 +292,45 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
+    void shouldFillOnlyTheAddressesDetailsAndPaperOnlyAnswersThatSavedAnswersLack() {
+        // Given
+        String claimantAddress = ScanValueParser.addressBoxes("Brightwater House", "", "London", "", "W5 2AB");
+        String secondAddress = ScanValueParser.addressBoxes("22 Mill Lane", "", "Leeds", "", "LS6 2QR");
+        PaperClaimReviewRequest.Address saved = new PaperClaimReviewRequest.Address("1 Saved St", "", "", "Hull", "",
+                                                                                    "HU1 1AA");
+        PaperClaimReviewRequest.Contact savedContact = new PaperClaimReviewRequest.Contact(null, "saved@example.com",
+                                                                                            null);
+        PaperClaimReviewRequest answers = validRequest()
+            .withClaimants(new Claimant("PERSON", "Priya", "Raman", null),
+                           List.of(new Claimant("PERSON", "Dev", "Raman", null, saved),
+                                   new Claimant("PERSON", "Asha", "Raman", null)))
+            .withContactAndPaperOnly(savedContact, null);
+        List<ExtractedField> fields = List.of(
+            extractedText(ScanField.CLAIMANT_NAME, "Priya\tRaman\nDev\tRaman\nAsha\tRaman"),
+            extractedText(ScanField.CLAIMANT_ADDRESS, ScanValueParser.partyAddressLine(1, claimantAddress) + "\n"
+                + ScanValueParser.partyAddressLine(2, claimantAddress) + "\n"
+                + ScanValueParser.partyAddressLine(3, secondAddress)),
+            extractedText(ScanField.DOCUMENTS_CONTACT, "Email: scan@example.com\nReference number: RL/1"),
+            extractedText(ScanField.TOTAL_AMOUNT, "483.50"));
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).fields(fields)
+            .answers(answers).build();
+
+        // When
+        PaperClaimReviewRequest result = underTest.review(scan).answers();
+
+        // Then
+        assertThat(result.claimant()).returns("Priya", Claimant::firstName)
+            .returns("W5 2AB", claimant -> claimant.address().postCode());
+        assertThat(result.additionalClaimants()).satisfiesExactly(
+            second -> assertThat(second.address()).isSameAs(saved),
+            third -> assertThat(third.address().postCode()).isEqualTo("LS6 2QR"));
+        assertThat(result.contact()).isSameAs(savedContact);
+        assertThat(result.paperOnly()).returns("483.50", PaperClaimReviewRequest.PaperOnly::totalAmount)
+            .returns("RL/1", PaperClaimReviewRequest.PaperOnly::reference);
+        assertThat(result.defendants()).isEqualTo(answers.defendants());
+    }
+
+    @Test
     void shouldNotPrefillFromAFeeOrStatementThatWasNotUnderstood() {
         // Given
         PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(
@@ -504,7 +543,9 @@ class PaperClaimReviewServiceTest {
     @Test
     void shouldStartTheReviewWithTheSavedAnswersWhenThereAreSome() throws IOException {
         // Given
-        PaperClaimReviewRequest saved = validRequest();
+        PaperClaimReviewRequest saved = validRequest().withContactAndPaperOnly(
+            new PaperClaimReviewRequest.Contact(null, "saved@example.com", null),
+            new PaperClaimReviewRequest.PaperOnly(null, null, null, null, "1.00", null, null));
         PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED)
             .fields(scanFieldMapper.map(fixture())).answers(saved).build();
 

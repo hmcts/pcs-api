@@ -861,6 +861,48 @@ class ScanFieldMapperTest {
         assertThat(statement.regions()).isEmpty();
     }
 
+    @Test
+    void shouldKeepANameThatIsAlsoAWordPrintedOnTheForm() {
+        // Given
+        List<Paragraph> paragraphs = List.of(
+            footer(1, "N5 ENGLAND Claim form"),
+            paragraph("sectionHeading", "First claimant", 1, 0.5),
+            paragraph("sectionHeading", "First defendant", 1, 3.0));
+        AnalyzeResult result = result(
+            paragraphs,
+            pair("First name(s)", "Jane", 0.9, 1, 1.0), pair("Last name", "Day", 0.9, 1, 1.5),
+            pair("First name(s)", "Mr", 0.9, 1, 3.5), pair("Last name", "Other", 0.9, 1, 4.0));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Jane\tDay");
+        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Mr\tOther");
+    }
+
+    @Test
+    void shouldNotTakeTheFirmNameForTheSignersNameWhenNoSignerIsTicked() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(7, "N5 ENGLAND Claim form")),
+            pair("I believe that the facts stated in this claim form and any attached sheets are true.",
+                 ":selected:", 0.99, 7, 1.8),
+            pair("Claimant", ":unselected:", 0.99, 7, 4.5),
+            pair("Claimant's legal representative (as defined by CPR 2.3(1))", ":unselected:", 0.97, 7, 5.1),
+            pair("Full name", null, 0.95, 7, 6.8),
+            pair("Name of claimant's legal representative's firm", "Russell Cooke", 0.94, 7, 7.4));
+
+        // When
+        ExtractedField statement = field(underTest.map(result), ScanField.STATEMENT_OF_TRUTH);
+
+        // Then
+        assertThat(StatementOfTruthReading.read(statement.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.fullName()).isNull();
+            assertThat(reading.firmName()).isEqualTo("Russell Cooke");
+        });
+    }
+
     private AnalyzeResult fixture(String name) throws IOException {
         JsonNode analyzeResult = objectMapper.readTree(new File(FIXTURES + name)).path("analyzeResult");
         return objectMapper.treeToValue(analyzeResult, AnalyzeResult.class);
