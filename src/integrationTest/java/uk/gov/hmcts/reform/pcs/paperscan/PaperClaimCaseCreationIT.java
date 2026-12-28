@@ -25,6 +25,14 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanPage;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Alternatives;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Arrears;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.ArrearsSchedule;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.GroundReason;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Information;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Notice;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Underlessee;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Contact;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.PaperOnly;
@@ -333,6 +341,153 @@ class PaperClaimCaseCreationIT extends AbstractPostgresContainerIT {
         assertThat(jdbcTemplate.queryForObject(
             "SELECT count(*) FROM case_note n JOIN pcs_case p ON p.id = n.case_id WHERE p.case_reference = ?",
             Integer.class, CASE_REFERENCE + 52)).isZero();
+    }
+
+    @Test
+    @DisplayName("saves the reasons for each ground, what is known of the parties, the steps to recover the arrears, "
+        + "the notice and the underlessee or mortgagee as the online claim does")
+    void shouldSaveTheParticularsOfAPrivateLandlordsClaim() {
+        // Given
+        Address bank = new Address("1 Bank Street", "", "", "Leeds", "", "LS1 1AA");
+        PaperClaimReviewRequest request = answers("ASSURED_TENANCY", "PRIVATE_LANDLORD", PERSON, null, "GROUND_8",
+                                                  "GROUND_11")
+            .withParticulars(new Particulars(
+                List.of(new GroundReason(null, "The claimants rely on grounds 8 and 11."),
+                        new GroundReason("8", "Over two months of rent was unpaid."),
+                        new GroundReason("11", "The defendants persistently delay.")),
+                new Information(true, "Letters were sent on 10 April and 12 May 2026."),
+                new Notice(true, "NOTICE_SEEKING_POSSESSION", null, "FIRST_CLASS_POST", "2026-09-03"),
+                new Information(true, "He works part time."), new Information(false, null),
+                new Underlessee(true, true, "Halifax Building Society", true, bank), null,
+                new Arrears("2026-12-01", "4075.00", new ArrearsSchedule(19, "2026-01-01", "2026-12-01", "10500.00",
+                                                                        "4000.00", "6500.00", 18))));
+        UUID scanId = savedScan(request);
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 60, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.code || ':' || coalesce(g.reason, '') FROM claim_ground g JOIN claim c ON c.id = g.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", String.class,
+            CASE_REFERENCE + 60))
+            .containsExactlyInAnyOrder("GROUND_8:Over two months of rent was unpaid.",
+                                       "GROUND_11:The defendants persistently delay.");
+        Map<String, Object> claim = jdbcTemplate.queryForMap(
+            "SELECT c.claimant_circumstances_provided::text AS claimant_provided, c.claimant_circumstances, "
+                + "c.defendant_circumstances_provided::text AS defendant_provided, c.defendant_circumstances, "
+                + "c.underlessee_or_mortgagee::text AS underlessee, "
+                + "c.additional_underlessees_or_mortgagees::text AS additional "
+                + "FROM claim c JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", CASE_REFERENCE + 60);
+        assertThat(claim.get("claimant_provided")).isEqualTo("NO");
+        assertThat(claim.get("claimant_circumstances")).isNull();
+        assertThat(claim.get("defendant_provided")).isEqualTo("YES");
+        assertThat(claim.get("defendant_circumstances")).isEqualTo("He works part time.");
+        assertThat(claim.get("underlessee")).isEqualTo("YES");
+        assertThat(claim.get("additional")).isEqualTo("NO");
+        Map<String, Object> arrears = jdbcTemplate.queryForMap(
+            "SELECT r.total_rent_arrears, r.recovery_attempted::text AS recovery, r.recovery_attempt_details, "
+                + "r.total_rent_arrears_date::text AS total_date, r.arrears_at_notice_date "
+                + "FROM rent_arrears r JOIN claim c ON c.id = r.claim_id JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ?", CASE_REFERENCE + 60);
+        assertThat(arrears.get("total_rent_arrears").toString()).isEqualTo("1250.50");
+        assertThat(arrears.get("recovery")).isEqualTo("YES");
+        assertThat(arrears.get("recovery_attempt_details")).isEqualTo("Letters were sent on 10 April and 12 May 2026.");
+        assertThat(arrears.get("total_date")).isEqualTo("2026-12-01");
+        assertThat(arrears.get("arrears_at_notice_date").toString()).isEqualTo("4075.00");
+        Map<String, Object> notice = jdbcTemplate.queryForMap(
+            "SELECT n.notice_served::text AS served, n.notice_type, n.serving_method, "
+                + "n.notice_date::text AS served_on, (SELECT count(*) FROM notice_service_method m "
+                + "WHERE m.notice_of_possession_id = n.id AND m.method = 'FIRST_CLASS_POST' "
+                + "AND m.served_date = n.notice_date) AS methods "
+                + "FROM notice_of_possession n JOIN claim c ON c.id = n.claim_id JOIN pcs_case p ON p.id = c.case_id "
+                + "WHERE p.case_reference = ?", CASE_REFERENCE + 60);
+        assertThat(notice.get("served")).isEqualTo("YES");
+        assertThat(notice.get("notice_type")).isEqualTo("Notice seeking possession");
+        assertThat(notice.get("serving_method")).isEqualTo("FIRST_CLASS_POST");
+        assertThat(notice.get("served_on")).isEqualTo("2026-09-03");
+        assertThat(notice.get("methods")).isEqualTo(1L);
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT pa.org_name || '|' || pa.name_known::text || '|' || pa.address_known::text || '|' || a.postcode "
+                + "FROM party pa JOIN claim_party cp ON cp.party_id = pa.id JOIN claim c ON c.id = cp.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id JOIN address a ON a.id = pa.address_id "
+                + "WHERE p.case_reference = ? AND cp.role = 'UNDERLESSEE_OR_MORTGAGEE'", String.class,
+            CASE_REFERENCE + 60)).containsExactly("Halifax Building Society|YES|YES|LS1 1AA");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT n.note FROM case_note n JOIN pcs_case p ON p.id = n.case_id WHERE p.case_reference = ?",
+            String.class, CASE_REFERENCE + 60)).isEqualTo("""
+            Paper claim: answers with no online field:
+            N5 page 6, How to pay the court fee: Debit or credit card
+            N119 4.1, reason not for a ground: The claimants rely on grounds 8 and 11.
+            Schedule of rent arrears attached to the claim (scan page 18): 19 entries from 1 January 2026 to \
+            1 December 2026, £10500.00 due, £4000.00 paid, balance £6500.00. Arrears when the notice was served: \
+            £4075.00""");
+    }
+
+    @Test
+    @DisplayName("saves a demotion of the tenancy of a social landlord's claim as the online claim does, and keeps "
+        + "all the reasons on the first ground when none is for a chosen ground")
+    void shouldSaveTheDemotionOfASocialLandlordsClaim() {
+        // Given
+        PaperClaimReviewRequest request = answers("ASSURED_TENANCY", "PROVIDER_OF_SOCIAL_HOUSING", PERSON, null,
+                                                  "NUISANCE_ANNOYANCE_GROUND14")
+            .withParticulars(new Particulars(
+                List.of(new GroundReason(null, "The claimant relies on grounds 12 and 14.")), null, null, null,
+                null, null, new Alternatives(true, false, "SECTION_6A_2", null, true,
+                                             "Handed to the defendant on 20 August 2026.", "Repeated loud music.",
+                                             null), null));
+        UUID scanId = savedScan(request);
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 61, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        Map<String, Object> alternatives = jdbcTemplate.queryForMap(
+            "SELECT a.dot_requested::text AS demotion, a.dot_housing_act_section, a.dot_statement_served::text "
+                + "AS served, a.dot_statement_details, a.dot_reason, a.supension_of_rtb_requested::text AS suspension "
+                + "FROM possession_alternatives a JOIN claim c ON c.id = a.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", CASE_REFERENCE + 61);
+        assertThat(alternatives.get("demotion")).isEqualTo("YES");
+        assertThat(alternatives.get("dot_housing_act_section")).isEqualTo("SECTION_6A_2");
+        assertThat(alternatives.get("served")).isEqualTo("YES");
+        assertThat(alternatives.get("dot_statement_details")).isEqualTo("Handed to the defendant on 20 August 2026.");
+        assertThat(alternatives.get("dot_reason")).isEqualTo("Repeated loud music.");
+        assertThat(alternatives.get("suspension")).isEqualTo("NO");
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT g.code || ':' || g.reason FROM claim_ground g JOIN claim c ON c.id = g.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", String.class,
+            CASE_REFERENCE + 61))
+            .containsExactly("NUISANCE_ANNOYANCE_GROUND14:The claimant relies on grounds 12 and 14.");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM case_note n JOIN pcs_case p ON p.id = n.case_id WHERE p.case_reference = ? "
+                + "AND n.note LIKE '%demotion%'", Integer.class, CASE_REFERENCE + 61)).isZero();
+    }
+
+    @Test
+    @DisplayName("creates a case from answers saved before the particulars were read")
+    void shouldCreateTheCaseFromAnswersSavedBeforeTheParticularsWereRead() {
+        // Given
+        UUID scanId = savedScan(answers());
+
+        // When
+        List<String> errors = reviewService.createCase(CASE_REFERENCE + 62, scanId, USER_ID);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM notice_of_possession n JOIN claim c ON c.id = n.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", Integer.class,
+            CASE_REFERENCE + 62)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM possession_alternatives a JOIN claim c ON c.id = a.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", Integer.class,
+            CASE_REFERENCE + 62)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT r.recovery_attempted::text FROM rent_arrears r JOIN claim c ON c.id = r.claim_id "
+                + "JOIN pcs_case p ON p.id = c.case_id WHERE p.case_reference = ?", String.class,
+            CASE_REFERENCE + 62)).isNull();
     }
 
     @Test

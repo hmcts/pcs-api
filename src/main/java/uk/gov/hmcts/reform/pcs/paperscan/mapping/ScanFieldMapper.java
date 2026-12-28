@@ -170,6 +170,7 @@ public class ScanFieldMapper {
             return FieldOutcome.UNREADABLE;
         }
         return found.needsChecking() || hasPersonWithoutFirstName(field, found.text()) || found.confidence() == null
+            || field == ScanField.GROUND_REASONS && !GroundReasonsReading.isSplit(found.text())
             || found.confidence() < LOW_CONFIDENCE_THRESHOLD
             ? FieldOutcome.LOW_CONFIDENCE : FieldOutcome.EXTRACTED;
     }
@@ -203,6 +204,16 @@ public class ScanFieldMapper {
             case RESIDENTIAL -> readResidential(source, layout);
             case YES_NO -> readYesNo(source, layout);
             case FREE_TEXT -> readFreeText(source, layout);
+            case WRITTEN -> ParticularsReader.written(source, layout);
+            case NOTICE -> ParticularsReader.notice(source, layout);
+            case UNDERLESSEE -> ParticularsReader.underlessee(source, layout);
+            case ALTERNATIVES -> ParticularsReader.alternatives(source, layout);
+            case EXPRESS_TERMS -> ParticularsReader.expressTerms(source, layout);
+            case SCHEDULE -> ParticularsReader.schedule(layout);
+            case SCHEDULE_TOTAL -> ParticularsReader.scheduleTotal(layout);
+            case WALES_TENANCY_TYPE -> ParticularsReader.walesTenancyType(source, layout);
+            case WALES_START_DATE -> ParticularsReader.walesStartDate(source, layout);
+            case WALES_RENT_PERIOD -> ParticularsReader.walesRentPeriod(source, layout);
         };
     }
 
@@ -239,7 +250,7 @@ public class ScanFieldMapper {
         };
     }
 
-    private static Stream<Item> items(FormLayout layout, Form form) {
+    static Stream<Item> items(FormLayout layout, Form form) {
         return layout.items().stream().filter(item -> item.form() == form);
     }
 
@@ -406,8 +417,59 @@ public class ScanFieldMapper {
         return boxes;
     }
 
+    /**
+     * The statement of truth of the claim form, cross-checked with the one on the last page of the N119. The claim
+     * form's wins, the N119's fills what it left out, and a disagreement between them is for the caseworker to check.
+     */
     private Optional<Found> readStatementOfTruth(Source source, FormLayout layout) {
-        Map<Item, N5Statement> statements = statementBoxes(layout, source.form());
+        Optional<SignedStatement> claimForm = signedStatement(layout, source.form());
+        Optional<SignedStatement> particulars = source.form() == Form.N5 ? signedStatement(layout, Form.N119)
+            : Optional.empty();
+        if (claimForm.isEmpty() || particulars.isEmpty()) {
+            return claimForm.or(() -> particulars).map(ScanFieldMapper::found);
+        }
+        StatementOfTruthReading first = claimForm.get().reading();
+        StatementOfTruthReading second = particulars.get().reading();
+        StatementOfTruthReading merged = new StatementOfTruthReading(
+            first.statement() != null ? first.statement() : second.statement(),
+            first.signer() != null ? first.signer() : second.signer(),
+            first.fullName() != null ? first.fullName() : second.fullName(),
+            first.position() != null ? first.position() : second.position(),
+            first.firmName() != null ? first.firmName() : second.firmName(),
+            first.dateSigned() != null ? first.dateSigned() : second.dateSigned());
+        List<Item> used = new ArrayList<>(claimForm.get().used());
+        boolean filled = !merged.equals(first);
+        if (filled) {
+            used.addAll(particulars.get().used());
+        }
+        boolean needsChecking = claimForm.get().needsChecking() || disagree(first, second)
+            || filled && particulars.get().needsChecking();
+        return Optional.of(new Found("Statement of truth", merged.text(), minConfidence(used),
+                                     claimForm.get().page(), needsChecking, used));
+    }
+
+    private static boolean disagree(StatementOfTruthReading first, StatementOfTruthReading second) {
+        return differ(first.statement(), second.statement()) || differ(first.signer(), second.signer())
+            || differ(first.dateSigned(), second.dateSigned())
+            || first.fullName() != null && second.fullName() != null
+            && !normalise(first.fullName()).equals(normalise(second.fullName()));
+    }
+
+    private static boolean differ(Object first, Object second) {
+        return first != null && second != null && !first.equals(second);
+    }
+
+    private static Found found(SignedStatement statement) {
+        return new Found("Statement of truth", statement.reading().text(), minConfidence(statement.used()),
+                         statement.page(), statement.needsChecking(), statement.used());
+    }
+
+    private record SignedStatement(StatementOfTruthReading reading, List<Item> used, int page,
+                                   boolean needsChecking) {
+    }
+
+    private Optional<SignedStatement> signedStatement(FormLayout layout, Form form) {
+        Map<Item, N5Statement> statements = statementBoxes(layout, form);
         if (statements.isEmpty()) {
             return Optional.empty();
         }
@@ -415,15 +477,15 @@ public class ScanFieldMapper {
         List<Item> ticked = new ArrayList<>();
         List<Item> tickedStatements = statements.keySet().stream()
             .filter(item -> ScanValueParser.SELECTED.equals(item.value())).toList();
-        Map<Item, N5Signer> signers = signerBoxes(layout, source.form(), page);
+        Map<Item, N5Signer> signers = signerBoxes(layout, form, page);
         List<Item> tickedSigners = signers.keySet().stream()
             .filter(item -> ScanValueParser.SELECTED.equals(item.value())).toList();
         ticked.addAll(tickedStatements);
         ticked.addAll(tickedSigners);
 
-        Optional<Item> name = signing(layout, source.form(), page, List.of("full name"), HAS_LETTER_OR_DIGIT);
-        Optional<Item> position = signing(layout, source.form(), page, POSITION_LABELS, HAS_LETTER_OR_DIGIT);
-        Optional<Item> firm = signing(layout, source.form(), page, FIRM_LABELS, HAS_LETTER_OR_DIGIT);
+        Optional<Item> name = signing(layout, form, page, List.of("full name"), HAS_LETTER_OR_DIGIT);
+        Optional<Item> position = signing(layout, form, page, POSITION_LABELS, HAS_LETTER_OR_DIGIT);
+        Optional<Item> firm = signing(layout, form, page, FIRM_LABELS, HAS_LETTER_OR_DIGIT);
         N5Signer signer = tickedSigners.isEmpty() ? null : signers.get(tickedSigners.getFirst());
         boolean nameInFirmBox = name.isEmpty() && firm.isPresent() && signer != null
             && signer != N5Signer.LEGAL_REPRESENTATIVE
@@ -432,7 +494,7 @@ public class ScanFieldMapper {
             name = firm;
             firm = Optional.empty();
         }
-        Optional<DateRead> date = signedDate(layout, source.form(), page);
+        Optional<DateRead> date = signedDate(layout, form, page);
         List<Item> used = new ArrayList<>(ticked);
         Stream.of(name, position, firm).flatMap(Optional::stream).forEach(used::add);
         date.ifPresent(read -> used.addAll(read.items()));
@@ -444,8 +506,8 @@ public class ScanFieldMapper {
             tickedStatements.isEmpty() ? null : statements.get(tickedStatements.getFirst()), signer,
             name.map(Item::value).orElse(null), position.map(Item::value).orElse(null),
             firm.map(Item::value).orElse(null), date.map(DateRead::date).orElse(null));
-        return Optional.of(new Found("Statement of truth", reading.text(), minConfidence(used), page,
-                                     tickedStatements.size() > 1 || tickedSigners.size() > 1, used));
+        return Optional.of(new SignedStatement(reading, used, page,
+                                               tickedStatements.size() > 1 || tickedSigners.size() > 1));
     }
 
     private Optional<Item> signing(FormLayout layout, Form form, int page, List<String> labels, Pattern realValue) {
@@ -826,11 +888,11 @@ public class ScanFieldMapper {
         return String.join(" ", Arrays.copyOfRange(contentWords, matched, contentWords.length));
     }
 
-    private static boolean isSelectionMark(String value) {
+    static boolean isSelectionMark(String value) {
         return ScanValueParser.SELECTED.equals(value) || ScanValueParser.UNSELECTED.equals(value);
     }
 
-    private Map<Box, Item> boxes(FormLayout layout, Form form, String section) {
+    static Map<Box, Item> boxes(FormLayout layout, Form form, String section) {
         Map<Box, Item> boxes = new EnumMap<>(Box.class);
         for (Box box : Box.values()) {
             layout.items().stream()
@@ -848,7 +910,7 @@ public class ScanFieldMapper {
         return box.getLabels().stream().anyMatch(label -> normalise(label).equals(normalised));
     }
 
-    private Optional<Item> best(Source source, FormLayout layout, List<String> labels, Pattern realValue) {
+    static Optional<Item> best(Source source, FormLayout layout, List<String> labels, Pattern realValue) {
         return layout.items().stream()
             .filter(item -> inScope(item, source))
             .filter(item -> item.value() != null && realValue.matcher(item.value()).find())
@@ -874,7 +936,7 @@ public class ScanFieldMapper {
             && (source.section() == null || source.section().equals(item.section()));
     }
 
-    private static String value(Map<Box, Item> boxes, Box box) {
+    static String value(Map<Box, Item> boxes, Box box) {
         Item item = boxes.get(box);
         return item == null ? "" : item.value();
     }
@@ -883,7 +945,7 @@ public class ScanFieldMapper {
         return minConfidence(Arrays.asList(items));
     }
 
-    private static Double minConfidence(Collection<Item> items) {
+    static Double minConfidence(Collection<Item> items) {
         return items.stream()
             .map(item -> item.pair().confidence())
             .map(confidence -> confidence == null ? Double.valueOf(0) : confidence)
@@ -928,7 +990,7 @@ public class ScanFieldMapper {
         return NON_ALPHANUMERIC.matcher(withoutPlural).replaceAll(" ").trim();
     }
 
-    private static String clean(String text) {
+    static String clean(String text) {
         return text.replaceAll("\\s*\\R\\s*", " ").trim();
     }
 
@@ -944,8 +1006,8 @@ public class ScanFieldMapper {
     private record DateRead(LocalDate date, List<Item> items) {
     }
 
-    private record Found(String label, String text, Double confidence, Integer page, boolean needsChecking,
-                         List<Item> items) {
+    record Found(String label, String text, Double confidence, Integer page, boolean needsChecking,
+                 List<Item> items) {
 
         Found(String label, String text, Double confidence, Integer page, List<Item> items) {
             this(label, text, confidence, page, false, items);

@@ -5,7 +5,11 @@ import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeRe
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Line;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Page;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Paragraph;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Span;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Table;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,9 +44,13 @@ final class FormLayout {
         "^claimant.?s or claimant.?s legal representative.?s address to which documents should be sent.*",
         Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern QUESTION = Pattern.compile(
-        "^(?:\\d{1,2}\\.\\d{1,2}|\\d{1,2}\\s*\\.)(?:\\s*\\.)*\\s+['\"‘’“”]?[A-Za-z].{12,}",
+        "^(?:\\d{1,2}\\.\\d{1,2}|\\d{1,2}[a-z]?\\s*\\.)(?:\\s*\\.)*\\s+(?:\\([a-z]\\)\\s+)?[·•]?\\s*"
+            + "['\"‘’“”]?(?::(?:un)?selected:\\s*)?[A-Za-z].{12,}",
         Pattern.DOTALL);
-    private static final Pattern QUESTION_ID = Pattern.compile("^(\\d{1,2}(?:\\.\\d{1,2})?)");
+    private static final Pattern NUMBERED_HEADING = Pattern.compile("^\\d{1,2}\\.\\s+[A-Za-z].*", Pattern.DOTALL);
+    private static final Pattern QUESTION_ID = Pattern.compile("^(\\d{1,2}(?:\\.\\d{1,2}|[a-z])?)");
+    static final String STATEMENT_OF_TRUTH_SECTION = "statement-of-truth";
+    private static final String LAST_PAGE_TEXT = "Find out how HM Courts";
     private static final Map<String, Integer> ORDINALS = Map.of("first", 1, "second", 2, "third", 3);
     private static final double SAME_LINE = 0.04;
 
@@ -57,14 +65,65 @@ final class FormLayout {
         }
     }
 
+    /**
+     * A line of text of a page, where it sits in the text of the scan, and how sure Document Intelligence is of it.
+     */
+    record TextLine(int page, double top, double left, Form form, String content, List<Double> polygon, int offset,
+                    int length, Double confidence) {
+
+        int end() {
+            return offset + length;
+        }
+    }
+
     private final List<Item> items;
     private final List<Item> lines;
+    private final List<TextLine> textLines;
     private final Map<Integer, Form> formByPage;
+    private final Set<Item> headings;
+    private final List<Table> tables;
+    private final List<Page> pages;
+    private final NavigableMap<Integer, Double> words;
 
-    private FormLayout(List<Item> items, List<Item> lines, Map<Integer, Form> formByPage) {
+    private FormLayout(List<Item> items, List<Item> lines, List<TextLine> textLines, Map<Integer, Form> formByPage,
+                       Set<Item> headings, List<Table> tables, List<Page> pages,
+                       NavigableMap<Integer, Double> words) {
         this.items = items;
         this.lines = lines;
+        this.textLines = textLines;
         this.formByPage = formByPage;
+        this.headings = headings;
+        this.tables = tables;
+        this.pages = pages;
+        this.words = words;
+    }
+
+    /**
+     * Whether the paragraph is a heading of the form, which is where the writing under the question before it ends.
+     */
+    boolean isHeadingParagraph(Item paragraph) {
+        return headings.contains(paragraph);
+    }
+
+    /**
+     * The pages as Document Intelligence read them, with their words and selection marks.
+     */
+    List<Page> pages() {
+        return pages;
+    }
+
+    /**
+     * The tables of the scan in the order Document Intelligence found them.
+     */
+    List<Table> tables() {
+        return tables;
+    }
+
+    /**
+     * How sure Document Intelligence is of the text of the spans of the scan: the lowest confidence of their words.
+     */
+    Double spanConfidence(List<Span> spans) {
+        return confidenceOf(spans, words);
     }
 
     Form formOfPage(int page) {
@@ -82,9 +141,18 @@ final class FormLayout {
         return lines;
     }
 
+    /**
+     * The lines Document Intelligence read, in reading order, which are finer than the paragraphs when it merges
+     * printed text and writing into one.
+     */
+    List<TextLine> textLines() {
+        return textLines;
+    }
+
     static FormLayout of(AnalyzeResult result) {
         if (result == null) {
-            return new FormLayout(List.of(), List.of(), Map.of());
+            return new FormLayout(List.of(), List.of(), List.of(), Map.of(), Set.of(), List.of(),
+                                  List.of(), new TreeMap<>());
         }
         List<Paragraph> paragraphs = result.paragraphs() == null ? List.of() : result.paragraphs();
         Set<Integer> unsure = unsureMarkOffsets(result);
@@ -106,8 +174,12 @@ final class FormLayout {
         List<Entry> ordered = inReadingOrder(entries);
         List<Item> items = new ArrayList<>();
         List<Item> lines = new ArrayList<>();
-        placeInSections(ordered, wordConfidences(result), writtenValues(pairs), items, lines);
-        return new FormLayout(items, lines, formByPage);
+        NavigableMap<Integer, Double> words = wordConfidences(result);
+        Set<Item> headings = new HashSet<>();
+        placeInSections(ordered, words, writtenValues(pairs), items, lines, headings);
+        return new FormLayout(items, lines, readTextLines(result, words, formByPage), formByPage, headings,
+                              result.tables() == null ? List.of() : result.tables(),
+                              result.pages() == null ? List.of() : result.pages(), words);
     }
 
     /**
@@ -180,16 +252,49 @@ final class FormLayout {
     }
 
     private static Double confidenceOf(Paragraph paragraph, NavigableMap<Integer, Double> words) {
-        if (paragraph.spans() == null || paragraph.spans().isEmpty()) {
+        return confidenceOf(paragraph.spans(), words);
+    }
+
+    static Double confidenceOf(List<Span> spans, NavigableMap<Integer, Double> words) {
+        if (spans == null || spans.isEmpty()) {
             return null;
         }
-        return paragraph.spans().stream()
+        return spans.stream()
             .filter(span -> span.offset() != null && span.length() != null)
             .flatMap(span -> words.subMap(span.offset(), true, span.offset() + span.length(), false).values()
                 .stream())
             .min(Double::compare)
             .orElse(null);
     }
+
+    private static List<TextLine> readTextLines(AnalyzeResult result, NavigableMap<Integer, Double> words,
+                                            Map<Integer, Form> formByPage) {
+        List<TextLine> lines = new ArrayList<>();
+        if (result.pages() == null) {
+            return lines;
+        }
+        for (Page page : result.pages()) {
+            if (page.pageNumber() == null || page.lines() == null) {
+                continue;
+            }
+            for (Line line : page.lines()) {
+                if (line.spans() == null || line.spans().isEmpty() || line.spans().getFirst().offset() == null
+                    || line.spans().getFirst().length() == null || StringUtils.isBlank(line.content())
+                    || line.polygon() == null || line.polygon().size() < 2) {
+                    continue;
+                }
+                Span span = line.spans().getFirst();
+                lines.add(new TextLine(page.pageNumber(), Entry.coordinate(line.polygon(), 1),
+                                       Entry.coordinate(line.polygon(), 0),
+                                       formByPage.getOrDefault(page.pageNumber(), Form.OTHER), line.content(),
+                                       line.polygon(), span.offset(), span.length(),
+                                       confidenceOf(line.spans(), words)));
+            }
+        }
+        lines.sort(Comparator.comparingInt(TextLine::offset));
+        return lines;
+    }
+
 
     /**
      * What was written in the boxes of the scan. A paragraph that is the same text is the answer to a box, even when
@@ -204,7 +309,8 @@ final class FormLayout {
     }
 
     private static void placeInSections(List<Entry> entries, NavigableMap<Integer, Double> words,
-                                        Set<String> written, List<Item> items, List<Item> lines) {
+                                        Set<String> written, List<Item> items, List<Item> lines,
+                                        Set<Item> headings) {
         Form currentForm = null;
         String section = null;
         for (Entry entry : entries) {
@@ -220,9 +326,14 @@ final class FormLayout {
                 items.add(new Item(entry.page(), entry.top(), entry.left(), entry.form(), section, entry.pair()));
             }
             if (entry.pair() == null) {
-                Element text = new Element(entry.paragraph().content(), entry.paragraph().boundingRegions());
-                lines.add(new Item(entry.page(), entry.top(), entry.left(), entry.form(), section,
-                                   new KeyValuePair(text, text, confidenceOf(entry.paragraph(), words))));
+                Element text = new Element(entry.paragraph().content(), entry.paragraph().boundingRegions(),
+                                           entry.paragraph().spans());
+                Item line = new Item(entry.page(), entry.top(), entry.left(), entry.form(), section,
+                                     new KeyValuePair(text, text, confidenceOf(entry.paragraph(), words)));
+                lines.add(line);
+                if (isHeading(entry.paragraph())) {
+                    headings.add(line);
+                }
             }
         }
     }
@@ -242,13 +353,21 @@ final class FormLayout {
             if (DOCUMENTS_HEADING.matcher(line).matches()) {
                 return Optional.of(DOCUMENTS_SECTION);
             }
+            if (isHeading(entry.paragraph()) && StringUtils.equalsIgnoreCase(line, "Statement of truth")) {
+                return Optional.of(STATEMENT_OF_TRUTH_SECTION);
+            }
             Matcher question = QUESTION.matcher(line);
-            if (question.matches()) {
+            boolean numberedHeading = isHeading(entry.paragraph()) && NUMBERED_HEADING.matcher(line).matches();
+            if (question.matches() || numberedHeading) {
                 Matcher id = QUESTION_ID.matcher(line);
                 return id.find() ? Optional.of(id.group(1)) : Optional.empty();
             }
         }
         return Optional.empty();
+    }
+
+    private static boolean isHeading(Paragraph paragraph) {
+        return "sectionHeading".equals(paragraph.role()) || "title".equals(paragraph.role());
     }
 
     private static boolean hasValue(KeyValuePair pair) {
@@ -257,16 +376,46 @@ final class FormLayout {
 
     private static Map<Integer, Form> formsByPage(List<Paragraph> paragraphs) {
         Map<Integer, Form> forms = new HashMap<>();
+        TreeMap<Integer, Boolean> pages = new TreeMap<>();
         for (Paragraph paragraph : paragraphs) {
+            if (paragraph.boundingRegions() == null || paragraph.boundingRegions().isEmpty()
+                || paragraph.boundingRegions().getFirst().pageNumber() == null) {
+                continue;
+            }
+            int page = paragraph.boundingRegions().getFirst().pageNumber();
+            boolean closing = paragraph.content() != null && paragraph.content().contains(LAST_PAGE_TEXT);
+            pages.merge(page, closing, Boolean::logicalOr);
             Form form = formOf(paragraph.content());
-            if (form != Form.OTHER && paragraph.boundingRegions() != null && !paragraph.boundingRegions().isEmpty()) {
-                int page = paragraph.boundingRegions().getFirst().pageNumber();
-                if (isPageFurniture(paragraph) || !forms.containsKey(page)) {
-                    forms.put(page, form);
+            if (form != Form.OTHER && (isPageFurniture(paragraph) || !forms.containsKey(page))) {
+                forms.put(page, form);
+            }
+        }
+        withPagesWithoutFooter(forms, pages);
+        return forms;
+    }
+
+    /**
+     * A page of a form that prints no footer, as the middle pages of the Wales N119 do, is of the form of the page
+     * before it, up to the page that has the personal information notice every form ends with.
+     */
+    private static void withPagesWithoutFooter(Map<Integer, Form> forms, Map<Integer, Boolean> pages) {
+        Form current = null;
+        List<Integer> pending = new ArrayList<>();
+        for (Map.Entry<Integer, Boolean> page : pages.entrySet()) {
+            Form known = forms.get(page.getKey());
+            if (known != null) {
+                current = known;
+                pending.clear();
+            } else if (current != null) {
+                pending.add(page.getKey());
+                if (page.getValue()) {
+                    Form form = current;
+                    pending.forEach(unknown -> forms.put(unknown, form));
+                    pending.clear();
+                    current = null;
                 }
             }
         }
-        return forms;
     }
 
     private static Form formOf(String content) {
@@ -312,7 +461,10 @@ final class FormLayout {
         }
 
         private static double coordinate(BoundingRegion region, int offset) {
-            List<Double> polygon = region.polygon();
+            return coordinate(region.polygon(), offset);
+        }
+
+        private static double coordinate(List<Double> polygon, int offset) {
             double min = Double.MAX_VALUE;
             for (int i = offset; polygon != null && i < polygon.size(); i += 2) {
                 min = Math.min(min, polygon.get(i));

@@ -2,7 +2,14 @@ package uk.gov.hmcts.reform.pcs.paperscan.review;
 
 import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.AlternativesReading;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ArrearsScheduleReading;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.DocumentsContactReading;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExpressTermsReading;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.GroundReasonsReading;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.NoticeReading;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.UnderlesseeReading;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FeeAccountReading;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
@@ -15,6 +22,14 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser.PersonName;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.StatementOfTruthReading;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Alternatives;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Arrears;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.ArrearsSchedule;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.GroundReason;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Information;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Notice;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Underlessee;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Contact;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
@@ -25,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewStart.Refusal;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -172,6 +188,138 @@ final class PaperClaimScanReader {
         return Stream.of(read.includesResidentialProperty(), read.humanRightsAct(), read.personsInPossession(),
                          read.legalRepresentativeCosts(), read.totalAmount(), read.reference(), read.dxNumber())
             .allMatch(Objects::isNull) ? null : read;
+    }
+
+    /**
+     * Everything the N119's particulars of claim say that the review asks in its own answers. It is absent when none
+     * of them was read.
+     */
+    static Particulars particulars(PaperScanSnapshot scan) {
+        Particulars read = new Particulars(groundReasons(scan), information(scan, ScanField.ARREARS_RECOVERY),
+                                           notice(scan), information(scan, ScanField.DEFENDANT_CIRCUMSTANCES),
+                                           information(scan, ScanField.CLAIMANT_CIRCUMSTANCES), underlessee(scan),
+                                           alternatives(scan), arrears(scan));
+        return Stream.of(read.groundReasons(), read.arrearsRecovery(), read.notice(), read.defendantCircumstances(),
+                         read.claimantCircumstances(), read.underlesseeOrMortgagee(), read.alternatives(),
+                         read.arrears())
+            .allMatch(Objects::isNull) ? null : read;
+    }
+
+    /**
+     * The particulars the answers saved before they were read lack, filled in from the scan. A part that was saved,
+     * even if the caseworker emptied it, is kept.
+     */
+    static Particulars withMissingParticulars(Particulars saved, PaperScanSnapshot scan) {
+        if (saved == null) {
+            return particulars(scan);
+        }
+        return new Particulars(
+            saved.groundReasons() == null ? groundReasons(scan) : saved.groundReasons(),
+            saved.arrearsRecovery() == null ? information(scan, ScanField.ARREARS_RECOVERY)
+                : saved.arrearsRecovery(),
+            saved.notice() == null ? notice(scan) : saved.notice(),
+            saved.defendantCircumstances() == null ? information(scan, ScanField.DEFENDANT_CIRCUMSTANCES)
+                : saved.defendantCircumstances(),
+            saved.claimantCircumstances() == null ? information(scan, ScanField.CLAIMANT_CIRCUMSTANCES)
+                : saved.claimantCircumstances(),
+            saved.underlesseeOrMortgagee() == null ? underlessee(scan) : saved.underlesseeOrMortgagee(),
+            saved.alternatives() == null ? alternatives(scan) : saved.alternatives(),
+            saved.arrears() == null ? arrears(scan) : saved.arrears());
+    }
+
+    private static List<GroundReason> groundReasons(PaperScanSnapshot scan) {
+        List<GroundReason> reasons = text(scan, ScanField.GROUND_REASONS).map(GroundReasonsReading::split)
+            .orElse(List.of()).stream()
+            .map(entry -> new GroundReason(entry.ground(), entry.reason()))
+            .toList();
+        return reasons.isEmpty() ? null : reasons;
+    }
+
+    private static Information information(PaperScanSnapshot scan, ScanField field) {
+        return text(scan, field).map(StringUtils::strip).filter(StringUtils::isNotBlank)
+            .map(details -> new Information(true, details)).orElse(null);
+    }
+
+    private static Notice notice(PaperScanSnapshot scan) {
+        return text(scan, ScanField.NOTICE).flatMap(NoticeReading::read).map(read -> {
+            String date = read.dateServed() == null ? null : read.dateServed().toString();
+            if (read.type() == null) {
+                return new Notice(true, null, null, null, date);
+            }
+            return switch (read.type()) {
+                case NOTICE_SEEKING_POSSESSION -> new Notice(true, NoticeType.NOTICE_SEEKING_POSSESSION.name(), null,
+                                                             null, date);
+                case NOTICE_TO_QUIT -> new Notice(true, NoticeType.NOTICE_TO_QUIT.name(), null, null, date);
+                case OTHER -> new Notice(true, NoticeType.OTHER.name(), read.otherText(), null, date);
+                case BREACH, DEMOTION, PROHIBITED_CONDUCT -> new Notice(
+                    true, NoticeType.OTHER.name(), read.type().getDisplayName(), null, date);
+            };
+        }).orElse(null);
+    }
+
+    private static Underlessee underlessee(PaperScanSnapshot scan) {
+        return text(scan, ScanField.UNDERLESSEE_OR_MORTGAGEE).flatMap(UnderlesseeReading::read)
+            .filter(read -> read.present() != null)
+            .map(read -> {
+                if (!read.present()) {
+                    return new Underlessee(false, null, null, null, null);
+                }
+                Address address = read.hasAddress()
+                    ? Address.from(ScanValueParser.address(read.addressBoxes()).orElse(null)) : null;
+                return new Underlessee(true, StringUtils.isNotBlank(read.name()), read.name(),
+                                       address != null && !address.isBlank(), address);
+            }).orElse(null);
+    }
+
+    /**
+     * The claim in the alternative to possession, when one is made. A claim that the forms say is not made is not an
+     * answer.
+     */
+    static Alternatives alternatives(PaperScanSnapshot scan) {
+        Optional<AlternativesReading> reading = text(scan, ScanField.ALTERNATIVES_TO_POSSESSION)
+            .flatMap(AlternativesReading::read);
+        boolean demotion = reading.map(AlternativesReading::demotion).filter(Boolean::booleanValue).isPresent();
+        boolean suspension = reading.map(AlternativesReading::suspension).filter(Boolean::booleanValue).isPresent();
+        if (!demotion && !suspension) {
+            return null;
+        }
+        Optional<ExpressTermsReading> terms = text(scan, ScanField.EXPRESS_TERMS).flatMap(ExpressTermsReading::read);
+        String reason = text(scan, ScanField.ALTERNATIVES_REASON).map(StringUtils::strip).orElse(null);
+        return new Alternatives(
+            demotion, suspension, reading.map(AlternativesReading::demotionAct).orElse(null),
+            reading.map(AlternativesReading::suspensionAct).orElse(null),
+            demotion ? terms.map(ExpressTermsReading::served).orElse(null) : null,
+            demotion ? terms.map(ExpressTermsReading::details).orElse(null) : null,
+            demotion ? reason : null, suspension ? reason : null);
+    }
+
+    /**
+     * The type of claimant that question 12 of the N119 gives, for a demotion or suspension claim.
+     */
+    static Optional<String> claimantTypeFromAlternatives(PaperScanSnapshot scan) {
+        return alternatives(scan) == null ? Optional.empty()
+            : text(scan, ScanField.ALTERNATIVES_TO_POSSESSION).flatMap(AlternativesReading::read)
+                .map(AlternativesReading::claimantKind).map(AlternativesReading.ClaimantKind::getClaimantType);
+    }
+
+    private static Arrears arrears(PaperScanSnapshot scan) {
+        return text(scan, ScanField.ARREARS_SCHEDULE).flatMap(ArrearsScheduleReading::read).map(schedule -> {
+            Optional<LocalDate> served = text(scan, ScanField.NOTICE).flatMap(NoticeReading::read)
+                .map(NoticeReading::dateServed);
+            return new Arrears(
+                schedule.lastDate().map(LocalDate::toString).orElse(null),
+                served.flatMap(schedule::balanceOn).map(BigDecimal::toPlainString).orElse(null),
+                new ArrearsSchedule(schedule.rows().size(), schedule.firstDate().map(LocalDate::toString).orElse(null),
+                                    schedule.lastDate().map(LocalDate::toString).orElse(null),
+                                    schedule.totalDue().toPlainString(), schedule.totalPaid().toPlainString(),
+                                    schedule.closingBalance().map(BigDecimal::toPlainString).orElse(null),
+                                    scheduleScanPage(scan)));
+        }).orElse(null);
+    }
+
+    private static Integer scheduleScanPage(PaperScanSnapshot scan) {
+        return scan.fields().stream().filter(read -> read.field() == ScanField.ARREARS_SCHEDULE)
+            .map(ExtractedField::pageNumber).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     private static String amount(PaperScanSnapshot scan, ScanField field) {

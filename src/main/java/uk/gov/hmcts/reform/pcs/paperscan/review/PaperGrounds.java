@@ -175,10 +175,18 @@ public final class PaperGrounds {
     /**
      * The claim grounds a claim is saved with. A ground that two answers share, as the rent arrears and the breach
      * of a secure tenancy do, is one row that is a rent arrears ground if either is. A Wales estate management
-     * ground is saved with the section 160 ground the online claim saves it under. The reasons are not asked for, as
-     * the paper form carries them.
+     * ground is saved with the section 160 ground the online claim saves it under.
      */
     public static List<ClaimGroundEntity> entities(Family family, Collection<String> values, String description) {
+        return entities(family, values, description, Map.of());
+    }
+
+    /**
+     * As {@link #entities(Family, Collection, String)}, with the reason for each ground, by the ground's value, that
+     * the online claim keeps for it.
+     */
+    public static List<ClaimGroundEntity> entities(Family family, Collection<String> values, String description,
+                                                   Map<String, String> reasons) {
         Map<String, ClaimGroundEntity> rows = new LinkedHashMap<>();
         boolean estateManagement = false;
         for (Ground ground : chosen(family, values)) {
@@ -187,11 +195,17 @@ public final class PaperGrounds {
                 rows.put(ground.category() + ground.code(), ClaimGroundEntity.builder()
                     .category(ground.category())
                     .code(ground.code())
+                    .reason(reasons.get(ground.value()))
                     .description(ground.needsDescription() ? description : null)
                     .isRentArrears(ground.rentArrears())
                     .build());
-            } else if (ground.rentArrears()) {
-                row.setIsRentArrears(true);
+            } else {
+                if (ground.rentArrears()) {
+                    row.setIsRentArrears(true);
+                }
+                if (row.getReason() == null) {
+                    row.setReason(reasons.get(ground.value()));
+                }
             }
             estateManagement |= ESTATE_MANAGEMENT.equals(ground.group());
         }

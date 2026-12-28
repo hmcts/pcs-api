@@ -68,12 +68,27 @@ public class PaperClaimReviewService {
         Map.entry(ScanField.DEFENDANT_ADDRESS, List.of("defendants")),
         Map.entry(ScanField.DOCUMENTS_CONTACT,
                   List.of("contact", "paperOnly.reference", "paperOnly.dxNumber")),
-        Map.entry(ScanField.TENANCY_TYPE, List.of("tenancy.type")),
+        Map.entry(ScanField.TENANCY_TYPE, List.of("tenancy.type", "tenancy.walesType")),
         Map.entry(ScanField.RESIDENTIAL_PROPERTY, List.of("paperOnly.includesResidentialProperty")),
         Map.entry(ScanField.HUMAN_RIGHTS_ACT, List.of("paperOnly.humanRightsAct")),
         Map.entry(ScanField.PERSONS_IN_POSSESSION, List.of("paperOnly.personsInPossession")),
         Map.entry(ScanField.LEGAL_COSTS, List.of("paperOnly.legalRepresentativeCosts")),
-        Map.entry(ScanField.TOTAL_AMOUNT, List.of("paperOnly.totalAmount")));
+        Map.entry(ScanField.TOTAL_AMOUNT, List.of("paperOnly.totalAmount")),
+        Map.entry(ScanField.GROUND_REASONS, List.of("particulars.groundReasons")),
+        Map.entry(ScanField.ARREARS_RECOVERY, List.of("particulars.arrearsRecovery")),
+        Map.entry(ScanField.NOTICE, List.of("particulars.notice")),
+        Map.entry(ScanField.DEFENDANT_CIRCUMSTANCES, List.of("particulars.defendantCircumstances")),
+        Map.entry(ScanField.CLAIMANT_CIRCUMSTANCES, List.of("particulars.claimantCircumstances")),
+        Map.entry(ScanField.UNDERLESSEE_OR_MORTGAGEE, List.of("particulars.underlesseeOrMortgagee")),
+        Map.entry(ScanField.ALTERNATIVES_TO_POSSESSION,
+                  List.of("particulars.alternatives.demotion", "particulars.alternatives.suspension",
+                          "particulars.alternatives.demotionHousingAct",
+                          "particulars.alternatives.suspensionHousingAct", "claimantType")),
+        Map.entry(ScanField.EXPRESS_TERMS, List.of("particulars.alternatives.expressTermsServed",
+                                                    "particulars.alternatives.expressTermsDetails")),
+        Map.entry(ScanField.ALTERNATIVES_REASON, List.of("particulars.alternatives.demotionReason",
+                                                          "particulars.alternatives.suspensionReason")),
+        Map.entry(ScanField.ARREARS_SCHEDULE, List.of("particulars.arrears")));
 
     private final PaperScanService paperScanService;
     private final ScanPrefillService scanPrefillService;
@@ -106,7 +121,12 @@ public class PaperClaimReviewService {
             answers = partiesRead(answersMapper.answers(prefilled), scan)
                 .withFeesAndStatementOfTruth(PaperClaimScanReader.fees(scan),
                                              PaperClaimScanReader.statementOfTruth(scan))
-                .withContactAndPaperOnly(PaperClaimScanReader.contact(scan), PaperClaimScanReader.paperOnly(scan));
+                .withContactAndPaperOnly(PaperClaimScanReader.contact(scan), PaperClaimScanReader.paperOnly(scan))
+                .withParticulars(PaperClaimScanReader.particulars(scan));
+            if (answers.claimantType() == null) {
+                answers = answers.withClaimantType(PaperClaimScanReader.claimantTypeFromAlternatives(scan)
+                                                       .orElse(null));
+            }
         } else {
             answers = withMissingRead(answers, scan);
         }
@@ -201,7 +221,18 @@ public class PaperClaimReviewService {
                 answers.contact() == null ? PaperClaimScanReader.contact(scan) : answers.contact(),
                 answers.paperOnly() == null ? PaperClaimScanReader.paperOnly(scan) : answers.paperOnly());
         }
+        if (answers.particulars() == null || hasMissingParticulars(answers.particulars())) {
+            answers = answers.withParticulars(
+                PaperClaimScanReader.withMissingParticulars(answers.particulars(), scan));
+        }
         return withMissingClaimantAddresses(answers, scan);
+    }
+
+    private static boolean hasMissingParticulars(PaperClaimReviewRequest.Particulars particulars) {
+        return particulars.groundReasons() == null || particulars.arrearsRecovery() == null
+            || particulars.notice() == null || particulars.defendantCircumstances() == null
+            || particulars.claimantCircumstances() == null || particulars.underlesseeOrMortgagee() == null
+            || particulars.alternatives() == null || particulars.arrears() == null;
     }
 
     private static PaperClaimReviewRequest withMissingClaimantAddresses(PaperClaimReviewRequest answers,

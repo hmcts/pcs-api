@@ -13,9 +13,12 @@ import java.util.Optional;
 @Getter
 public enum N5Statement {
     BELIEVE_TRUE("I believe the facts are true",
-        "I believe that the facts stated in this claim form and any attached sheets are true."),
+        "I believe that the facts stated in this claim form and any attached sheets are true.",
+        "I believe that the facts stated in these particulars of claim are true."),
     AGREED("The claimant believes the facts are true",
         "The claimant(s) believe(s) that the facts stated in this claim form and any attached sheets are true. "
+            + "I am authorised by the claimant(s) to sign this statement.",
+        "The claimant(s) believe(s) that the facts stated in these particulars of claim are true. "
             + "I am authorised by the claimant(s) to sign this statement.");
 
     private final String displayName;

@@ -11,6 +11,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -20,6 +23,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.PossessionAlternativesEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimDocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
@@ -34,6 +41,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNoteService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PossessionAlternativesService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
@@ -47,6 +55,9 @@ import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.GroundReason;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Notice;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
@@ -55,6 +66,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
@@ -92,6 +104,8 @@ class ScanReviewServiceTest {
     private StatementOfTruthService statementOfTruthService;
     @Mock
     private CaseNoteService caseNoteService;
+    @Mock
+    private PossessionAlternativesService possessionAlternativesService;
 
     private static final Claimant PERSON = new Claimant("PERSON", "Priya", "Raman", null);
 
@@ -114,7 +128,8 @@ class ScanReviewServiceTest {
         underTest = new ScanReviewService(pcsCaseService, claimRepository, partyRepository,
                                           documentRepository, partyService, tenancyLicenceService,
                                           rentArrearsService, addressMapper, moneyFormatter, paperScanService,
-                                          statementOfTruthService, caseNoteService);
+                                          statementOfTruthService, caseNoteService,
+                                          possessionAlternativesService);
     }
 
     @Test
@@ -550,6 +565,159 @@ class ScanReviewServiceTest {
 
         // Then
         assertThat(tenancy.getRentPerDay()).isEqualByComparingTo("21.37");
+    }
+
+    @Test
+    void shouldSaveEachGroundWithTheReasonWrittenForItsNumberAsTheOnlineClaimKeepsAGroundsReason() {
+        // Given
+        PaperClaimReviewRequest base = answers(PERSON, null, "ASSURED_TENANCY", "GROUND_8", "GROUND_12");
+        PaperClaimReviewRequest request = base.withParticulars(new Particulars(
+            List.of(new GroundReason(null, "The claimants rely on grounds 8 and 12."),
+                    new GroundReason("12", "Breach of clause 4."), new GroundReason("8", "Over two months.")),
+            null, null, null, null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        assertThat(pcsCaseEntity.getMainClaim().getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getReason)
+            .containsExactlyInAnyOrder(tuple("GROUND_8", "Over two months."),
+                                       tuple("GROUND_12", "Breach of clause 4."));
+    }
+
+    @Test
+    void shouldSaveWhatIsKnownOfTheClaimantAndTheDefendantsOnTheClaim() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.setClaimantCircumstances(ClaimantCircumstances.builder()
+            .claimantCircumstancesSelect(VerticalYesNo.YES).claimantCircumstancesDetails("Owns one flat.").build());
+        reviewed.setDefendantCircumstances(DefendantCircumstances.builder()
+            .hasDefendantCircumstancesInfo(VerticalYesNo.NO).build());
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
+
+        // Then
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getClaimantCircumstancesProvided()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claim.getClaimantCircumstances()).isEqualTo("Owns one flat.");
+        assertThat(claim.getDefendantCircumstancesProvided()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claim.getDefendantCircumstances()).isNull();
+    }
+
+    @Test
+    void shouldSaveTheNoticeWithItsTypeAndTheDayItWasServedAndItsMethodWhenTheCaseworkerGaveOne() {
+        // Given
+        PaperClaimReviewRequest request = PaperScanFixtures.validAnswers().withParticulars(new Particulars(
+            null, null, new Notice(true, "NOTICE_SEEKING_POSSESSION", null, "FIRST_CLASS_POST", "2026-09-03"), null,
+            null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        NoticeOfPossessionEntity notice = pcsCaseEntity.getMainClaim().getNoticeOfPossession();
+        assertThat(notice.getNoticeServed()).isEqualTo(YesOrNo.YES);
+        assertThat(notice.getNoticeType()).isEqualTo("Notice seeking possession");
+        assertThat(notice.getNoticeDate()).isEqualTo(java.time.LocalDate.of(2026, 9, 3));
+        assertThat(notice.getServingMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
+        assertThat(notice.getServiceMethods()).singleElement().satisfies(method -> {
+            assertThat(method.getMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
+            assertThat(method.getServedDate()).isEqualTo(java.time.LocalDate.of(2026, 9, 3));
+        });
+    }
+
+    @Test
+    void shouldSaveAnOtherNoticeByTheDetailsWrittenForItAndNoMethodWhenNoneWasGiven() {
+        // Given
+        PaperClaimReviewRequest request = answers(PERSON, null, "ASSURED_TENANCY", "GROUND_8")
+            .withParticulars(new Particulars(null, null, new Notice(true, "OTHER", "Letter before action", null,
+                                                                    "2026-10-01"), null, null, null, null, null));
+        PaperClaimReviewRequest notPrivateLandlord = new PaperClaimReviewRequest(request.propertyAddress(),
+            request.legislativeCountry(), request.claimant(), null, "OTHER", request.defendants(),
+            request.tenancy(), request.rent(), request.dailyRate(), request.arrearsTotal(),
+            List.of("SERIOUS_RENT_ARREARS_GROUND8"), null, request.fees(), request.statementOfTruth(), null, null,
+            request.particulars());
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(notPrivateLandlord), reviewedClaim());
+
+        // Then
+        NoticeOfPossessionEntity notice = pcsCaseEntity.getMainClaim().getNoticeOfPossession();
+        assertThat(notice.getNoticeType()).isEqualTo("Letter before action");
+        assertThat(notice.getServingMethod()).isNull();
+        assertThat(notice.getServiceMethods()).isEmpty();
+    }
+
+    @Test
+    void shouldSaveNoNoticeServedWithNothingElse() {
+        // Given
+        PaperClaimReviewRequest request = PaperScanFixtures.validAnswers().withParticulars(new Particulars(
+            null, null, new Notice(false, null, null, null, null), null, null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        NoticeOfPossessionEntity notice = pcsCaseEntity.getMainClaim().getNoticeOfPossession();
+        assertThat(notice.getNoticeServed()).isEqualTo(YesOrNo.NO);
+        assertThat(notice.getNoticeType()).isNull();
+    }
+
+    @Test
+    void shouldSaveTheUnderlesseeOrMortgageeAsAPartyOfTheClaimAndTheAnswersOnTheClaim() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.setHasUnderlesseeOrMortgagee(VerticalYesNo.YES);
+        reviewed.setAddAdditionalUnderlesseeOrMortgagee(VerticalYesNo.NO);
+        PartyEntity underlessee = new PartyEntity();
+        when(partyService.createUnderlesseeOrMortgagees(reviewed)).thenReturn(List.of(underlessee));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
+
+        // Then
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
+        assertThat(claim.getUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claim.getAdditionalUnderlesseesOrMortgagees()).isEqualTo(VerticalYesNo.NO);
+        assertThat(pcsCaseEntity.getParties()).contains(underlessee);
+        assertThat(claim.getClaimParties()).anySatisfy(party -> {
+            assertThat(party.getParty()).isSameAs(underlessee);
+            assertThat(party.getRole()).isEqualTo(PartyRole.UNDERLESSEE_OR_MORTGAGEE);
+        });
+    }
+
+    @Test
+    void shouldSaveTheClaimInTheAlternativeToPossessionWithTheOnlineClaimsService() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        PossessionAlternativesEntity alternatives = new PossessionAlternativesEntity();
+        when(possessionAlternativesService.createPossessionAlternativesEntity(reviewed)).thenReturn(alternatives);
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(), reviewed);
+
+        // Then
+        assertThat(pcsCaseEntity.getMainClaim().getPossessionAlternativesEntity()).isSameAs(alternatives);
+        assertThat(alternatives.getClaim()).isSameAs(pcsCaseEntity.getMainClaim());
+    }
+
+    @Test
+    void shouldAddTheAnswersThatHaveNoOnlineFieldToTheCaseNotes() {
+        // Given
+        PaperClaimReviewRequest request = PaperScanFixtures.validAnswers().withParticulars(new Particulars(
+            List.of(new GroundReason(null, "The claimants rely on ground 8."),
+                    new GroundReason("8", "Over two months.")), null, null, null, null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        verify(caseNoteService).addCaseNotes(pcsCaseEntity, List.of(
+            "Paper claim: answers with no online field:\nN5 page 6, How to pay the court fee: Debit or credit card\n"
+                + "N119 4.1, reason not for a ground: "
+                + "The claimants rely on ground 8."));
     }
 
     @Test

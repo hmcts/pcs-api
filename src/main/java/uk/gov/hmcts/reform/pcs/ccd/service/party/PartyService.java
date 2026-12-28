@@ -492,7 +492,7 @@ public class PartyService {
         return defendantEntity;
     }
 
-    private List<PartyEntity> createUnderlesseeOrMortgagees(PCSCase pcsCase) {
+    public List<PartyEntity> createUnderlesseeOrMortgagees(PCSCase pcsCase) {
         if (pcsCase.getHasUnderlesseeOrMortgagee() != VerticalYesNo.YES) {
             return List.of();
         }

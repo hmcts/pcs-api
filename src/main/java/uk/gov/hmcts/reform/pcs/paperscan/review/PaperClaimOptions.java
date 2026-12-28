@@ -3,8 +3,12 @@ package uk.gov.hmcts.reform.pcs.paperscan.review;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancyHousingAct;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PaymentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
@@ -67,7 +71,13 @@ public final class PaperClaimOptions {
                            options(TenancyLicenceType.values()), options(OccupationLicenceTypeWales.values()),
                            options(RentPaymentFrequency.values()), divisors, groundSets, PaperGrounds.familyKeys(),
                            feeNotIncludedReasons(), paymentMethods(), statementOfTruthSigners(),
-                           statementOfTruthAgreements());
+                           statementOfTruthAgreements(), options(NoticeType.values()),
+                           options(NoticeServiceMethod.values()), housingActs());
+    }
+
+    private static Map<String, List<Option>> housingActs() {
+        return Map.of("demotion", options(DemotionOfTenancyHousingAct.values()),
+                      "suspension", options(SuspensionOfRightToBuyHousingAct.values()));
     }
 
     private static List<Option> feeNotIncludedReasons() {

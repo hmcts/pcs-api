@@ -10,6 +10,9 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
@@ -20,6 +23,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -30,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNoteService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PossessionAlternativesService;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
@@ -41,10 +47,12 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimCaseNote;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGroundReasons;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGrounds;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -72,6 +80,7 @@ public class ScanReviewService {
     private final PaperScanService paperScanService;
     private final StatementOfTruthService statementOfTruthService;
     private final CaseNoteService caseNoteService;
+    private final PossessionAlternativesService possessionAlternativesService;
 
     @Transactional
     public void createClaim(long caseReference, PaperScanSnapshot scan, PCSCase reviewed) {
@@ -83,18 +92,32 @@ public class ScanReviewService {
 
         PaperClaimReviewRequest answers = scan.answers();
         PaperGrounds.Family family = groundsFamily(answers);
+        Map<String, String> reasons = PaperGroundReasons.resolve(answers).byGround();
         List<ClaimGroundEntity> grounds = PaperGrounds.entities(family, answers.grounds(),
-                                                                answers.otherGroundDescription());
+                                                                answers.otherGroundDescription(), reasons);
 
         ClaimEntity claim = ClaimEntity.builder()
             .claimantType(ClaimantType.fromSelection(reviewed.getClaimantType()))
             .dueToRentArrears(dueToRentArrears(family, grounds))
             .additionalDefendants(reviewed.getAddAnotherDefendant())
+            .claimantCircumstancesProvided(reviewed.getClaimantCircumstances() == null ? null
+                : reviewed.getClaimantCircumstances().getClaimantCircumstancesSelect())
+            .claimantCircumstances(reviewed.getClaimantCircumstances() == null ? null
+                : reviewed.getClaimantCircumstances().getClaimantCircumstancesDetails())
+            .defendantCircumstancesProvided(reviewed.getDefendantCircumstances() == null ? null
+                : reviewed.getDefendantCircumstances().getHasDefendantCircumstancesInfo())
+            .defendantCircumstances(reviewed.getDefendantCircumstances() == null ? null
+                : reviewed.getDefendantCircumstances().getDefendantCircumstancesInfo())
+            .underlesseeOrMortgagee(reviewed.getHasUnderlesseeOrMortgagee())
+            .additionalUnderlesseesOrMortgagees(reviewed.getAddAdditionalUnderlesseeOrMortgagee())
             .build();
         claim.setStatementOfTruth(statementOfTruth(reviewed, answers.statementOfTruth()));
         pcsCaseEntity.addClaim(claim);
         claim.addClaimGrounds(grounds);
         claim.setRentArrears(rentArrearsService.createRentArrearsEntity(reviewed));
+        claim.setPossessionAlternativesEntity(
+            possessionAlternativesService.createPossessionAlternativesEntity(reviewed));
+        claim.setNoticeOfPossession(noticeOfPossession(answers));
         claimRepository.save(claim);
 
         PartyEntity claimant = claimantParty(pcsCaseEntity);
@@ -116,6 +139,10 @@ public class ScanReviewService {
             pcsCaseEntity.addParty(defendant);
             claim.addParty(defendant, PartyRole.DEFENDANT);
         });
+        partyService.createUnderlesseeOrMortgagees(reviewed).forEach(underlessee -> {
+            pcsCaseEntity.addParty(underlessee);
+            claim.addParty(underlessee, PartyRole.UNDERLESSEE_OR_MORTGAGEE);
+        });
 
         DailyRentDetails.calculate(reviewed.getRentDetails(), moneyFormatter);
         TenancyLicenceEntity tenancy = tenancyLicenceService.createTenancyLicenceEntity(reviewed);
@@ -135,6 +162,39 @@ public class ScanReviewService {
         }
 
         paperScanService.markCaseCreated(scan.id(), pcsCaseEntity);
+    }
+
+    /**
+     * The notice that was served, as the online claim keeps a notice that names its type: the type, the day it was
+     * served, and the way it was served when that is known, which is also kept as a method of service of a private
+     * landlord's claim.
+     */
+    private static NoticeOfPossessionEntity noticeOfPossession(PaperClaimReviewRequest answers) {
+        PaperClaimReviewRequest.Notice notice = answers.particulars() == null ? null
+            : answers.particulars().notice();
+        if (notice == null || notice.served() == null) {
+            return null;
+        }
+        NoticeOfPossessionEntity entity = new NoticeOfPossessionEntity();
+        entity.setNoticeServed(YesOrNo.from(notice.served()));
+        if (!notice.served()) {
+            return entity;
+        }
+        entity.setNoticeType(NoticeServedDetails.builder()
+                                 .noticeType(NoticeType.valueOf(notice.type()))
+                                 .otherNoticeTypeDetails(notice.otherTypeDetails())
+                                 .build().noticeTypeDescription());
+        LocalDate served = LocalDate.parse(notice.dateServed());
+        entity.setNoticeDate(served);
+        if (StringUtils.isNotBlank(notice.serviceMethod())) {
+            NoticeServiceMethod method = NoticeServiceMethod.valueOf(notice.serviceMethod());
+            entity.setServingMethod(method);
+            if (ClaimantType.PRIVATE_LANDLORD.name().equals(answers.claimantType())) {
+                entity.addServiceMethod(NoticeServiceMethodEntity.builder()
+                                            .method(method).servedDate(served).displayOrder(1).build());
+            }
+        }
+        return entity;
     }
 
     /**

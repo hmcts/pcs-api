@@ -4,14 +4,23 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancyHousingAct;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyDemotionOfTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
@@ -27,15 +36,21 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Alternatives;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Defendant;
+import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Information;
+import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Rent;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.StatementOfTruth;
 import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Tenancy;
+import static uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Underlessee;
 
 /**
  * Converts between the answers pcs-frontend works with and the case data the claim is saved from, which is what the
@@ -76,9 +91,16 @@ public class PaperClaimAnswersMapper {
             .legislativeCountry(country)
             .claimantType(claimantType(request.claimantType()))
             .rentDetails(rentDetails(request))
-            .rentArrears(StringUtils.isBlank(request.arrearsTotal()) ? null
-                : RentArrearsSection.builder().total(new BigDecimal(request.arrearsTotal())).build())
-            .statementOfTruth(statementOfTruth(request.statementOfTruth()));
+            .rentArrears(rentArrears(request))
+            .statementOfTruth(statementOfTruth(request.statementOfTruth()))
+            .claimantCircumstances(circumstances(particulars(request).claimantCircumstances(),
+                                                 information -> ClaimantCircumstances.builder()
+                                                     .claimantCircumstancesSelect(information.select())
+                                                     .claimantCircumstancesDetails(information.details()).build()))
+            .defendantCircumstances(circumstances(particulars(request).defendantCircumstances(),
+                                                  information -> DefendantCircumstances.builder()
+                                                      .hasDefendantCircumstancesInfo(information.select())
+                                                      .defendantCircumstancesInfo(information.details()).build()));
 
         List<DefendantDetails> defendants = request.defendants().stream().map(this::defendant).toList();
         caseData.defendant1(defendants.getFirst());
@@ -106,7 +128,122 @@ public class PaperClaimAnswersMapper {
                 .tenancyLicenceDate(startDate)
                 .build());
         }
-        return caseData.build();
+        PCSCase built = caseData.build();
+        underlessee(built, particulars(request).underlesseeOrMortgagee());
+        if (alternativesAreAsked(request)) {
+            alternatives(built, particulars(request).alternatives());
+        }
+        return built;
+    }
+
+    /**
+     * Whether the online claim asks about a demotion of the tenancy or a suspension of the right to buy, which it
+     * does for a claim in England that is not a private landlord's. The paper's answers for any other claim are kept
+     * in a case note.
+     */
+    static boolean alternativesAreAsked(PaperClaimReviewRequest request) {
+        return LegislativeCountry.ENGLAND.name().equals(request.legislativeCountry())
+            && !ClaimantType.PRIVATE_LANDLORD.name().equals(request.claimantType());
+    }
+
+    private static Particulars particulars(PaperClaimReviewRequest request) {
+        return request.particulars() == null ? new Particulars(null, null, null, null, null, null, null, null)
+            : request.particulars();
+    }
+
+    private record Answered(VerticalYesNo select, String details) {
+    }
+
+    private static <T> T circumstances(Information information, java.util.function.Function<Answered, T> build) {
+        if (information == null || information.provided() == null) {
+            return null;
+        }
+        return build.apply(new Answered(VerticalYesNo.from(information.provided()),
+                                        information.provided() ? information.details() : null));
+    }
+
+    private static RentArrearsSection rentArrears(PaperClaimReviewRequest request) {
+        if (StringUtils.isBlank(request.arrearsTotal())) {
+            return null;
+        }
+        Particulars particulars = particulars(request);
+        RentArrearsSection.RentArrearsSectionBuilder arrears = RentArrearsSection.builder()
+            .total(new BigDecimal(request.arrearsTotal()));
+        Information recovery = particulars.arrearsRecovery();
+        if (recovery != null && recovery.provided() != null) {
+            arrears.recoveryAttempted(VerticalYesNo.from(recovery.provided()))
+                .recoveryAttemptDetails(recovery.provided() ? recovery.details() : null);
+        }
+        if (particulars.arrears() != null) {
+            arrears.totalDate(date(particulars.arrears().totalDate()))
+                .arrearsAtNoticeDate(StringUtils.isBlank(particulars.arrears().atNotice()) ? null
+                    : new BigDecimal(particulars.arrears().atNotice()));
+        }
+        return arrears.build();
+    }
+
+    private static LocalDate date(String value) {
+        return StringUtils.isBlank(value) ? null : LocalDate.parse(value);
+    }
+
+    private static void underlessee(PCSCase caseData, Underlessee underlessee) {
+        if (underlessee == null || underlessee.present() == null) {
+            return;
+        }
+        caseData.setHasUnderlesseeOrMortgagee(VerticalYesNo.from(underlessee.present()));
+        if (underlessee.present()) {
+            caseData.setAddAdditionalUnderlesseeOrMortgagee(VerticalYesNo.NO);
+            caseData.setUnderlesseeOrMortgagee1(UnderlesseeMortgageeDetails.builder()
+                .nameKnown(VerticalYesNo.from(underlessee.nameKnown()))
+                .name(Boolean.TRUE.equals(underlessee.nameKnown()) ? underlessee.name() : null)
+                .addressKnown(VerticalYesNo.from(underlessee.addressKnown()))
+                .address(Boolean.TRUE.equals(underlessee.addressKnown()) ? address(underlessee.address()) : null)
+                .build());
+        }
+    }
+
+    private static void alternatives(PCSCase caseData, Alternatives alternatives) {
+        if (alternatives == null) {
+            return;
+        }
+        boolean demotion = Boolean.TRUE.equals(alternatives.demotion());
+        boolean suspension = Boolean.TRUE.equals(alternatives.suspension());
+        if (!demotion && !suspension) {
+            return;
+        }
+        Set<AlternativesToPossession> chosen = new LinkedHashSet<>();
+        if (suspension) {
+            chosen.add(AlternativesToPossession.SUSPENSION_OF_RIGHT_TO_BUY);
+        }
+        if (demotion) {
+            chosen.add(AlternativesToPossession.DEMOTION_OF_TENANCY);
+        }
+        caseData.setAlternativesToPossession(chosen);
+        DemotionOfTenancyHousingAct demotionAct = demotion
+            ? DemotionOfTenancyHousingAct.valueOf(alternatives.demotionHousingAct()) : null;
+        SuspensionOfRightToBuyHousingAct suspensionAct = suspension
+            ? SuspensionOfRightToBuyHousingAct.valueOf(alternatives.suspensionHousingAct()) : null;
+        if (demotion) {
+            boolean served = Boolean.TRUE.equals(alternatives.expressTermsServed());
+            caseData.setDemotionOfTenancy(DemotionOfTenancy.builder()
+                .housingAct(demotionAct)
+                .statementOfExpressTermsServed(VerticalYesNo.from(served))
+                .statementOfExpressTermsDetails(served ? alternatives.expressTermsDetails() : null)
+                .reason(alternatives.demotionReason())
+                .build());
+        }
+        if (suspension && !demotion) {
+            caseData.setSuspensionOfRightToBuy(SuspensionOfRightToBuy.builder()
+                .housingAct(suspensionAct).reason(alternatives.suspensionReason()).build());
+        }
+        if (suspension && demotion) {
+            caseData.setSuspensionOfRightToBuyDemotionOfTenancy(SuspensionOfRightToBuyDemotionOfTenancy.builder()
+                .suspensionOfRightToBuyActs(suspensionAct)
+                .demotionOfTenancyActs(demotionAct)
+                .suspensionOrderReason(alternatives.suspensionReason())
+                .demotionOrderReason(alternatives.demotionReason())
+                .build());
+        }
     }
 
     private static StatementOfTruthDetails statementOfTruth(StatementOfTruth statement) {

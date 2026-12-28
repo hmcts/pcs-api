@@ -2,8 +2,14 @@ package uk.gov.hmcts.reform.pcs.paperscan.review;
 
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.paperscan.PaperScanFixtures;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Alternatives;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Arrears;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.ArrearsSchedule;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.GroundReason;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Information;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.PaperOnly;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
 
 import java.util.List;
 
@@ -41,6 +47,72 @@ class PaperClaimCaseNoteTest {
             N5 page 8, Reference number: RL/BW/2291
             N5 page 8, DX number: DX 700999 Fictionford 3
             N119 question 2, Persons in possession of the property: Jasper Mockridge and his son""".strip());
+    }
+
+    @Test
+    void shouldKeepTheReasonsThatAreForNoChosenGroundAndTheStepsToRecoverArrearsThatHaveNoTotalToGoWith() {
+        // Given
+        PaperClaimReviewRequest answers = withFees(PaperScanFixtures.validAnswers(), null).withParticulars(
+            new Particulars(List.of(new GroundReason(null, "The claimants rely on ground 8."),
+                                    new GroundReason("8", "Over two months."),
+                                    new GroundReason("14", "Noise.")),
+                            new Information(true, "Letters were sent."), null, null, null, null, null, null));
+        PaperClaimReviewRequest withoutTotal = new PaperClaimReviewRequest(answers.propertyAddress(),
+            answers.legislativeCountry(), answers.claimant(), null, answers.claimantType(), answers.defendants(),
+            answers.tenancy(), answers.rent(), answers.dailyRate(), "", answers.grounds(), null, null, null, null,
+            null, answers.particulars());
+
+        // When
+        List<String> notes = PaperClaimCaseNote.notes(withoutTotal);
+
+        // Then
+        assertThat(notes).singleElement().isEqualTo("""
+            Paper claim: answers with no online field:
+            N119 4.1, reason not for a ground: The claimants rely on ground 8.
+            N119 4.1, reason for ground 14, which was not chosen: Noise.
+            N119 5, Steps already taken to recover any arrears: Letters were sent.""".strip());
+    }
+
+    @Test
+    void shouldSummariseTheScheduleOfArrearsWithoutItsRows() {
+        // Given
+        PaperClaimReviewRequest answers = withFees(PaperScanFixtures.validAnswers(), null).withParticulars(
+            new Particulars(null, null, null, null, null, null, null,
+                            new Arrears("2026-12-01", "4075.00", new ArrearsSchedule(
+                                19, "2026-01-01", "2026-12-01", "10500.00", "4000.00", "6500.00", 18))));
+
+        // When
+        List<String> notes = PaperClaimCaseNote.notes(answers);
+
+        // Then
+        assertThat(notes).singleElement().isEqualTo("""
+            Paper claim: answers with no online field:
+            Schedule of rent arrears attached to the claim (scan page 18): 19 entries from 1 January 2026 to \
+            1 December 2026, £10500.00 due, £4000.00 paid, balance £6500.00. Arrears when the notice was served: \
+            £4075.00""".strip());
+    }
+
+    @Test
+    void shouldKeepADemotionAndSuspensionOnlyWhenTheOnlineClaimDoesNotAskForOneForTheClaim() {
+        // Given
+        Particulars particulars = new Particulars(null, null, null, null, null, null,
+            new Alternatives(true, true, "SECTION_82A_2", "SECTION_121A", true, "Handed over.", "Noise.", "Damage."),
+            null);
+        PaperClaimReviewRequest base = withFees(PaperScanFixtures.validAnswers(), null);
+        PaperClaimReviewRequest privateLandlord = base.withParticulars(particulars);
+        PaperClaimReviewRequest social = base.withClaimantType("PROVIDER_OF_SOCIAL_HOUSING")
+            .withParticulars(particulars);
+
+        // Then
+        assertThat(PaperClaimCaseNote.notes(privateLandlord)).singleElement().isEqualTo("""
+            Paper claim: answers with no online field:
+            N119 11 and 14, Claim for demotion of tenancy, made under Section 82A(2) of the Housing Act 1985
+            N119 13, Statement of express terms served: Yes. Handed over.
+            N119 14, Demotion of tenancy, details of the conduct alleged: Noise.
+            N119 11 and 14, Claim for an order suspending the right to buy, made under Section 121A of the Housing \
+            Act 1985
+            N119 14, Suspension of the right to buy, details of the conduct alleged: Damage.""".strip());
+        assertThat(PaperClaimCaseNote.notes(social)).isEmpty();
     }
 
     @Test

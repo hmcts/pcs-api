@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser.PersonName;
 
 import java.util.List;
@@ -44,19 +45,23 @@ public enum ScanField {
         Source.value(N5, null, "defendants name")),
 
     TENANCY_START_DATE("tenancyStartDate", "Tenancy start date", ScanField::applyTenancyStartDate,
-        Source.date(N119, "3.1", "date tenancy started")),
+        Source.date(N119, "3.1", "date tenancy started"),
+        Source.of(Kind.WALES_START_DATE, N119)),
 
     RENT_AMOUNT("rentAmount", "Rent amount", ScanField::applyRentAmount,
-        Source.money(N119, "3.2", "the current rent is")),
+        Source.money(N119, "3.2", "the current rent is"),
+        Source.money(N119, "3", "the current rent is")),
 
     RENT_FREQUENCY("rentFrequency", "Rent frequency", ScanField::applyRentFrequency,
-        Source.selection(N119, "3.2")),
+        Source.selection(N119, "3.2"),
+        Source.of(Kind.WALES_RENT_PERIOD, N119)),
 
     DAILY_RENT("dailyRent", "Daily rate for unpaid rent", ScanField::applyDailyRent,
         Source.money(N119, "3.3", "any unpaid rent or charge for use and occupation should be calculated at")),
 
     TOTAL_ARREARS("totalArrears", "Total arrears", ScanField::applyTotalArrears,
-        Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears")),
+        Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears"),
+        Source.of(Kind.SCHEDULE_TOTAL, OTHER)),
 
     POSSESSION_GROUNDS("possessionGrounds", "Grounds for possession", ScanField::applyNothing,
         Source.ticks(N5)),
@@ -73,6 +78,52 @@ public enum ScanField {
     STATEMENT_OF_TRUTH("statementOfTruth", "Statement of truth", ScanField::applyStatementOfTruth,
         Source.of(Kind.STATEMENT_OF_TRUTH, N5)),
 
+    GROUND_REASONS("groundReasons", "Reasons for possession", ScanField::applyText,
+        Source.written(N119, "^\\s*4\\.1\\s",
+                       "The reason the claimant is seeking possession is provided in section 3.1 of the claim form:",
+                       "details are set out below", "details set out below"),
+        Source.written(N119, "^\\s*\\(e\\)\\s+because", "because: (including any (other) statutory grounds)")),
+
+    ARREARS_RECOVERY("arrearsRecovery", "Steps taken to recover the arrears", ScanField::applyText,
+        Source.written(N119, "^\\s*5\\s*\\.\\s",
+                       "The following steps have already been taken to recover any arrears:")),
+
+    NOTICE("notice", "Notice served", ScanField::applyNotice,
+        Source.of(Kind.NOTICE, N119)),
+
+    DEFENDANT_CIRCUMSTANCES("defendantCircumstances", "Information about the defendant's circumstances",
+        ScanField::applyText,
+        Source.written(N119, "^\\s*7\\.1\\s",
+                       "The following information is known about the defendant's circumstances:"),
+        Source.written(N119, "^\\s*8\\s*\\.\\s+The following information",
+                       "The following information is known about the defendant's circumstances:")),
+
+    CLAIMANT_CIRCUMSTANCES("claimantCircumstances", "Information about the claimant", ScanField::applyText,
+        Source.written(N119, "^\\s*8\\.1\\s",
+                       "The claimant is asking the court to take the following financial or other information "
+                           + "into account when making its decision whether or not to grant an order for "
+                           + "possession:"),
+        Source.written(N119, "^\\s*9a\\s*\\.\\s",
+                       "The claimant(s) is/are asking the court to take the following financial or other "
+                           + "information into account when making its decision whether or not to grant an order "
+                           + "for possession:")),
+
+    UNDERLESSEE_OR_MORTGAGEE("underlesseeOrMortgagee", "Underlessee or mortgagee", ScanField::applyUnderlessee,
+        Source.of(Kind.UNDERLESSEE, N119)),
+
+    ALTERNATIVES_TO_POSSESSION("alternativesToPossession", "Claim in the alternative to possession",
+        ScanField::applyAlternatives, Source.of(Kind.ALTERNATIVES, N119)),
+
+    EXPRESS_TERMS("expressTerms", "Statement of express terms of the demoted tenancy", ScanField::applyExpressTerms,
+        Source.of(Kind.EXPRESS_TERMS, N119)),
+
+    ALTERNATIVES_REASON("alternativesReason", "Details of the conduct alleged for the demotion or suspension",
+        ScanField::applyText,
+        Source.written(N119, "^\\s*14\\s*\\.\\s", "")),
+
+    ARREARS_SCHEDULE("arrearsSchedule", "Schedule of rent arrears", ScanField::applyArrearsSchedule,
+        Source.of(Kind.SCHEDULE, OTHER)),
+
     CLAIMANT_ADDRESS("claimantAddress", "Claimant address(es)", ScanField::applyPartyAddresses,
         Source.partyAddresses(N5, Role.CLAIMANT)),
 
@@ -83,7 +134,8 @@ public enum ScanField {
         ScanField::applyDocumentsContact, Source.of(Kind.CONTACT, N5)),
 
     TENANCY_TYPE("tenancyType", "Type of tenancy", ScanField::applyTenancyType,
-        Source.of(Kind.TENANCY_TYPE, N119)),
+        Source.of(Kind.TENANCY_TYPE, N119),
+        Source.of(Kind.WALES_TENANCY_TYPE, N119)),
 
     RESIDENTIAL_PROPERTY("residentialProperty", "Whether the claim includes residential property",
         ScanField::applyText, Source.of(Kind.RESIDENTIAL, N5)),
@@ -129,7 +181,9 @@ public enum ScanField {
 
     public enum Kind {
         VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION, TICKS, FEE_REASON, FEE_METHOD, FEE_ACCOUNT,
-        STATEMENT_OF_TRUTH, PARTY_ADDRESSES, CONTACT, TENANCY_TYPE, RESIDENTIAL, YES_NO, FREE_TEXT
+        STATEMENT_OF_TRUTH, PARTY_ADDRESSES, CONTACT, TENANCY_TYPE, RESIDENTIAL, YES_NO, FREE_TEXT, WRITTEN,
+        NOTICE, UNDERLESSEE, ALTERNATIVES, EXPRESS_TERMS, SCHEDULE, SCHEDULE_TOTAL, WALES_TENANCY_TYPE,
+        WALES_START_DATE, WALES_RENT_PERIOD
     }
 
     /**
@@ -163,6 +217,16 @@ public enum ScanField {
 
         static Source yesNo(Form form, String heading) {
             return new Source(Kind.YES_NO, form, null, null, List.of(heading));
+        }
+
+        /**
+         * Text written under a question: the regular expression its printed heading starts with, the words the form
+         * prints for the heading (an empty string for none), and any other printed text under it.
+         */
+        static Source written(Form form, String heading, String printedHeading, String... printed) {
+            List<String> labels = new java.util.ArrayList<>(List.of(heading, printedHeading));
+            labels.addAll(List.of(printed));
+            return new Source(Kind.WRITTEN, form, null, null, List.copyOf(labels));
         }
 
         static Source freeText(Form form, String section, String... headings) {
@@ -254,9 +318,38 @@ public enum ScanField {
         return DocumentsContactReading.read(text).isPresent();
     }
 
+    private static boolean applyNotice(PCSCase caseData, String text) {
+        return NoticeReading.read(text).isPresent();
+    }
+
+    private static boolean applyUnderlessee(PCSCase caseData, String text) {
+        return UnderlesseeReading.read(text).isPresent();
+    }
+
+    private static boolean applyAlternatives(PCSCase caseData, String text) {
+        return AlternativesReading.read(text).isPresent();
+    }
+
+    private static boolean applyExpressTerms(PCSCase caseData, String text) {
+        return ExpressTermsReading.read(text).isPresent();
+    }
+
+    private static boolean applyArrearsSchedule(PCSCase caseData, String text) {
+        return ArrearsScheduleReading.read(text).isPresent();
+    }
+
     private static boolean applyTenancyType(PCSCase caseData, String text) {
         if (text == null || text.isBlank()) {
             return false;
+        }
+        if (TenancyTypeReading.isOccupationContract(text)) {
+            TenancyTypeReading.matchWales(text).ifPresent(type -> {
+                OccupationLicenceDetailsWales details = caseData.getOccupationLicenceDetailsWales() != null
+                    ? caseData.getOccupationLicenceDetailsWales() : new OccupationLicenceDetailsWales();
+                details.setOccupationLicenceTypeWales(type);
+                caseData.setOccupationLicenceDetailsWales(details);
+            });
+            return true;
         }
         TenancyTypeReading.match(text).ifPresent(type -> {
             TenancyLicenceDetails details = caseData.getTenancyLicenceDetails() != null

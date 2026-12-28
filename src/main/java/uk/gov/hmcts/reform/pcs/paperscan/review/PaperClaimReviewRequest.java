@@ -27,14 +27,26 @@ public record PaperClaimReviewRequest(
     Fees fees,
     StatementOfTruth statementOfTruth,
     Contact contact,
-    PaperOnly paperOnly) {
+    PaperOnly paperOnly,
+    Particulars particulars) {
 
     public PaperClaimReviewRequest(Address propertyAddress, String legislativeCountry, Claimant claimant,
                                    List<Claimant> additionalClaimants, String claimantType,
                                    List<Defendant> defendants, Tenancy tenancy, Rent rent, DailyRate dailyRate,
                                    String arrearsTotal, List<String> grounds, String otherGroundDescription) {
         this(propertyAddress, legislativeCountry, claimant, additionalClaimants, claimantType, defendants, tenancy,
-             rent, dailyRate, arrearsTotal, grounds, otherGroundDescription, null, null, null, null);
+             rent, dailyRate, arrearsTotal, grounds, otherGroundDescription, null, null, null, null, null);
+    }
+
+    public PaperClaimReviewRequest(Address propertyAddress, String legislativeCountry, Claimant claimant,
+                                   List<Claimant> additionalClaimants, String claimantType,
+                                   List<Defendant> defendants, Tenancy tenancy, Rent rent, DailyRate dailyRate,
+                                   String arrearsTotal, List<String> grounds, String otherGroundDescription,
+                                   Fees fees, StatementOfTruth statementOfTruth, Contact contact,
+                                   PaperOnly paperOnly) {
+        this(propertyAddress, legislativeCountry, claimant, additionalClaimants, claimantType, defendants, tenancy,
+             rent, dailyRate, arrearsTotal, grounds, otherGroundDescription, fees, statementOfTruth, contact,
+             paperOnly, null);
     }
 
     public PaperClaimReviewRequest(Address propertyAddress, String legislativeCountry, Claimant claimant,
@@ -43,7 +55,8 @@ public record PaperClaimReviewRequest(
                                    String arrearsTotal, List<String> grounds, String otherGroundDescription,
                                    Fees fees, StatementOfTruth statementOfTruth) {
         this(propertyAddress, legislativeCountry, claimant, additionalClaimants, claimantType, defendants, tenancy,
-             rent, dailyRate, arrearsTotal, grounds, otherGroundDescription, fees, statementOfTruth, null, null);
+             rent, dailyRate, arrearsTotal, grounds, otherGroundDescription, fees, statementOfTruth, null, null,
+             null);
     }
 
     /**
@@ -69,26 +82,43 @@ public record PaperClaimReviewRequest(
     PaperClaimReviewRequest withClaimants(Claimant first, List<Claimant> others) {
         return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, first, others, claimantType,
                                            defendants, tenancy, rent, dailyRate, arrearsTotal, grounds,
-                                           otherGroundDescription, fees, statementOfTruth, contact, paperOnly);
+                                           otherGroundDescription, fees, statementOfTruth, contact, paperOnly,
+                                           particulars);
     }
 
     PaperClaimReviewRequest withDefendants(List<Defendant> newDefendants) {
         return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, claimant, additionalClaimants,
                                            claimantType, newDefendants, tenancy, rent, dailyRate, arrearsTotal,
                                            grounds, otherGroundDescription, fees, statementOfTruth, contact,
-                                           paperOnly);
+                                           paperOnly, particulars);
+    }
+
+    PaperClaimReviewRequest withClaimantType(String newClaimantType) {
+        return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, claimant, additionalClaimants,
+                                           newClaimantType, defendants, tenancy, rent, dailyRate, arrearsTotal,
+                                           grounds, otherGroundDescription, fees, statementOfTruth, contact,
+                                           paperOnly, particulars);
+    }
+
+    public PaperClaimReviewRequest withParticulars(Particulars newParticulars) {
+        return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, claimant, additionalClaimants,
+                                           claimantType, defendants, tenancy, rent, dailyRate, arrearsTotal, grounds,
+                                           otherGroundDescription, fees, statementOfTruth, contact, paperOnly,
+                                           newParticulars);
     }
 
     public PaperClaimReviewRequest withFeesAndStatementOfTruth(Fees newFees, StatementOfTruth newStatementOfTruth) {
         return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, claimant, additionalClaimants,
                                            claimantType, defendants, tenancy, rent, dailyRate, arrearsTotal, grounds,
-                                           otherGroundDescription, newFees, newStatementOfTruth, contact, paperOnly);
+                                           otherGroundDescription, newFees, newStatementOfTruth, contact, paperOnly,
+                                           particulars);
     }
 
     public PaperClaimReviewRequest withContactAndPaperOnly(Contact newContact, PaperOnly newPaperOnly) {
         return new PaperClaimReviewRequest(propertyAddress, legislativeCountry, claimant, additionalClaimants,
                                            claimantType, defendants, tenancy, rent, dailyRate, arrearsTotal, grounds,
-                                           otherGroundDescription, fees, statementOfTruth, newContact, newPaperOnly);
+                                           otherGroundDescription, fees, statementOfTruth, newContact, newPaperOnly,
+                                           particulars);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -140,6 +170,115 @@ public record PaperClaimReviewRequest(
     public record PaperOnly(Boolean includesResidentialProperty, Boolean humanRightsAct, String personsInPossession,
                             String legalRepresentativeCosts, String totalAmount, String reference,
                             String dxNumber) {
+    }
+
+    /**
+     * What the N119's particulars of claim say that the online claim asks in its own pages: the reasons for each
+     * ground, the steps taken to recover the arrears, the notice, what is known about the claimant and the
+     * defendants, the underlessee or mortgagee, the claim in the alternative to possession, and the arrears. Every part
+     * is optional, and a part that is absent is not asked of the caseworker or saved.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Particulars(List<GroundReason> groundReasons, Information arrearsRecovery, Notice notice,
+                              Information defendantCircumstances, Information claimantCircumstances,
+                              Underlessee underlesseeOrMortgagee, Alternatives alternatives, Arrears arrears) {
+
+        public Particulars withGroundReasons(List<GroundReason> value) {
+            return new Particulars(value, arrearsRecovery, notice, defendantCircumstances, claimantCircumstances,
+                                   underlesseeOrMortgagee, alternatives, arrears);
+        }
+
+        public Particulars withArrearsRecovery(Information value) {
+            return new Particulars(groundReasons, value, notice, defendantCircumstances, claimantCircumstances,
+                                   underlesseeOrMortgagee, alternatives, arrears);
+        }
+
+        public Particulars withNotice(Notice value) {
+            return new Particulars(groundReasons, arrearsRecovery, value, defendantCircumstances,
+                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, arrears);
+        }
+
+        public Particulars withDefendantCircumstances(Information value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, value, claimantCircumstances,
+                                   underlesseeOrMortgagee, alternatives, arrears);
+        }
+
+        public Particulars withClaimantCircumstances(Information value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances, value,
+                                   underlesseeOrMortgagee, alternatives, arrears);
+        }
+
+        public Particulars withUnderlesseeOrMortgagee(Underlessee value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
+                                   claimantCircumstances, value, alternatives, arrears);
+        }
+
+        public Particulars withAlternatives(Alternatives value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
+                                   claimantCircumstances, underlesseeOrMortgagee, value, arrears);
+        }
+
+        public Particulars withArrears(Arrears value) {
+            return new Particulars(groundReasons, arrearsRecovery, notice, defendantCircumstances,
+                                   claimantCircumstances, underlesseeOrMortgagee, alternatives, value);
+        }
+    }
+
+    /**
+     * A reason for possession written in N119 4.1. {@code ground} is the number the form gives the ground, as
+     * written, for example {@code 8} or {@code 14A}, or is absent for text that is not about one ground.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record GroundReason(String ground, String reason) {
+    }
+
+    /**
+     * An answer the online claim asks as "is there any information" and then "give details".
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Information(Boolean provided, String details) {
+    }
+
+    /**
+     * The notice served, N119 question 6. {@code type} is {@code NOTICE_SEEKING_POSSESSION}, {@code NOTICE_TO_QUIT}
+     * or {@code OTHER}, as the online claim's notice types, and {@code serviceMethod} is a notice service method of the
+     * online claim, which the paper form does not ask.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Notice(Boolean served, String type, String otherTypeDetails, String serviceMethod,
+                         String dateServed) {
+    }
+
+    /**
+     * The underlessee or mortgagee entitled to claim relief against forfeiture, N119 question 9.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Underlessee(Boolean present, Boolean nameKnown, String name, Boolean addressKnown,
+                              Address address) {
+    }
+
+    /**
+     * The claim in the alternative to possession: a demotion of the tenancy, an order suspending the right to buy, or
+     * both. The housing act sections are names of the online claim's, the statement of express terms is asked for a
+     * demotion, and each order has the reason for it.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Alternatives(Boolean demotion, Boolean suspension, String demotionHousingAct,
+                               String suspensionHousingAct, Boolean expressTermsServed, String expressTermsDetails,
+                               String demotionReason, String suspensionReason) {
+    }
+
+    /**
+     * What the schedule of arrears that is attached to the claim says beyond its total: when the total was worked
+     * out, the arrears when the notice was served, and a summary of the schedule, which is kept in a case note.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Arrears(String totalDate, String atNotice, ArrearsSchedule schedule) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ArrearsSchedule(Integer entries, String firstDate, String lastDate, String totalDue,
+                                  String totalPaid, String closingBalance, Integer scanPage) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

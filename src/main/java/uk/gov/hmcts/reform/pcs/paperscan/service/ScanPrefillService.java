@@ -39,9 +39,10 @@ public class ScanPrefillService {
             || caseData.getTenancyLicenceDetails() == null) {
             return;
         }
-        caseData.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
-            .licenceStartDate(caseData.getTenancyLicenceDetails().getTenancyLicenceDate())
-            .build());
+        OccupationLicenceDetailsWales wales = caseData.getOccupationLicenceDetailsWales() != null
+            ? caseData.getOccupationLicenceDetailsWales() : new OccupationLicenceDetailsWales();
+        wales.setLicenceStartDate(caseData.getTenancyLicenceDetails().getTenancyLicenceDate());
+        caseData.setOccupationLicenceDetailsWales(wales);
     }
 
     private void applyField(PCSCase caseData, ExtractedField field) {

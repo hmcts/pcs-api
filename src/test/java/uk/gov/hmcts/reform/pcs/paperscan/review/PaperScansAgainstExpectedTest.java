@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.paperscan.review;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
@@ -40,8 +41,10 @@ import static org.mockito.Mockito.when;
  * Feeds the real Document Intelligence results of the five filled test scans through the mapper and the review, and
  * compares what the review pre-fills with what each scan's expected.json says a correct read returns, for the
  * answers of the party addresses, the details for documents, the type of tenancy, the claims that cannot be made from
- * paper and the answers kept in the case note. The count of each scan's answers that are right, wrong and missing is
- * printed.
+ * paper, the answers kept in the case note, and the particulars of claim: the reasons, the steps to recover arrears,
+ * the notice, what is known of the parties, the underlessee or mortgagee, the claim in the alternative to possession,
+ * the arrears schedule, the N119's statement of truth and the Wales form's tenancy type and rent period. The count of
+ * each scan's answers that are right, wrong and missing is printed, for all of them and for the particulars alone.
  */
 class PaperScansAgainstExpectedTest {
 
@@ -49,13 +52,17 @@ class PaperScansAgainstExpectedTest {
     private static final String EXPECTED = "src/test/resources/paper-scans/";
 
     /**
-     * What Document Intelligence returns wrongly for the handwritten scan, which no rule can put right: a full stop
-     * after the house number, a 4 read as a G in a postcode, and a Z read as a 2. The two postcodes that are not a
-     * postcode are flagged to the caseworker, as the test below shows.
+     * What Document Intelligence returns wrongly, which no rule can put right: on the handwritten scan a full stop
+     * after the house number, a 4 read as a G in a postcode, a Z read as a 2, a stray full stop and a 6 read as a 0 in
+     * the year of a date of the schedule; on the printed scans a stray full stop in the middle or at the end of a
+     * paragraph. The two postcodes that are not a postcode are flagged to the caseworker, as the test below shows.
      */
     private static final Set<String> MISREAD_BY_DOCUMENT_INTELLIGENCE = Set.of(
         "handwritten/18 claimant 1 address", "handwritten/26 defendant 2 address",
-        "handwritten/55 address for documents address", "handwritten/65 persons in possession");
+        "handwritten/55 address for documents address", "handwritten/65 persons in possession",
+        "handwritten/72 reasons for possession", "handwritten/73 steps to recover the arrears",
+        "handwritten/arrears schedule first date", "private-landlord-arrears/72 reasons for possession",
+        "wales-property/77 defendant's circumstances", "mortgage-claim/78 claimant's circumstances");
 
     private static final List<String> SCANS = List.of(
         "private-landlord-arrears", "legal-rep-org-claimant", "handwritten", "wales-property", "mortgage-claim");
@@ -64,7 +71,7 @@ class PaperScansAgainstExpectedTest {
 
     enum Result { RIGHT, WRONG, MISSING }
 
-    record Check(String scan, String name, Result result, String expected, String actual) {
+    record Check(String scan, String name, Result result, String expected, String actual, boolean particulars) {
     }
 
     @Test
@@ -77,6 +84,10 @@ class PaperScansAgainstExpectedTest {
             long missing = checks.stream().filter(check -> check.result() == Result.MISSING).count();
             System.out.printf("%n%s: %d right, %d wrong, %d missing of %d%n", scan, right, wrong, missing,
                               checks.size());
+            List<Check> sliced = checks.stream().filter(Check::particulars).toList();
+            System.out.printf("%s particulars: %d right, %d wrong, %d missing of %d%n", scan,
+                              count(sliced, Result.RIGHT), count(sliced, Result.WRONG), count(sliced, Result.MISSING),
+                              sliced.size());
             checks.stream().filter(check -> check.result() != Result.RIGHT)
                 .forEach(check -> System.out.printf("  %s %s: expected [%s] got [%s]%n", check.result(),
                                                     check.name(), check.expected(), check.actual()));
@@ -85,6 +96,10 @@ class PaperScansAgainstExpectedTest {
                 .forEach(unexpected::add);
         }
         assertThat(unexpected).isEmpty();
+    }
+
+    private static long count(List<Check> checks, Result result) {
+        return checks.stream().filter(check -> check.result() == result).count();
     }
 
     @Test
@@ -122,7 +137,228 @@ class PaperScansAgainstExpectedTest {
         paperOnly(scan, expected, answers, wales, checks);
         refusal(scan, expected, start, wales, checks);
         fees(scan, expected, answers, checks);
-        return checks;
+        return withParticulars(scan, expected, start, answers, wales, checks);
+    }
+
+    private List<Check> withParticulars(String scan, JsonNode expected, PaperClaimReviewStart start,
+                                        PaperClaimReviewRequest answers, boolean wales, List<Check> checks)
+        throws IOException {
+        List<Check> particulars = new ArrayList<>();
+        particulars(scan, expected, start, answers, wales, particulars);
+        arrears(scan, objectMapper.readTree(new File(EXPECTED + scan + ".expected.json")), answers, wales,
+                particulars);
+        statementOfTruth(scan, expected, answers, wales, particulars);
+        walesForm(scan, expected, answers, wales, particulars);
+        List<Check> marked = new ArrayList<>(checks);
+        particulars.forEach(check -> marked.add(new Check(
+            check.scan(), check.name(), check.result(), check.expected(), check.actual(), true)));
+        return marked;
+    }
+
+    private void particulars(String scan, JsonNode expected, PaperClaimReviewStart start,
+                             PaperClaimReviewRequest answers, boolean wales, List<Check> checks) {
+        PaperClaimReviewRequest.Particulars particulars = answers.particulars();
+        if (particulars == null) {
+            particulars = new PaperClaimReviewRequest.Particulars(null, null, null, null, null, null, null, null);
+        }
+        checks.add(textCheck(scan, "72 reasons for possession", expected.path(wales ? "N119W-4e" : "72"),
+                             reasons(particulars.groundReasons())));
+        checks.add(textCheck(scan, "73 steps to recover the arrears", expected.path(wales ? "N119W-5" : "73"),
+                             details(particulars.arrearsRecovery())));
+        checks.add(textCheck(scan, "77 defendant's circumstances", expected.path(wales ? "N119W-8" : "77"),
+                             details(particulars.defendantCircumstances())));
+        checks.add(textCheck(scan, "78 claimant's circumstances", expected.path(wales ? "N119W-9a" : "78"),
+                             details(particulars.claimantCircumstances())));
+        checks.add(check(scan, "72 reasons are split by ground", String.valueOf(!wales
+                             && text(expected.path("72"), "value") != null
+                             && text(expected.path("72"), "value").contains("\nGround ")),
+                         String.valueOf(particulars.groundReasons() != null && particulars.groundReasons().stream()
+                             .anyMatch(reason -> reason.ground() != null))));
+        notice(scan, expected, particulars.notice(), wales, checks);
+        if (!wales) {
+            underlessee(scan, expected, particulars.underlesseeOrMortgagee(), checks);
+            alternatives(scan, expected, particulars.alternatives(), start, checks);
+        }
+    }
+
+    private void notice(String scan, JsonNode expected, PaperClaimReviewRequest.Notice notice, boolean wales,
+                        List<Check> checks) {
+        String written = text(expected.path(wales ? "N119W-6" : "74"), "value");
+        String type = written == null ? null : written.startsWith("notice seeking possession")
+            ? "NOTICE_SEEKING_POSSESSION" : written.equals("notice to quit") ? "NOTICE_TO_QUIT" : "OTHER";
+        checks.add(check(scan, "74 notice type", type, notice == null ? null : notice.type()));
+        checks.add(textCheck(scan, "75 other notice type", expected.path("75"),
+                             notice == null || notice.otherTypeDetails() == null ? null : notice.otherTypeDetails()));
+        checks.add(check(scan, "76 notice served on", text(expected.path(wales ? "N119W-6-date" : "76"), "value"),
+                         notice == null ? null : notice.dateServed()));
+    }
+
+    private void underlessee(String scan, JsonNode expected, PaperClaimReviewRequest.Underlessee underlessee,
+                             List<Check> checks) {
+        String ticked = text(expected.path("79"), "value");
+        checks.add(check(scan, "79 whether there is an underlessee or mortgagee",
+                         ticked == null ? null : String.valueOf(!ticked.startsWith("There is no")),
+                         underlessee == null || underlessee.present() == null ? null
+                             : String.valueOf(underlessee.present())));
+        checks.add(check(scan, "80 underlessee or mortgagee name", text(expected.path("80"), "value"),
+                         underlessee == null ? null : underlessee.name()));
+        checks.add(addressCheck(scan, "81 underlessee or mortgagee", expected.path("81").path("value"),
+                                underlessee == null ? null : underlessee.address()));
+    }
+
+    private void alternatives(String scan, JsonNode expected, PaperClaimReviewRequest.Alternatives alternatives,
+                              PaperClaimReviewStart start, List<Check> checks) {
+        boolean demotion = hasWord(expected.path("84").path("value"), "demotion claim");
+        boolean suspension = hasWord(expected.path("84").path("value"), "suspension claim");
+        checks.add(check(scan, "84 demotion claim", String.valueOf(demotion),
+                         String.valueOf(alternatives != null && Boolean.TRUE.equals(alternatives.demotion()))));
+        checks.add(check(scan, "84 suspension claim", String.valueOf(suspension),
+                         String.valueOf(alternatives != null && Boolean.TRUE.equals(alternatives.suspension()))));
+        JsonNode act = expected.path("85").path("value");
+        checks.add(check(scan, "85 housing act of the demotion",
+                         demotion && act.isArray() && !act.isEmpty() ? housingAct(act.get(0).asText()) : null,
+                         alternatives == null ? null : alternatives.demotionHousingAct()));
+        String kind = text(expected.path("86"), "value");
+        checks.add(check(scan, "86 type of claimant", kind == null ? null : kind.startsWith("registered social")
+                             ? "PROVIDER_OF_SOCIAL_HOUSING" : null, start.answers().claimantType()));
+        String served = text(expected.path("87"), "value");
+        checks.add(check(scan, "87 express terms served", demotion ? served : null,
+                         alternatives == null || alternatives.expressTermsServed() == null ? null
+                             : alternatives.expressTermsServed() ? "Yes" : "No"));
+        checks.add(textCheck(scan, "88 express terms details",
+                             demotion ? expected.path("88") : MissingNode.getInstance(),
+                             alternatives == null ? null : alternatives.expressTermsDetails()));
+        checks.add(textCheck(scan, "90 demotion reason", demotion ? expected.path("90") : MissingNode.getInstance(),
+                             alternatives == null ? null : alternatives.demotionReason()));
+    }
+
+    private static boolean hasWord(JsonNode array, String word) {
+        if (!array.isArray()) {
+            return false;
+        }
+        for (JsonNode element : array) {
+            if (word.equals(element.asText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String housingAct(String written) {
+        return written.contains("6A(2)") ? "SECTION_6A_2" : written.contains("82A(2)") ? "SECTION_82A_2"
+            : "SECTION_121A";
+    }
+
+    /**
+     * The arrears schedule attached to the claim: its total is the arrears total, and the schedule is summarised.
+     */
+    private void arrears(String scan, JsonNode scanExpected, PaperClaimReviewRequest answers, boolean wales,
+                         List<Check> checks) {
+        JsonNode schedule = scanExpected.path("attachments").path(0);
+        boolean attached = schedule.path("kind").asText("").contains("arrears");
+        PaperClaimReviewRequest.Arrears arrears = answers.particulars() == null ? null
+            : answers.particulars().arrears();
+        PaperClaimReviewRequest.ArrearsSchedule read = arrears == null ? null : arrears.schedule();
+        String closing = attached ? amount(schedule.path("closingBalance").asText().replace(",", "")) : null;
+        checks.add(check(scan, "arrears total is the schedule's last balance", closing,
+                         attached || answers.arrearsTotal() != null ? amount(answers.arrearsTotal()) : null));
+        checks.add(check(scan, "arrears schedule entries", attached ? String.valueOf(schedule.path("rows").size())
+                             : null, read == null || read.entries() == null ? null : String.valueOf(read.entries())));
+        checks.add(check(scan, "arrears schedule closing balance", closing,
+                         read == null ? null : amount(read.closingBalance())));
+        if (attached) {
+            JsonNode rows = schedule.path("rows");
+            checks.add(check(scan, "arrears schedule first date", rows.get(0).path("date").asText(),
+                             read == null ? null : read.firstDate()));
+            checks.add(check(scan, "arrears schedule last date", rows.get(rows.size() - 1).path("date").asText(),
+                             read == null ? null : read.lastDate()));
+            String served = text(scanExpected.path("questions").path(wales ? "N119W-6-date" : "76"), "value");
+            String atNotice = served == null ? null : balanceOn(rows, served);
+            checks.add(check(scan, "arrears when the notice was served", atNotice,
+                             arrears == null ? null : amount(arrears.atNotice())));
+        }
+    }
+
+    private static String balanceOn(JsonNode rows, String day) {
+        String balance = null;
+        for (JsonNode row : rows) {
+            if (row.path("date").asText().compareTo(day) <= 0) {
+                balance = amount(row.path("balance").asText().replace(",", ""));
+            }
+        }
+        return balance;
+    }
+
+    /**
+     * The statement of truth on the claim form, cross-checked with the N119's: the signer, name, firm, position and
+     * the day it was signed.
+     */
+    private void statementOfTruth(String scan, JsonNode expected, PaperClaimReviewRequest answers, boolean wales,
+                                  List<Check> checks) {
+        PaperClaimReviewRequest.StatementOfTruth statement = answers.statementOfTruth();
+        String signer = text(expected.path(wales ? "N119W-signed-as" : "93"), "value");
+        checks.add(check(scan, "93 statement of truth signed as",
+                         signer == null ? null : signer.startsWith("Claimant's legal") ? "LEGAL_REPRESENTATIVE"
+                             : "CLAIMANT", statement == null ? null : statement.completedBy()));
+        checks.add(check(scan, "95 statement of truth full name",
+                         text(expected.path(wales ? "N119W-full-name" : "95"), "value"),
+                         statement == null ? null : statement.fullName()));
+        checks.add(check(scan, "94 statement of truth date", text(expected.path(wales ? "N119W-date" : "94"), "value"),
+                         statement == null ? null : statement.dateSigned()));
+        checks.add(check(scan, "96 statement of truth firm", text(expected.path(wales ? "N119W-firm" : "96"), "value"),
+                         statement == null ? null : statement.firmName()));
+        checks.add(check(scan, "97 statement of truth position",
+                         text(expected.path(wales ? "N119W-position" : "97"), "value"),
+                         statement == null ? null : statement.position()));
+    }
+
+    /**
+     * The Wales form, which gives the type of occupation contract in question 3(a) and one circled mark for the
+     * rent period.
+     */
+    private void walesForm(String scan, JsonNode expected, PaperClaimReviewRequest answers, boolean wales,
+                           List<Check> checks) {
+        if (!wales) {
+            checks.add(check(scan, "69 rent period",
+                             frequency(text(expected.path("69"), "value")),
+                             answers.rent() == null ? null : answers.rent().frequency()));
+            return;
+        }
+        String written = text(expected.path("N119W-3a"), "value");
+        String type = written == null ? null : written.contains("standard") ? "STANDARD_CONTRACT"
+            : written.contains("secure") ? "SECURE_CONTRACT" : null;
+        checks.add(check(scan, "N119W-3a type of occupation contract", type,
+                         answers.tenancy() == null ? null : answers.tenancy().walesType()));
+        checks.add(check(scan, "N119W-3a date the contract began", written == null ? null : "2023-09-01",
+                         answers.tenancy() == null ? null : answers.tenancy().startDate()));
+        checks.add(check(scan, "N119W-3b rent period", frequency(text(expected.path("N119W-3b-period"), "value")),
+                         answers.rent() == null ? null : answers.rent().frequency()));
+    }
+
+    private static String frequency(String written) {
+        return written == null ? null : switch (written) {
+            case "week" -> "WEEKLY";
+            case "fortnight" -> "FORTNIGHTLY";
+            case "month" -> "MONTHLY";
+            default -> "OTHER";
+        };
+    }
+
+    private static String reasons(List<PaperClaimReviewRequest.GroundReason> reasons) {
+        return reasons == null ? null : reasons.stream()
+            .map(reason -> reason.ground() == null ? reason.reason() : "Ground %s: %s".formatted(reason.ground(),
+                                                                                              reason.reason()))
+            .collect(java.util.stream.Collectors.joining("\n\n"));
+    }
+
+    private static String details(PaperClaimReviewRequest.Information information) {
+        return information == null ? null : information.details();
+    }
+
+    private static Check textCheck(String scan, String name, JsonNode expected, String actual) {
+        String value = expected.isMissingNode() ? null : text(expected, "value");
+        return check(scan, name, value == null ? null : value.replaceAll("\\s+", " "),
+                     actual == null ? null : actual.replaceAll("\\s+", " "));
     }
 
     private void claimants(String scan, JsonNode expected, PaperClaimReviewRequest answers, List<Check> checks) {
@@ -307,6 +543,6 @@ class PaperScansAgainstExpectedTest {
         String actualText = actual == null ? "" : actual.trim();
         Result result = expectedText.equals(actualText) ? Result.RIGHT
             : actualText.isEmpty() ? Result.MISSING : Result.WRONG;
-        return new Check(scan, name, result, expectedText, actualText);
+        return new Check(scan, name, result, expectedText, actualText, false);
     }
 }

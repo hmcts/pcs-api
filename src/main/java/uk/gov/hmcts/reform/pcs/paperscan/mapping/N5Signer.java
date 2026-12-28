@@ -15,7 +15,8 @@ import java.util.Optional;
 public enum N5Signer {
     CLAIMANT("Claimant", StatementOfTruthCompletedBy.CLAIMANT, "Claimant"),
     LITIGATION_FRIEND("Litigation friend", StatementOfTruthCompletedBy.CLAIMANT,
-        "Litigation friend (where Claimant is a child or a protected party)"),
+        "Litigation friend (where Claimant is a child or a protected party)",
+        "Litigation friend (where claimant is a child or a patient)"),
     LEGAL_REPRESENTATIVE("Claimant's legal representative", StatementOfTruthCompletedBy.LEGAL_REPRESENTATIVE,
         "Claimant's legal representative (as defined by CPR 2.3(1))");
 

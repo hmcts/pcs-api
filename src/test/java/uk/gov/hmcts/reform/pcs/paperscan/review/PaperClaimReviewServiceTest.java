@@ -553,7 +553,7 @@ class PaperClaimReviewServiceTest {
         PaperClaimReviewStart start = underTest.review(scan);
 
         // Then
-        assertThat(start.answers()).isSameAs(saved);
+        assertThat(start.answers()).usingRecursiveComparison().ignoringFields("particulars").isEqualTo(saved);
         assertThat(start.fields()).isNotEmpty();
     }
 

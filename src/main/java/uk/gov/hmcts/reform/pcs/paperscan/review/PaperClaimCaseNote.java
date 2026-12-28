@@ -1,17 +1,29 @@
 package uk.gov.hmcts.reform.pcs.paperscan.review;
 
 import org.apache.commons.lang3.StringUtils;
+import uk.gov.hmcts.ccd.sdk.api.HasLabel;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancyHousingAct;
+import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimFieldLimits;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FeeAccountReading;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5PaymentMethod;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Alternatives;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Arrears;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.ArrearsSchedule;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Fees;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Information;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.PaperOnly;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -33,7 +45,8 @@ public final class PaperClaimCaseNote {
         PaperClaimCaseNote::legalAnswers,
         PaperClaimCaseNote::contactAnswers,
         PaperClaimCaseNote::occupierAnswers,
-        PaperClaimCaseNote::feeAnswers);
+        PaperClaimCaseNote::feeAnswers,
+        PaperClaimCaseNote::particularsAnswers);
 
     private PaperClaimCaseNote() {
     }
@@ -147,6 +160,93 @@ public final class PaperClaimCaseNote {
             }
         }
         return lines;
+    }
+
+    /**
+     * What the N119's particulars say that the online claim has nowhere to keep: the reasons that are not for a ground
+     * that was chosen, the steps taken to recover arrears when there is no total to keep them with, a demotion or
+     * suspension the online claim does not take for the claim, and a summary of the attached schedule of arrears.
+     */
+    private static List<String> particularsAnswers(PaperClaimReviewRequest answers) {
+        List<String> lines = new ArrayList<>(PaperGroundReasons.resolve(answers).leftover());
+        Particulars particulars = answers.particulars();
+        if (particulars == null) {
+            return lines;
+        }
+        Information recovery = particulars.arrearsRecovery();
+        if (recovery != null && Boolean.TRUE.equals(recovery.provided()) && StringUtils.isBlank(answers.arrearsTotal())
+            && StringUtils.isNotBlank(recovery.details())) {
+            lines.add("N119 5, Steps already taken to recover any arrears: " + recovery.details().strip());
+        }
+        if (!PaperClaimAnswersMapper.alternativesAreAsked(answers)) {
+            lines.addAll(alternativesLines(particulars.alternatives()));
+        }
+        if (particulars.arrears() != null && particulars.arrears().schedule() != null) {
+            lines.add(scheduleLine(particulars.arrears()));
+        }
+        return lines;
+    }
+
+    private static List<String> alternativesLines(Alternatives alternatives) {
+        List<String> lines = new ArrayList<>();
+        if (alternatives == null) {
+            return lines;
+        }
+        boolean demotion = Boolean.TRUE.equals(alternatives.demotion());
+        boolean suspension = Boolean.TRUE.equals(alternatives.suspension());
+        if (demotion) {
+            lines.add("N119 11 and 14, Claim for demotion of tenancy"
+                          + housingAct(DemotionOfTenancyHousingAct.values(), alternatives.demotionHousingAct()));
+            lines.add("N119 13, Statement of express terms served: "
+                          + (Boolean.TRUE.equals(alternatives.expressTermsServed()) ? "Yes" : "No")
+                          + (StringUtils.isBlank(alternatives.expressTermsDetails()) ? ""
+                          : ". " + alternatives.expressTermsDetails().strip()));
+            addReason(lines, "N119 14, Demotion of tenancy, details of the conduct alleged: ",
+                      alternatives.demotionReason());
+        }
+        if (suspension) {
+            lines.add("N119 11 and 14, Claim for an order suspending the right to buy" + housingAct(
+                SuspensionOfRightToBuyHousingAct.values(), alternatives.suspensionHousingAct()));
+            addReason(lines, "N119 14, Suspension of the right to buy, details of the conduct alleged: ",
+                      alternatives.suspensionReason());
+        }
+        return lines;
+    }
+
+    private static <E extends Enum<E> & HasLabel> String housingAct(E[] acts, String name) {
+        return Arrays.stream(acts).filter(act -> act.name().equals(name)).findFirst()
+            .map(act -> ", made under " + act.getLabel()).orElse("");
+    }
+
+    private static void addReason(List<String> lines, String label, String reason) {
+        if (StringUtils.isNotBlank(reason)) {
+            lines.add(label + reason.strip());
+        }
+    }
+
+    private static String scheduleLine(Arrears arrears) {
+        ArrearsSchedule schedule = arrears.schedule();
+        StringBuilder line = new StringBuilder("Schedule of rent arrears attached to the claim");
+        if (schedule.scanPage() != null) {
+            line.append(" (scan page ").append(schedule.scanPage()).append(")");
+        }
+        line.append(": ").append(schedule.entries()).append(schedule.entries() == 1 ? " entry" : " entries");
+        if (schedule.firstDate() != null && schedule.lastDate() != null) {
+            line.append(" from ").append(date(schedule.firstDate())).append(" to ").append(date(schedule.lastDate()));
+        }
+        line.append(", ").append(pounds(schedule.totalDue())).append(" due, ")
+            .append(pounds(schedule.totalPaid())).append(" paid");
+        if (schedule.closingBalance() != null) {
+            line.append(", balance ").append(pounds(schedule.closingBalance()));
+        }
+        if (StringUtils.isNotBlank(arrears.atNotice())) {
+            line.append(". Arrears when the notice was served: ").append(pounds(arrears.atNotice()));
+        }
+        return line.toString();
+    }
+
+    private static String date(String isoDate) {
+        return LocalDate.parse(isoDate).format(DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.UK));
     }
 
     private static Optional<PaperOnly> paperOnly(PaperClaimReviewRequest answers) {

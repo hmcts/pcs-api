@@ -58,6 +58,7 @@ public record PaperClaimReviewStart(
                           Map<String, List<GroundOption>> groundSets, Map<String, String> groundSetFor,
                           List<Option> feeNotIncludedReasons, List<Option> paymentMethods,
                           List<Option> statementOfTruthSigners,
-                          Map<String, List<Option>> statementOfTruthAgreements) {
+                          Map<String, List<Option>> statementOfTruthAgreements, List<Option> noticeTypes,
+                          List<Option> noticeServiceMethods, Map<String, List<Option>> housingActs) {
     }
 }

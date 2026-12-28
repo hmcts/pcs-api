@@ -8,6 +8,10 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancyHousingAct;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -24,6 +28,13 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.FeeAccountReading;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5FeeReason;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.N5PaymentMethod;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Address;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Alternatives;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Arrears;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.GroundReason;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Information;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Notice;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Particulars;
+import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Underlessee;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Claimant;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.Contact;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.DailyRate;
@@ -39,6 +50,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,6 +80,8 @@ public class PaperClaimReviewValidator {
     private static final Pattern PHONE_NUMBER = Pattern.compile("0\\d{10}");
     private static final Pattern PHONE_SEPARATORS = Pattern.compile("[\\s\\-()]");
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+    private static final int NOTICE_TYPE_DETAILS_MAX_LENGTH = 60;
+    private static final ZoneId UK_ZONE_ID = ZoneId.of("Europe/London");
 
     private final AddressValidator addressValidator;
     private final DefendantValidator defendantValidator;
@@ -91,7 +105,190 @@ public class PaperClaimReviewValidator {
         statementOfTruth(request.statementOfTruth(), errors);
         contact(request.contact(), errors);
         paperOnly(request.paperOnly(), errors);
+        particulars(request, country.orElse(null), errors);
         return errors;
+    }
+
+    private static void particulars(PaperClaimReviewRequest request, LegislativeCountry country,
+                                    List<String> errors) {
+        Particulars particulars = request.particulars();
+        if (particulars == null) {
+            return;
+        }
+        groundReasons(request, country, errors);
+        information(particulars.arrearsRecovery(), "previous steps have been taken to recover the rent arrears",
+                    "the previous steps taken to recover the rent arrears", ClaimFieldLimits.MEDIUM_TEXT, errors);
+        information(particulars.claimantCircumstances(), "there is any information about the claimant's circumstances",
+                    "the claimant's circumstances", ClaimFieldLimits.LONG_TEXT, errors);
+        information(particulars.defendantCircumstances(),
+                    "there is any information about the defendants' circumstances",
+                    "the defendants' circumstances", ClaimFieldLimits.LONG_TEXT, errors);
+        notice(particulars.notice(), errors);
+        underlessee(particulars.underlesseeOrMortgagee(), errors);
+        alternatives(particulars.alternatives(), errors);
+        arrears(particulars.arrears(), errors);
+    }
+
+    /**
+     * The reasons each chosen ground ends up with are no longer than the online claim's reason for a ground.
+     */
+    private static void groundReasons(PaperClaimReviewRequest request, LegislativeCountry country,
+                                      List<String> errors) {
+        List<GroundReason> reasons = request.particulars().groundReasons();
+        if (reasons == null || reasons.isEmpty()) {
+            return;
+        }
+        Tenancy tenancy = request.tenancy();
+        ClaimantType claimantType = ClaimantType.fromName(request.claimantType());
+        Optional<PaperGrounds.Family> family = tenancy == null || country == null || claimantType == null
+            || !claimantType.isApplicableFor(country) ? Optional.empty()
+            : PaperGrounds.family(country.name(), tenancy.type(), tenancy.walesType(), request.claimantType());
+        if (family.isEmpty() || request.grounds() == null) {
+            return;
+        }
+        PaperGroundReasons.resolve(family.get(), request.grounds(), reasons).byGround().forEach((ground, reason) -> {
+            if (reason.length() > PaperGroundReasons.MAX_REASON) {
+                String label = PaperGrounds.grounds(family.get()).stream()
+                    .filter(offered -> offered.value().equals(ground)).findFirst()
+                    .map(PaperGrounds.Ground::label).orElse(ground);
+                errors.add("The reason for the ground %s must be %d characters or fewer."
+                               .formatted(label, PaperGroundReasons.MAX_REASON));
+            }
+        });
+    }
+
+    private static void information(Information information, String question, String subject, int limit,
+                                    List<String> errors) {
+        if (information == null) {
+            return;
+        }
+        if (information.provided() == null) {
+            errors.add("Say whether %s.".formatted(question));
+        } else if (information.provided() && StringUtils.isBlank(information.details())) {
+            errors.add("Give details of %s.".formatted(subject));
+        } else if (information.provided() && information.details().length() > limit) {
+            errors.add("The details of %s must be %d characters or fewer.".formatted(subject, limit));
+        }
+    }
+
+    private static void notice(Notice notice, List<String> errors) {
+        if (notice == null) {
+            return;
+        }
+        if (notice.served() == null) {
+            errors.add("Say whether a notice was served.");
+            return;
+        }
+        if (!notice.served()) {
+            return;
+        }
+        NoticeType type = StringUtils.isBlank(notice.type()) ? null : enumValue(NoticeType.values(), notice.type());
+        if (type == null) {
+            errors.add("Select the type of notice that was served.");
+        } else if (type == NoticeType.OTHER) {
+            if (StringUtils.isBlank(notice.otherTypeDetails())) {
+                errors.add("Give details of the type of notice that was served.");
+            } else if (notice.otherTypeDetails().length() > NOTICE_TYPE_DETAILS_MAX_LENGTH) {
+                errors.add("The details of the type of notice that was served must be %d characters or fewer."
+                               .formatted(NOTICE_TYPE_DETAILS_MAX_LENGTH));
+            }
+        }
+        if (StringUtils.isNotBlank(notice.serviceMethod())
+            && enumValue(NoticeServiceMethod.values(), notice.serviceMethod()) == null) {
+            errors.add("Select how the notice was served from the list.");
+        }
+        if (StringUtils.isBlank(notice.dateServed())) {
+            errors.add("Enter the date the notice was served.");
+        } else if (!isDate(notice.dateServed())) {
+            errors.add("Enter the date the notice was served as a real date.");
+        } else if (!LocalDate.parse(notice.dateServed()).isBefore(LocalDate.now(UK_ZONE_ID))) {
+            errors.add("The date the notice was served cannot be today or in the future.");
+        }
+    }
+
+    private static void underlessee(Underlessee underlessee, List<String> errors) {
+        if (underlessee == null) {
+            return;
+        }
+        if (underlessee.present() == null) {
+            errors.add("Say whether there is an underlessee or mortgagee entitled to claim relief against "
+                           + "forfeiture.");
+            return;
+        }
+        if (!underlessee.present()) {
+            return;
+        }
+        if (underlessee.nameKnown() == null) {
+            errors.add("Say whether you know the name of the underlessee or mortgagee.");
+        } else if (underlessee.nameKnown() && StringUtils.isBlank(underlessee.name())) {
+            errors.add("Enter the name of the underlessee or mortgagee.");
+        } else if (underlessee.nameKnown() && underlessee.name().length() > ClaimFieldLimits.NAME) {
+            errors.add("The name of the underlessee or mortgagee must be %d characters or fewer."
+                           .formatted(ClaimFieldLimits.NAME));
+        }
+        if (underlessee.addressKnown() == null) {
+            errors.add("Say whether you know the address for service of the underlessee or mortgagee.");
+        } else if (underlessee.addressKnown()) {
+            if (underlessee.address() == null || underlessee.address().isBlank()) {
+                errors.add("Enter the address for service of the underlessee or mortgagee.");
+            } else {
+                address(underlessee.address(), "the address for service of the underlessee or mortgagee", errors);
+            }
+        }
+    }
+
+    private static void alternatives(Alternatives alternatives, List<String> errors) {
+        if (alternatives == null) {
+            return;
+        }
+        boolean demotion = Boolean.TRUE.equals(alternatives.demotion());
+        boolean suspension = Boolean.TRUE.equals(alternatives.suspension());
+        if (demotion) {
+            if (enumValue(DemotionOfTenancyHousingAct.values(), alternatives.demotionHousingAct()) == null) {
+                errors.add("Select the section of the Housing Act the claim for demotion of tenancy is made under.");
+            }
+            reason(alternatives.demotionReason(), "requesting a demotion of tenancy", errors);
+            if (alternatives.expressTermsServed() == null) {
+                errors.add("Say whether the defendants were served with a statement of the express terms which will "
+                               + "apply to the demoted tenancy.");
+            } else if (alternatives.expressTermsServed()) {
+                if (StringUtils.isBlank(alternatives.expressTermsDetails())) {
+                    errors.add("Give details of the terms of the demoted tenancy.");
+                } else if (alternatives.expressTermsDetails().length() > ClaimFieldLimits.LONG_TEXT) {
+                    errors.add("The details of the terms of the demoted tenancy must be %d characters or fewer."
+                                   .formatted(ClaimFieldLimits.LONG_TEXT));
+                }
+            }
+        }
+        if (suspension) {
+            if (enumValue(SuspensionOfRightToBuyHousingAct.values(), alternatives.suspensionHousingAct()) == null) {
+                errors.add("Select the section of the Housing Act the suspension of right to buy claim is made "
+                               + "under.");
+            }
+            reason(alternatives.suspensionReason(), "requesting a suspension of right to buy", errors);
+        }
+    }
+
+    private static void reason(String reason, String subject, List<String> errors) {
+        if (StringUtils.isBlank(reason)) {
+            errors.add("Give the reason for %s.".formatted(subject));
+        } else if (reason.length() > ClaimFieldLimits.SHORT_TEXT) {
+            errors.add("The reason for %s must be %d characters or fewer.".formatted(subject,
+                                                                                    ClaimFieldLimits.SHORT_TEXT));
+        }
+    }
+
+    private static void arrears(Arrears arrears, List<String> errors) {
+        if (arrears == null) {
+            return;
+        }
+        if (StringUtils.isNotBlank(arrears.totalDate()) && !isDate(arrears.totalDate())) {
+            errors.add("Enter the date the rent arrears total was worked out as a real date.");
+        }
+        if (StringUtils.isNotBlank(arrears.atNotice()) && !isAmount(arrears.atNotice())) {
+            errors.add("Enter the rent arrears on the date the notice was served as an amount in pounds, for example "
+                           + "1250.50.");
+        }
     }
 
     private Optional<LegislativeCountry> property(PaperClaimReviewRequest request, List<String> errors) {
