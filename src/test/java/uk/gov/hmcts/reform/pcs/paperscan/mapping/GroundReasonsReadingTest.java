@@ -67,4 +67,36 @@ class GroundReasonsReadingTest {
         assertThat(GroundReasonsReading.named("The defendants owe rent.")).isEmpty();
         assertThat(GroundReasonsReading.named(" ")).isEmpty();
     }
+
+    @Test
+    void shouldNameGroundsListedWithASerialCommaOrAnOrAnAmpersandOrARepeatedGround() {
+        assertThat(GroundReasonsReading.named("The claimants rely on grounds 8, 10, and 11 of Schedule 2."))
+            .containsExactly("8", "10", "11");
+        assertThat(GroundReasonsReading.named("The claimant relies on ground 8, ground 10 and ground 11."))
+            .containsExactly("8", "10", "11");
+        assertThat(GroundReasonsReading.named("The claimant is relying on grounds 8 or 10."))
+            .containsExactly("8", "10");
+        assertThat(GroundReasonsReading.named("We rely on grounds 8, 10, or 14A.")).containsExactly("8", "10", "14A");
+        assertThat(GroundReasonsReading.named("We rely on grounds 8 & 10.")).containsExactly("8", "10");
+        assertThat(GroundReasonsReading.named("We rely on grounds 8, and ground 10.")).containsExactly("8", "10");
+        assertThat(GroundReasonsReading.named("The claimant relies on grounds 12, 14A and 17."))
+            .containsExactly("12", "14A", "17");
+    }
+
+    @Test
+    void shouldNameWalesEstateManagementGroundsByLetterInASentence() {
+        assertThat(GroundReasonsReading.named("The landlord relies on grounds A, B and C."))
+            .containsExactly("A", "B", "C");
+        assertThat(GroundReasonsReading.named("The landlord relies on ground A or ground B."))
+            .containsExactly("A", "B");
+    }
+
+    @Test
+    void shouldNameNothingFromAmountsSchedulesAndActsThatAreNotListedAsGrounds() {
+        assertThat(GroundReasonsReading.named("Arrears of £4,075.00 are owed, and 2 months of rent.")).isEmpty();
+        assertThat(GroundReasonsReading.named("Schedule 2 to the Housing Act 1988 applies, and 8 notices.")).isEmpty();
+        assertThat(GroundReasonsReading.named("They rely on grounds 8 and the Housing Act 1988.")).containsExactly("8");
+        assertThat(GroundReasonsReading.named("They rely on grounds 8 and a notice served in 2024."))
+            .containsExactly("8");
+    }
 }

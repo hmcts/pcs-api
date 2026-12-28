@@ -614,6 +614,59 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
+    void shouldValidateAndSaveEveryFreeTextAnswerWithEachLineBreakAsOneNewline() {
+        // Given
+        PaperClaimReviewRequest base = validRequest();
+        String crlf = "a\r\nb\rc".repeat(100);
+        PaperClaimReviewRequest request = base.withParticulars(new PaperClaimReviewRequest.Particulars(
+            List.of(new PaperClaimReviewRequest.GroundReason("GROUND_8", crlf)),
+            new PaperClaimReviewRequest.Information(true, crlf), null, null, null, null, null, null));
+        PaperClaimReviewRequest normalised = base.withParticulars(new PaperClaimReviewRequest.Particulars(
+            List.of(new PaperClaimReviewRequest.GroundReason("GROUND_8", crlf.replace("\r\n", "\n")
+                .replace('\r', '\n'))),
+            new PaperClaimReviewRequest.Information(true, crlf.replace("\r\n", "\n").replace('\r', '\n')),
+            null, null, null, null, null, null));
+        when(validator.validate(normalised)).thenReturn(List.of());
+        when(paperScanService.saveAnswers(SCAN_ID, normalised)).thenReturn(AnswersOutcome.SAVED);
+
+        // When
+        List<String> errors = underTest.saveAnswers(
+            PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).build(), request);
+
+        // Then
+        assertThat(errors).isEmpty();
+        assertThat(normalised.particulars().arrearsRecovery().details()).doesNotContain("\r").hasSize(500);
+        verify(paperScanService).saveAnswers(SCAN_ID, normalised);
+    }
+
+    @Test
+    void shouldLeaveAnswersWithNoLineBreaksUnchangedWhenNormalisingThem() {
+        PaperClaimReviewRequest request = validRequest();
+        assertThat(request.withNormalisedLineBreaks()).isEqualTo(request);
+    }
+
+    @Test
+    void shouldPlaceTheGroundsFieldAtItsPositionWithTheRegionsOfTheReasonsWhenNoTickWasRead() {
+        // Given
+        var region = new uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanRegion(5, List.of(0.1, 0.2, 0.3, 0.4));
+        ExtractedField reasons = new ExtractedField(ScanField.GROUND_REASONS, null, "We rely on ground 8.", 0.95, 5,
+                                                    FieldOutcome.EXTRACTED, List.of(region));
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED)
+            .fields(List.of(extractedText(ScanField.RENT_AMOUNT, "650"), reasons,
+                            extractedText(ScanField.STATEMENT_OF_TRUTH, "Signed"))).build();
+
+        // When
+        PaperClaimReviewStart start = underTest.review(scan);
+
+        // Then
+        assertThat(start.fields()).extracting(PaperClaimReviewStart.Field::key)
+            .containsExactly("RENT_AMOUNT", "POSSESSION_GROUNDS", "STATEMENT_OF_TRUTH", "GROUND_REASONS");
+        assertThat(start.fields().get(1).regions())
+            .containsExactly(new PaperClaimReviewStart.Region(5, List.of(0.1, 0.2, 0.3, 0.4)));
+        assertThat(start.fields().get(1).outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE.name());
+    }
+
+    @Test
     void shouldRefuseToSaveAnswersWhileTheScanIsStillBeingRead() {
         // Given
         PaperClaimReviewRequest request = validRequest();

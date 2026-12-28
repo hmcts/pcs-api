@@ -110,4 +110,19 @@ class PaperGroundsTest {
         assertThat(PaperGrounds.grounds(Family.ASSURED)).filteredOn(PaperGrounds.Ground::rentArrears)
             .noneMatch(ground -> ground.n5Grounds().contains(N5Ground.RENT_ARREARS));
     }
+
+    @Test
+    void shouldSaveTheSameReasonOfASharedRowOnlyOnce() {
+        assertThat(PaperGrounds.entities(Family.SECURE_OR_FLEXIBLE,
+                                         List.of("SECURE_RENT_ARREARS", "SECURE_BREACH_OF_TENANCY"), null,
+                                         java.util.Map.of("SECURE_RENT_ARREARS", "Rent is owed.",
+                                                          "SECURE_BREACH_OF_TENANCY", "Rent is owed.")))
+            .singleElement().satisfies(row -> assertThat(row.getReason()).isEqualTo("Rent is owed."));
+        assertThat(PaperGrounds.entities(Family.SECURE_OR_FLEXIBLE,
+                                         List.of("SECURE_RENT_ARREARS", "SECURE_BREACH_OF_TENANCY"), null,
+                                         java.util.Map.of("SECURE_RENT_ARREARS", "Rent is owed.",
+                                                          "SECURE_BREACH_OF_TENANCY", "A pet was kept.")))
+            .singleElement()
+            .satisfies(row -> assertThat(row.getReason()).isEqualTo("Rent is owed.\n\nA pet was kept."));
+    }
 }

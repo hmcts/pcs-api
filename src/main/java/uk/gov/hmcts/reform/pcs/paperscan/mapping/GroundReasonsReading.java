@@ -23,10 +23,12 @@ public final class GroundReasonsReading {
     private static final Pattern NUMBERED_GROUND = Pattern.compile(
         "(?is)^\\s*grounds?\\s+(\\d{1,2}[A-Za-z]{0,3}|[A-I])\\s*[:.\\-–—)]\\s*(.*)$");
 
-    private static final String NUMBER = "\\d{1,2}[A-Za-z]{0,3}";
+    private static final String NUMBER = "(?:\\d{1,2}[A-Za-z]{0,3}|(?-i:[A-I]))\\b";
+    private static final String SEPARATOR = "(?:\\s*,\\s*(?:and|or)\\b|\\s*,|\\s+and\\b|\\s+or\\b|\\s*&)"
+        + "\\s*(?:grounds?\\b\\s*)?";
     private static final Pattern RELY_ON = Pattern.compile(
-        "(?i)\\brel(?:y|ies)\\s+(?:up)?on\\s+grounds?\\s+(" + NUMBER + "(?:\\s*(?:,|and|&)\\s*" + NUMBER + ")*)");
-    private static final Pattern LIST_SEPARATOR = Pattern.compile("(?i)\\s*(?:,|\\band\\b|&)\\s*");
+        "(?i)\\b(?:rel(?:y|ies|ying)\\s+(?:up)?on)\\s+grounds?\\s+(" + NUMBER + "(?:" + SEPARATOR + NUMBER + ")*)");
+    private static final Pattern LIST_SEPARATOR = Pattern.compile("(?i)" + SEPARATOR);
 
     /**
      * A reason and the number of the ground it is for, as written, or a null number for writing that is not for

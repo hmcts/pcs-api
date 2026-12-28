@@ -164,14 +164,28 @@ public class PaperClaimReviewService {
                                                      field.regions(), field.answers()))
             .orElseGet(() -> new Field(ScanField.POSSESSION_GROUNDS.name(),
                                        ScanField.POSSESSION_GROUNDS.getDisplayName(), null, null, null,
-                                       FieldOutcome.LOW_CONFIDENCE.name(), List.of(),
+                                       FieldOutcome.LOW_CONFIDENCE.name(), reasonsRegions(fields),
                                        ANSWERS.get(ScanField.POSSESSION_GROUNDS)));
         if (read.isPresent()) {
             fields.set(fields.indexOf(read.get()), checking);
         } else {
-            fields.add(checking);
+            fields.add(insertionIndex(fields), checking);
         }
         return fields;
+    }
+
+    private static List<Region> reasonsRegions(List<Field> fields) {
+        return fields.stream().filter(field -> field.key().equals(ScanField.GROUND_REASONS.name()))
+            .findFirst().map(Field::regions).orElse(List.of());
+    }
+
+    private static int insertionIndex(List<Field> fields) {
+        for (int i = 0; i < fields.size(); i++) {
+            if (ScanField.valueOf(fields.get(i).key()).ordinal() > ScanField.POSSESSION_GROUNDS.ordinal()) {
+                return i;
+            }
+        }
+        return fields.size();
     }
 
     /**
@@ -208,11 +222,12 @@ public class PaperClaimReviewService {
         if (PaperClaimScanReader.refusal(scan).isPresent()) {
             return List.of(PaperClaimScanReader.REFUSAL_MESSAGE);
         }
-        List<String> errors = validator.validate(request);
+        PaperClaimReviewRequest answers = request == null ? null : request.withNormalisedLineBreaks();
+        List<String> errors = validator.validate(answers);
         if (!errors.isEmpty()) {
             return errors;
         }
-        return switch (paperScanService.saveAnswers(scan.id(), request)) {
+        return switch (paperScanService.saveAnswers(scan.id(), answers)) {
             case SAVED -> List.of();
             case ALREADY_CREATED -> throw new PaperScanConflictException(ALREADY_CREATED);
             case STILL_BEING_READ -> throw new PaperScanConflictException(STILL_BEING_READ);
@@ -236,7 +251,7 @@ public class PaperClaimReviewService {
         }
         PaperScanSnapshot scan = locked.get();
         if (scan.answers() != null) {
-            scan = scan.withAnswers(PaperGroundReasons.keyed(scan.answers()));
+            scan = scan.withAnswers(PaperGroundReasons.keyed(scan.answers().withNormalisedLineBreaks()));
         }
         if (scan.status() == PaperScanStatus.CASE_CREATED) {
             return List.of(ALREADY_CREATED);

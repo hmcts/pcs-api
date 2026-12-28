@@ -7,7 +7,9 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperClaimReviewRequest.GroundRe
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,7 +47,7 @@ public final class PaperGroundReasons {
      * Line breaks as one character, which is how the online claim counts them.
      */
     static String normalised(String text) {
-        return text == null ? null : text.replace("\r\n", "\n");
+        return text == null ? null : text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     static int length(String text) {
@@ -94,7 +96,8 @@ public final class PaperGroundReasons {
             }
         }
         Map<String, String> joined = new LinkedHashMap<>();
-        byGround.forEach((ground, texts) -> joined.put(ground, normalised(String.join("\n\n", texts))));
+        byGround.forEach((ground, texts) -> joined.put(
+            ground, normalised(String.join("\n\n", new LinkedHashSet<>(texts)))));
         return new Resolution(joined, leftover);
     }
 
@@ -141,32 +144,46 @@ public final class PaperGroundReasons {
             : PaperGrounds.preselected(family, ticked, named);
         List<PaperGrounds.Ground> chosen = values.stream().distinct()
             .flatMap(value -> PaperGrounds.chosen(family, List.of(value)).stream()).toList();
-        List<GroundReason> written = written(particulars.groundReasons());
-        List<GroundReason> keyed = new ArrayList<>();
+        List<GroundReason> all = written(particulars.groundReasons());
+        List<GroundReason> written = all.stream().filter(reason -> !keyedByOffered(family, reason)).toList();
+        Map<String, Integer> position = new LinkedHashMap<>();
+        Map<String, String> byValue = new LinkedHashMap<>();
+        for (GroundReason reason : all) {
+            if (keyedByOffered(family, reason)) {
+                String value = reason.ground().strip();
+                position.putIfAbsent(value, all.indexOf(reason));
+                byValue.merge(value, reason.reason().strip(), PaperGroundReasons::joined);
+            }
+        }
         List<GroundReason> unmatched = new ArrayList<>(written);
-        Map<GroundReason, Integer> position = new LinkedHashMap<>();
+        Set<String> givenRows = new HashSet<>();
         for (PaperGrounds.Ground ground : chosen) {
             Optional<String> number = number(ground);
             List<GroundReason> forGround = number.isEmpty() ? List.of() : written.stream()
                 .filter(reason -> number.get().equalsIgnoreCase(StringUtils.trimToEmpty(reason.ground())))
                 .toList();
             if (!forGround.isEmpty()) {
-                GroundReason forThisGround = new GroundReason(ground.value(), join(forGround));
-                keyed.add(forThisGround);
-                position.put(forThisGround, written.indexOf(forGround.getFirst()));
                 unmatched.removeAll(forGround);
+                if (givenRows.add(number.get() + "/" + ground.category() + ground.code())) {
+                    position.putIfAbsent(ground.value(), all.indexOf(forGround.getFirst()));
+                    byValue.merge(ground.value(), join(forGround), PaperGroundReasons::joined);
+                }
             }
         }
-        keyed.sort(Comparator.comparing(position::get));
         List<String> unassigned = new ArrayList<>(existing(particulars.unassignedReasons()));
-        if (keyed.isEmpty() && !chosen.isEmpty()) {
-            keyed.add(new GroundReason(chosen.getFirst().value(), join(written)));
+        if (byValue.isEmpty() && !chosen.isEmpty() && !unmatched.isEmpty()) {
+            String first = chosen.getFirst().value();
+            position.put(first, 0);
+            byValue.put(first, join(written));
             unmatched.clear();
         }
         for (GroundReason reason : unmatched) {
             String number = StringUtils.trimToNull(reason.ground());
             unassigned.add((number == null ? "" : "Ground %s: ".formatted(number)) + reason.reason().strip());
         }
+        List<GroundReason> keyed = byValue.entrySet().stream()
+            .sorted(Map.Entry.comparingByKey(Comparator.comparing(position::get)))
+            .map(entry -> new GroundReason(entry.getKey(), entry.getValue())).toList();
         return answers.withParticulars(particulars.withGroundReasons(keyed).withUnassignedReasons(unassigned));
     }
 
@@ -178,11 +195,17 @@ public final class PaperGroundReasons {
      * Whether any reason is written for a number, or for no ground at all, and not keyed by the value of a ground.
      */
     private static boolean writtenForNumbers(PaperGrounds.Family family, List<GroundReason> reasons) {
-        return written(reasons).stream().anyMatch(reason -> {
-            String ground = StringUtils.trimToNull(reason.ground());
-            return ground == null
-                || PaperGrounds.grounds(family).stream().noneMatch(offered -> offered.value().equals(ground));
-        });
+        return written(reasons).stream().anyMatch(reason -> !keyedByOffered(family, reason));
+    }
+
+    private static boolean keyedByOffered(PaperGrounds.Family family, GroundReason reason) {
+        String ground = StringUtils.trimToNull(reason.ground());
+        return ground != null
+            && PaperGrounds.grounds(family).stream().anyMatch(offered -> offered.value().equals(ground));
+    }
+
+    private static String joined(String first, String second) {
+        return first.equals(second) ? first : first + "\n\n" + second;
     }
 
     /**
@@ -195,6 +218,7 @@ public final class PaperGroundReasons {
     }
 
     private static String join(List<GroundReason> reasons) {
-        return reasons.stream().map(reason -> reason.reason().strip()).collect(Collectors.joining("\n\n"));
+        return reasons.stream().map(reason -> reason.reason().strip()).distinct()
+            .collect(Collectors.joining("\n\n"));
     }
 }

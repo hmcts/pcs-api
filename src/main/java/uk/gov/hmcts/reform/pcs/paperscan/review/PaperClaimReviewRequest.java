@@ -1,6 +1,11 @@
 package uk.gov.hmcts.reform.pcs.paperscan.review;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 
 import java.util.List;
@@ -57,6 +62,42 @@ public record PaperClaimReviewRequest(
         this(propertyAddress, legislativeCountry, claimant, additionalClaimants, claimantType, defendants, tenancy,
              rent, dailyRate, arrearsTotal, grounds, otherGroundDescription, fees, statementOfTruth, null, null,
              null);
+    }
+
+    private static final ObjectMapper LINE_BREAKS = new ObjectMapper();
+
+    /**
+     * The request with every line break in its free text as one newline character, which is how the online claim
+     * counts them, so what is validated is what is saved.
+     */
+    public PaperClaimReviewRequest withNormalisedLineBreaks() {
+        JsonNode tree = LINE_BREAKS.valueToTree(this);
+        normaliseLineBreaks(tree);
+        try {
+            return LINE_BREAKS.treeToValue(tree, PaperClaimReviewRequest.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("The answers could not be read back", e);
+        }
+    }
+
+    private static void normaliseLineBreaks(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            object.properties().forEach(entry -> {
+                if (entry.getValue().isTextual()) {
+                    object.put(entry.getKey(), PaperGroundReasons.normalised(entry.getValue().textValue()));
+                } else {
+                    normaliseLineBreaks(entry.getValue());
+                }
+            });
+        } else if (node instanceof ArrayNode array) {
+            for (int i = 0; i < array.size(); i++) {
+                if (array.get(i).isTextual()) {
+                    array.set(i, PaperGroundReasons.normalised(array.get(i).textValue()));
+                } else {
+                    normaliseLineBreaks(array.get(i));
+                }
+            }
+        }
     }
 
     /**

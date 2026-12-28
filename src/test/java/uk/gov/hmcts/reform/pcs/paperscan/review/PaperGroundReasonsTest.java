@@ -216,4 +216,69 @@ class PaperGroundReasonsTest {
             base.fees(), base.statementOfTruth(), null, null,
             new Particulars(List.of(reasons), null, null, null, null, null, null, null));
     }
+
+    @Test
+    void shouldGiveASharedNumbersReasonOnlyToTheFirstChosenGroundOfEachSharedRow() {
+        // Given
+        PaperClaimReviewRequest base = withReasons(List.of("SECURE_RENT_ARREARS", "SECURE_BREACH_OF_TENANCY"),
+                                                   new GroundReason("1", "Rent is owed and a pet was kept."));
+        PaperClaimReviewRequest answers = new PaperClaimReviewRequest(
+            base.propertyAddress(), base.legislativeCountry(), base.claimant(), null, base.claimantType(),
+            base.defendants(), new PaperClaimReviewRequest.Tenancy("SECURE_TENANCY", null, null, null, "2019-03-01"),
+            base.rent(), base.dailyRate(), base.arrearsTotal(), base.grounds(), null, base.fees(),
+            base.statementOfTruth(), null, null, base.particulars());
+        assertThat(PaperGroundReasons.family(answers)).contains(PaperGrounds.Family.SECURE_OR_FLEXIBLE);
+
+        // When
+        Particulars particulars = PaperGroundReasons.keyed(answers).particulars();
+        // Then
+        assertThat(particulars.groundReasons()).containsExactly(
+            new GroundReason("SECURE_RENT_ARREARS", "Rent is owed and a pet was kept."));
+        assertThat(PaperGroundReasons.resolve(PaperGroundReasons.keyed(answers)).byGround())
+            .containsOnly(Map.entry("SECURE_RENT_ARREARS", "Rent is owed and a pet was kept."));
+    }
+
+    @Test
+    void shouldJoinTheSameTextOfOneGroundOnlyOnce() {
+        // When
+        Resolution resolution = PaperGroundReasons.resolve(FAMILY, List.of("GROUND_8"), List.of(
+            new GroundReason("GROUND_8", "Arrears."), new GroundReason("GROUND_8", "Arrears."),
+            new GroundReason("GROUND_8", "More arrears.")), null);
+
+        // Then
+        assertThat(resolution.byGround()).containsOnly(Map.entry("GROUND_8", "Arrears.\n\nMore arrears."));
+    }
+
+    @Test
+    void shouldKeepTheGroundsAlreadyKeyedByValueAndConvertOnlyTheOthersInAMixedList() {
+        // Given
+        PaperClaimReviewRequest answers = withReasons(List.of("GROUND_8", "GROUND_10", "GROUND_11"),
+            new GroundReason("GROUND_8", "Arrears."), new GroundReason("10", "Rent unpaid."),
+            new GroundReason(null, "The claimants rely on grounds 8, 10 and 14."),
+            new GroundReason("14", "Noise."));
+
+        // When
+        Particulars particulars = PaperGroundReasons.keyed(answers).particulars();
+
+        // Then
+        assertThat(particulars.groundReasons()).containsExactly(
+            new GroundReason("GROUND_8", "Arrears."), new GroundReason("GROUND_10", "Rent unpaid."));
+        assertThat(particulars.unassignedReasons()).containsExactly(
+            "The claimants rely on grounds 8, 10 and 14.", "Ground 14: Noise.");
+    }
+
+    @Test
+    void shouldNotPutTheFirstChosenGroundsFallbackOverAReasonAlreadyKeyedByValue() {
+        // Given
+        PaperClaimReviewRequest answers = withReasons(List.of("GROUND_11", "GROUND_8"),
+            new GroundReason("GROUND_8", "Arrears."), new GroundReason("14", "Noise."));
+
+        // When
+        Particulars particulars = PaperGroundReasons.keyed(answers).particulars();
+
+        // Then
+        assertThat(particulars.groundReasons()).containsExactly(new GroundReason("GROUND_8", "Arrears."));
+        assertThat(particulars.unassignedReasons()).containsExactly("Ground 14: Noise.");
+    }
+
 }

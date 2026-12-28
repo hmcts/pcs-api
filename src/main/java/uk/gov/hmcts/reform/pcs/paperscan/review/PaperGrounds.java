@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -218,11 +219,16 @@ public final class PaperGrounds {
     public static List<ClaimGroundEntity> entities(Family family, Collection<String> values, String description,
                                                    Map<String, String> reasons) {
         Map<String, ClaimGroundEntity> rows = new LinkedHashMap<>();
+        Map<String, Set<String>> texts = new HashMap<>();
         boolean estateManagement = false;
         for (Ground ground : chosen(family, values)) {
-            ClaimGroundEntity row = rows.get(ground.category() + ground.code());
+            String rowKey = ground.category() + ground.code();
+            ClaimGroundEntity row = rows.get(rowKey);
             if (row == null) {
-                rows.put(ground.category() + ground.code(), ClaimGroundEntity.builder()
+                if (reasons.get(ground.value()) != null) {
+                    texts.computeIfAbsent(rowKey, key -> new LinkedHashSet<>()).add(reasons.get(ground.value()));
+                }
+                rows.put(rowKey, ClaimGroundEntity.builder()
                     .category(ground.category())
                     .code(ground.code())
                     .reason(reasons.get(ground.value()))
@@ -234,7 +240,7 @@ public final class PaperGrounds {
                     row.setIsRentArrears(true);
                 }
                 String reason = reasons.get(ground.value());
-                if (reason != null) {
+                if (reason != null && texts.computeIfAbsent(rowKey, key -> new LinkedHashSet<>()).add(reason)) {
                     row.setReason(row.getReason() == null ? reason : row.getReason() + "\n\n" + reason);
                 }
             }
