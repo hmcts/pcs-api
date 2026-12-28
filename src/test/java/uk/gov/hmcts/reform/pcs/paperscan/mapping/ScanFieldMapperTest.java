@@ -655,6 +655,55 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldReadNoExplanationOfTheOtherReasonWhenOnlyThePrintedNextOptionFollowsTheBox() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form"), printedPaymentMethods()),
+            pair("Other - please explain why", ":selected:", 0.99, 6, 4.3008),
+            pair("A debit or credit card payment", ":unselected:", 0.99, 6, 5.2374));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Other reason");
+    }
+
+    @Test
+    void shouldReadOnlyTheHandwrittenExplanationBetweenTheOtherBoxAndTheNextOption() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form"),
+                    paragraph(null, "Account being opened this week", 6, 4.62),
+                    printedPaymentMethods()),
+            pair("Other - please explain why", ":selected:", 0.99, 6, 4.3008),
+            pair("A debit or credit card payment", ":unselected:", 0.99, 6, 5.2374));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Other reason: Account being opened this week");
+    }
+
+    @Test
+    void shouldNeverReadPrintedOptionTextAsTheExplanationOfTheOtherReason() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form"),
+                    paragraph(null, "A debit or credit card payment I will pay over the phone", 6, 4.7),
+                    paragraph(null, "Account being opened", 6, 4.9)),
+            pair("Other - please explain why", ":selected:", 0.99, 6, 4.3008),
+            pair("A debit or credit card payment", ":unselected:", 0.99, 6, 5.2374));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Other reason: Account being opened");
+    }
+
+    @Test
     void shouldReadHelpWithFeesBeingAppliedForWithForm160() {
         // Given
         AnalyzeResult result = placed(
@@ -830,6 +879,11 @@ class ScanFieldMapperTest {
             .mapToObj(number -> new Page(number, 8.2639, 11.6806, "inch", List.of()))
             .toList();
         return new AnalyzeResult("prebuilt-layout", List.of(pairs), pages, paragraphs);
+    }
+
+    private static Paragraph printedPaymentMethods() {
+        return paragraph(null, ":unselected: A debit or credit card payment :unselected: I will pay over the phone, "
+            + "please call me on this number", 6, 5.2131);
     }
 
     private static Paragraph footer(int page, String content) {

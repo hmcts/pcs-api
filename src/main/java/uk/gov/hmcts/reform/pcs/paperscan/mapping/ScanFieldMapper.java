@@ -280,21 +280,35 @@ public class ScanFieldMapper {
         double stop = items(layout, form)
             .filter(item -> item.page() == box.page() && isSelectionMark(item.value()) && !item.equals(box)
                 && item.top() > box.top() + EXPLANATION_LINE)
-            .mapToDouble(Item::top)
+            .mapToDouble(item -> item.top() - EXPLANATION_LINE)
             .min().orElse(Double.MAX_VALUE);
         Set<String> printed = items(layout, form)
             .filter(item -> item.page() == box.page())
             .map(item -> normalise(item.label()))
+            .collect(Collectors.toSet());
+        Set<String> optionLabels = items(layout, form)
+            .filter(item -> item.page() == box.page() && isSelectionMark(item.value()))
+            .map(item -> normalise(item.label()))
+            .filter(StringUtils::isNotBlank)
             .collect(Collectors.toSet());
         return layout.lines().stream()
             .filter(line -> line.page() == box.page() && line.form() == form
                 && line.top() >= box.top() - EXPLANATION_LINE && line.top() < stop)
             .filter(line -> !isSelectionMark(line.value()) && StringUtils.isNotBlank(line.value())
                 && labelScore(line.label(), N5FeeReason.OTHER.getLabels()) < MATCH_THRESHOLD
-                && !printed.contains(normalise(line.label())))
+                && !printed.contains(normalise(line.label()))
+                && !hasPrintedOption(line.value(), optionLabels))
             .map(line -> new Item(line.page(), line.top(), line.left(), line.form(), null,
                                   new KeyValuePair(line.pair().key(), line.pair().value(), box.pair().confidence())))
             .toList();
+    }
+
+    private static boolean hasPrintedOption(String text, Set<String> optionLabels) {
+        if (text.contains(ScanValueParser.SELECTED) || text.contains(ScanValueParser.UNSELECTED)) {
+            return true;
+        }
+        String normalised = normalise(text);
+        return optionLabels.stream().anyMatch(normalised::contains);
     }
 
     private Optional<Found> readFeeMethod(Source source, FormLayout layout) {
