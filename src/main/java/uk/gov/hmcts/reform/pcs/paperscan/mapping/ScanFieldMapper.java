@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Page;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FormLayout.Item;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Box;
@@ -48,6 +49,7 @@ public class ScanFieldMapper {
 
     static final double MATCH_THRESHOLD = 0.7;
     private static final double REGION_PRECISION = 10000.0;
+    private static final double EXPLANATION_LINE = 0.04;
     private static final double GENERIC_ALIAS_SCORE = 0.9;
     private static final double FUZZY_MIN_SIMILARITY = 0.8;
     private static final int PARTY_BLOCKS = 3;
@@ -253,9 +255,46 @@ public class ScanFieldMapper {
             detail = reference.map(item -> CitizenClaimHelpWithFees.canonicalReference(
                 firstMatch(HWF_REFERENCE, Objects.toString(item.value(), "") + " " + item.label()))).orElse(null);
             reference.ifPresent(used::add);
+        } else if (reason == N5FeeReason.OTHER) {
+            List<Item> explanation = otherExplanation(layout, source.form(), box);
+            detail = explanation.isEmpty() ? null : clean(explanation.stream()
+                .map(Item::value).collect(Collectors.joining(" ")));
+            used.addAll(explanation);
         }
         return Optional.of(new Found(clean(box.label()), reason.text(detail), minConfidence(used), box.page(),
                                      ticked.size() > 1, used));
+    }
+
+    /**
+     * What the claimant wrote to explain why payment is not included: the value of a pair read for the "Other"
+     * label, else the text printed after the box on its page, beside it or below it, up to the next option.
+     */
+    private static List<Item> otherExplanation(FormLayout layout, Form form, Item box) {
+        List<Item> labelled = items(layout, form)
+            .filter(item -> item.page() == box.page() && item.value() != null && !isSelectionMark(item.value())
+                && labelScore(item.label(), N5FeeReason.OTHER.getLabels()) >= MATCH_THRESHOLD)
+            .toList();
+        if (!labelled.isEmpty()) {
+            return List.of(labelled.getFirst());
+        }
+        double stop = items(layout, form)
+            .filter(item -> item.page() == box.page() && isSelectionMark(item.value()) && !item.equals(box)
+                && item.top() > box.top() + EXPLANATION_LINE)
+            .mapToDouble(Item::top)
+            .min().orElse(Double.MAX_VALUE);
+        Set<String> printed = items(layout, form)
+            .filter(item -> item.page() == box.page())
+            .map(item -> normalise(item.label()))
+            .collect(Collectors.toSet());
+        return layout.lines().stream()
+            .filter(line -> line.page() == box.page() && line.form() == form
+                && line.top() >= box.top() - EXPLANATION_LINE && line.top() < stop)
+            .filter(line -> !isSelectionMark(line.value()) && StringUtils.isNotBlank(line.value())
+                && labelScore(line.label(), N5FeeReason.OTHER.getLabels()) < MATCH_THRESHOLD
+                && !printed.contains(normalise(line.label())))
+            .map(line -> new Item(line.page(), line.top(), line.left(), line.form(), null,
+                                  new KeyValuePair(line.pair().key(), line.pair().value(), box.pair().confidence())))
+            .toList();
     }
 
     private Optional<Found> readFeeMethod(Source source, FormLayout layout) {

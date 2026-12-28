@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.mapping;
 import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Paragraph;
 
@@ -48,10 +49,12 @@ final class FormLayout {
     }
 
     private final List<Item> items;
+    private final List<Item> lines;
     private final Map<Integer, Form> formByPage;
 
-    private FormLayout(List<Item> items, Map<Integer, Form> formByPage) {
+    private FormLayout(List<Item> items, List<Item> lines, Map<Integer, Form> formByPage) {
         this.items = items;
+        this.lines = lines;
         this.formByPage = formByPage;
     }
 
@@ -63,9 +66,16 @@ final class FormLayout {
         return items;
     }
 
+    /**
+     * The paragraphs of the scan in reading order, each as an item whose label and value are its text.
+     */
+    List<Item> lines() {
+        return lines;
+    }
+
     static FormLayout of(AnalyzeResult result) {
         if (result == null) {
-            return new FormLayout(List.of(), Map.of());
+            return new FormLayout(List.of(), List.of(), Map.of());
         }
         List<Paragraph> paragraphs = result.paragraphs() == null ? List.of() : result.paragraphs();
         List<KeyValuePair> pairs = result.keyValuePairs() == null ? List.of() : result.keyValuePairs();
@@ -82,7 +92,8 @@ final class FormLayout {
                 entries.add(Entry.of(pair, formByPage));
             }
         }
-        return new FormLayout(placeInSections(inReadingOrder(entries)), formByPage);
+        List<Entry> ordered = inReadingOrder(entries);
+        return new FormLayout(placeInSections(ordered), linesOf(ordered), formByPage);
     }
 
     /**
@@ -131,6 +142,17 @@ final class FormLayout {
             }
         }
         return items;
+    }
+
+    private static List<Item> linesOf(List<Entry> entries) {
+        return entries.stream()
+            .filter(entry -> entry.pair() == null)
+            .map(entry -> {
+                Element text = new Element(entry.paragraph().content(), entry.paragraph().boundingRegions());
+                return new Item(entry.page(), entry.top(), entry.left(), entry.form(), null,
+                                new KeyValuePair(text, text, null));
+            })
+            .toList();
     }
 
     private static Optional<String> marker(Entry entry) {

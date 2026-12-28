@@ -266,6 +266,30 @@ class PaperClaimReviewServiceTest {
     }
 
     @Test
+    void shouldFillOnlyTheMissingFeesOrStatementOfTruthOfSavedAnswersFromWhatWasRead() {
+        // Given
+        PaperClaimReviewRequest.StatementOfTruth savedStatement = new PaperClaimReviewRequest.StatementOfTruth(
+            "CLAIMANT", "BELIEVE_TRUE", "Saved Signer", "Landlord", null, "2026-02-01");
+        PaperClaimReviewRequest saved = validRequest().withFeesAndStatementOfTruth(null, savedStatement);
+        PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.ANSWERS_SAVED).fields(List.of(
+            new ExtractedField(ScanField.FEE_NOT_INCLUDED, "label", "Other reason: Account being opened", 0.9, 6,
+                               FieldOutcome.EXTRACTED),
+            new ExtractedField(ScanField.STATEMENT_OF_TRUTH, "label",
+                "Statement: I believe the facts are true\nSigned by: Litigation friend\nFull name: Joan Raman", 0.9,
+                7, FieldOutcome.EXTRACTED))).answers(saved).build();
+
+        // When
+        PaperClaimReviewRequest answers = underTest.review(scan).answers();
+
+        // Then
+        assertThat(answers.fees()).isEqualTo(new PaperClaimReviewRequest.Fees(
+            "OTHER", null, "Account being opened", null, null, null));
+        assertThat(answers.statementOfTruth()).isSameAs(savedStatement);
+        assertThat(answers.claimant()).isEqualTo(saved.claimant());
+        assertThat(answers.defendants()).isEqualTo(saved.defendants());
+    }
+
+    @Test
     void shouldNotPrefillFromAFeeOrStatementThatWasNotUnderstood() {
         // Given
         PaperScanSnapshot scan = PaperScanFixtures.snapshot(PaperScanStatus.EXTRACTED).fields(List.of(

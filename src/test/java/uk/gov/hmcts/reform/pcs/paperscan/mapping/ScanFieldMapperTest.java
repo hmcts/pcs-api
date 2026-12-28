@@ -597,6 +597,64 @@ class ScanFieldMapperTest {
     }
 
     @Test
+    void shouldReadTheExplanationOfTheOtherReasonFromAPairWithThatLabel() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form")),
+            pair("Other - please explain why", ":selected:", 0.99, 6, 3.5),
+            pair("Other - please explain why", "Account being opened", 0.91, 6, 3.7),
+            pair("A debit or credit card payment", ":unselected:", 0.99, 6, 5.0));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Other reason: Account being opened");
+        assertThat(reason.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(reason.confidence()).isEqualTo(0.91);
+        assertThat(reason.regions()).hasSize(2);
+        assertThat(N5FeeReason.read(reason.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.reason()).isEqualTo(N5FeeReason.OTHER);
+            assertThat(reading.detail()).isEqualTo("Account being opened");
+        });
+    }
+
+    @Test
+    void shouldReadTheExplanationOfTheOtherReasonFromTheParagraphsAfterTheBox() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form"),
+                    paragraph(null, "Account being", 6, 3.8),
+                    paragraph(null, "opened this week", 6, 4.1),
+                    paragraph(null, "Which method of payment", 6, 5.2)),
+            pair("Other - please explain why", ":selected:", 0.99, 6, 3.5),
+            pair("A debit or credit card payment", ":unselected:", 0.99, 6, 5.0));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Other reason: Account being opened this week");
+        assertThat(reason.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+        assertThat(reason.regions()).hasSize(3);
+    }
+
+    @Test
+    void shouldReadNoExplanationOfTheOtherReasonWhenNothingIsWrittenAfterTheBox() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(6, "N5 ENGLAND Claim form"), paragraph(null, "Which method of payment", 6, 5.2)),
+            pair("Other - please explain why", ":selected:", 0.99, 6, 3.5),
+            pair("A debit or credit card payment", ":unselected:", 0.99, 6, 5.0));
+
+        // When
+        ExtractedField reason = field(underTest.map(result), ScanField.FEE_NOT_INCLUDED);
+
+        // Then
+        assertThat(reason.text()).isEqualTo("Other reason");
+    }
+
+    @Test
     void shouldReadHelpWithFeesBeingAppliedForWithForm160() {
         // Given
         AnalyzeResult result = placed(

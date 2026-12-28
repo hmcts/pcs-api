@@ -73,6 +73,7 @@ public class PaperClaimReviewService {
 
     /**
      * What the review of the scan starts with: the saved answers if there are any, else the ones the scan pre-filled.
+     * Answers saved before the fees or the statement of truth were asked for have the one that is missing pre-filled.
      *
      * @throws PaperScanConflictException while the scan is being read, or once a case has been made from it
      */
@@ -94,6 +95,11 @@ public class PaperClaimReviewService {
             answers = claimantsRead(answersMapper.answers(prefilled), scan)
                 .withFeesAndStatementOfTruth(PaperClaimScanReader.fees(scan),
                                              PaperClaimScanReader.statementOfTruth(scan));
+        } else if (answers.fees() == null || answers.statementOfTruth() == null) {
+            answers = answers.withFeesAndStatementOfTruth(
+                answers.fees() == null ? PaperClaimScanReader.fees(scan) : answers.fees(),
+                answers.statementOfTruth() == null ? PaperClaimScanReader.statementOfTruth(scan)
+                    : answers.statementOfTruth());
         }
 
         return new PaperClaimReviewStart(
