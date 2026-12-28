@@ -342,31 +342,31 @@
   resolved "https://registry.yarnpkg.com/@kwsites/promise-deferred/-/promise-deferred-1.1.1.tgz#8ace5259254426ccef57f3175bc64ed7095ed919"
   integrity sha512-GaHYm+c0O9MjZRu0ongGBRbinu8gVAMd2UZjji6jVmqKtZluZnptXGWhz1E8j8D2HJ3f/yMxKAUC0b+57wncIw==
 
-"@launchdarkly/eventsource@0.2.7":
-  version "0.2.7"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/eventsource/-/eventsource-0.2.7.tgz#f689a65b074f292745702ad04aa4733f61c834f7"
-  integrity sha512-kZei8ttGbDk4mPJPNx4nZmxFi2ggtnXpqdCFk9r/C4G2qdYnSafcu68wGQZXVTCEdS8Hc3SUSVtWtoLbMc3n6Q==
+"@launchdarkly/eventsource@0.2.8":
+  version "0.2.8"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/eventsource/-/eventsource-0.2.8.tgz#9a3c46e868137424fe02ebbcb428a04c9c307809"
+  integrity sha512-NHbkOV1uO2y6ipUpd1kpUGDg3RoEIVwJXGP+schAx8yp78iIlZVScG8wKLHZomgw+SmqTPxMYBv89zKg0WXhvA==
 
-"@launchdarkly/js-sdk-common@2.33.0":
-  version "2.33.0"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/js-sdk-common/-/js-sdk-common-2.33.0.tgz#4649ff1095a842b66178123295af5d2a6bea5d1a"
-  integrity sha512-ov4m9nr3ITcuznvk3+arirV87jMWWPHy+6FfLKgY2ZGJ49o9JgR916wBjcxuAgu7lSCWWrUbGf2cuInkocSumA==
+"@launchdarkly/js-sdk-common@2.34.0":
+  version "2.34.0"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/js-sdk-common/-/js-sdk-common-2.34.0.tgz#a98b179a66ec1b73711f277c1c4c0554cd8509da"
+  integrity sha512-Up2h8ctiu9vMAR4xaoAr7S+xVaIT6vjIMiTg2424XCdwliTT6k08Swq1N3y6ttZG3NZ0gW2LDKsznN2Za3vB0g==
 
-"@launchdarkly/js-server-sdk-common@2.27.1":
-  version "2.27.1"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/js-server-sdk-common/-/js-server-sdk-common-2.27.1.tgz#13d6dfbb2244fe1fcad9c7816634af63678c8b45"
-  integrity sha512-ocf6H6qZ945naxpMvCailWCpbS9OwMfpt2zHcrfEZRjGnPnBC+Ju+r/7nPzSLjB7rwzAg2HfB6budErWkltH9A==
+"@launchdarkly/js-server-sdk-common@2.28.1":
+  version "2.28.1"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/js-server-sdk-common/-/js-server-sdk-common-2.28.1.tgz#66b3ad19ed6fd9e514fcfedeea0f17004dc1a2c1"
+  integrity sha512-PLFLGIYPiGG3RD6rhrC/ljuxGgxG4mjLCk5NnhHieZs0SlBRf1QtN54pfBtLSG2Nb/NhpO++yaOmlLgelCyw/Q==
   dependencies:
-    "@launchdarkly/js-sdk-common" "2.33.0"
-    semver "7.5.4"
+    "@launchdarkly/js-sdk-common" "2.34.0"
+    semver "^7.8.6"
 
 "@launchdarkly/node-server-sdk@^9.17.1":
-  version "9.17.3"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/node-server-sdk/-/node-server-sdk-9.17.3.tgz#53fe7f6728fb2f13b9f1469f2fabc07b41b337a0"
-  integrity sha512-JJZaoauSUDc2yqMwZw9QnhIVDjRLnqGatyUXSwP6LWG/DMMOZu30R/lnU2RmdKHFUn7Z6YDkDgCgxhsnUOzGTg==
+  version "9.18.1"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/node-server-sdk/-/node-server-sdk-9.18.1.tgz#d833790e938ad2e6e903fffe6ff9c498fe2d3433"
+  integrity sha512-cmJ67JputOIrUizxq+mKmqmsJlHXumNyGnpwUYH9NdGKbrL5pvSGpdpiC3fjN7t0JC/no2W6IE1N1RBKA8Iu/Q==
   dependencies:
-    "@launchdarkly/eventsource" "0.2.7"
-    "@launchdarkly/js-server-sdk-common" "2.27.1"
+    "@launchdarkly/eventsource" "0.2.8"
+    "@launchdarkly/js-server-sdk-common" "2.28.1"
     https-proxy-agent "^7.0.6"
 
 "@opentelemetry/api-logs@0.220.0":
@@ -1649,13 +1649,6 @@ lookup-closest-locale@6.2.0:
   resolved "https://registry.yarnpkg.com/lookup-closest-locale/-/lookup-closest-locale-6.2.0.tgz#57f665e604fd26f77142d48152015402b607bcf3"
   integrity sha512-/c2kL+Vnp1jnV6K6RpDTHK3dgg0Tu2VVp+elEiJpjfS1UyY7AjOYHohRug6wT0OpoX2qFgNORndE9RqesfVxWQ==
 
-lru-cache@^6.0.0:
-  version "6.0.0"
-  resolved "https://registry.yarnpkg.com/lru-cache/-/lru-cache-6.0.0.tgz#6d6fe6570ebd96aaf90fcad1dafa3b2566db3a94"
-  integrity sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==
-  dependencies:
-    yallist "^4.0.0"
-
 marky@^1.2.2:
   version "1.3.0"
   resolved "https://registry.yarnpkg.com/marky/-/marky-1.3.0.tgz#422b63b0baf65022f02eda61a238eccdbbc14997"
@@ -1895,14 +1888,7 @@ safe-stable-stringify@^2.3.1:
   resolved "https://registry.yarnpkg.com/safe-stable-stringify/-/safe-stable-stringify-2.5.0.tgz#4ca2f8e385f2831c432a719b108a3bf7af42a1dd"
   integrity sha512-b3rppTKm9T+PsVCBEOUR46GWI7fdOs00VKZ1+9c1EWDaDMvjQc6tUwuFyIprgGgTcWoVHSKrU8H31ZHA2e0RHA==
 
-semver@7.5.4:
-  version "7.5.4"
-  resolved "https://registry.yarnpkg.com/semver/-/semver-7.5.4.tgz#483986ec4ed38e1c6c48c34894a9182dbff68a6e"
-  integrity sha512-1bCSESV6Pv+i21Hvpxp3Dx+pSD8lIPt8uVjRrxAUt/nbswYc+tK6Y2btiULjd4+fnq15PX+nqQDC7Oft7WkwcA==
-  dependencies:
-    lru-cache "^6.0.0"
-
-semver@^7.7.3:
+semver@^7.7.3, semver@^7.8.6:
   version "7.8.6"
   resolved "https://registry.yarnpkg.com/semver/-/semver-7.8.6.tgz#67c0cda133a3ceb6f70b803e67625bf969000424"
   integrity sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==
@@ -2241,11 +2227,6 @@ y18n@^5.0.5:
   version "5.0.8"
   resolved "https://registry.yarnpkg.com/y18n/-/y18n-5.0.8.tgz#7f4934d0f7ca8c56f95314939ddcd2dd91ce1d55"
   integrity sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==
-
-yallist@^4.0.0:
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/yallist/-/yallist-4.0.0.tgz#9bb92790d9c0effec63be73519e11a35019a3a72"
-  integrity sha512-3wdGidZyq5PB084XLES5TpOSRA3wjXAlIWMhum2kRcv/41Sn2emQ0dycQW4uZXLejwKvg6EsvbdlVL+FYEct7A==
 
 yargs-parser@^21.0.0, yargs-parser@^21.1.1:
   version "21.1.1"
