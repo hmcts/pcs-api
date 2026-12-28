@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper.Found;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.WrittenTextReader.Written;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -313,31 +314,41 @@ final class ParticularsReader {
      */
     static Optional<Found> schedule(FormLayout layout) {
         return ArrearsScheduleTable.find(layout.tables()).map(found -> scheduleFound(layout, found,
-            "Schedule of rent arrears", found.reading().text()));
+            "Schedule of rent arrears", found.reading().text(), found.needsChecking()));
     }
 
     /**
-     * The total arrears, which is the balance after the last row of the attached schedule.
+     * The total arrears, which is the balance after the last row of the attached schedule. A balance in credit is
+     * shown as it was read and flagged to be checked, and is not pre-filled.
      */
     static Optional<Found> scheduleTotal(FormLayout layout) {
         return ArrearsScheduleTable.find(layout.tables())
             .filter(found -> found.reading().closingBalance().isPresent())
-            .map(found -> scheduleFound(layout, found, "Balance, last row of the schedule of rent arrears",
-                                        found.reading().closingBalance().get().toPlainString()));
+            .map(found -> {
+                BigDecimal closing = found.reading().closingBalance().get();
+                return scheduleFound(layout, found, "Balance, last row of the schedule of rent arrears",
+                                     closing.toPlainString(), found.needsChecking() || closing.signum() < 0);
+            });
     }
 
     private static Found scheduleFound(FormLayout layout, ArrearsScheduleTable.Found found, String label,
-                                       String text) {
-        Double confidence = found.table().cells().stream()
-            .filter(cell -> cell.rowIndex() != null && cell.rowIndex() > found.headerRow())
+                                       String text, boolean needsChecking) {
+        Stream<Cell> cells = Stream.concat(
+            found.table().cells().stream()
+                .filter(cell -> cell.rowIndex() != null && cell.rowIndex() > found.headerRow()),
+            found.continuations().stream().flatMap(table -> table.cells().stream()));
+        Double confidence = cells
             .map(Cell::spans).map(layout::spanConfidence)
             .filter(java.util.Objects::nonNull)
             .min(Double::compare).orElse(null);
         BoundingRegion region = found.table().boundingRegions().getFirst();
-        Element element = new Element(text, found.table().boundingRegions());
+        List<BoundingRegion> regions = Stream.concat(
+            found.table().boundingRegions().stream(),
+            found.continuations().stream().flatMap(table -> table.boundingRegions().stream())).toList();
+        Element element = new Element(text, regions);
         Item item = new Item(found.page(), 0, 0, layout.formOfPage(found.page()), null,
                              new KeyValuePair(element, element, confidence));
-        boolean unsure = found.needsChecking() || region.pageNumber() == null;
+        boolean unsure = needsChecking || region.pageNumber() == null;
         return new Found(label, text, confidence, found.page(), unsure, List.of(item));
     }
 

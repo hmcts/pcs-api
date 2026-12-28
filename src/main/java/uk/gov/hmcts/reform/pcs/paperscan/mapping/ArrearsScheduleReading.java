@@ -130,7 +130,8 @@ public record ArrearsScheduleReading(List<Row> rows) {
     }
 
     private static BigDecimal money(String text) {
-        return ScanValueParser.money(text).orElse(null);
+        boolean negative = text.trim().startsWith("-");
+        return ScanValueParser.money(text).map(amount -> negative ? amount.negate() : amount).orElse(null);
     }
 
     private static LocalDate date(String text) {

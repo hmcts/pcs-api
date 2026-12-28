@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
@@ -14,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Line;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Page;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Paragraph;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Span;
+import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Table;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Word;
 
 import java.io.File;
@@ -499,6 +503,167 @@ class ScanFieldMapperParticularsTest {
 
         // Then
         assertThat(sections).containsExactly("8.1", "9", "9.1", "3", "4", "9a", FormLayout.STATEMENT_OF_TRUTH_SECTION);
+    }
+
+    @Test
+    void shouldKeepParagraphsTheClaimantNumberedInTheReasonsForPossession() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(9, "N119 Particulars of claim"),
+                    paragraph(null, "4.1 The reason the claimant is seeking possession is provided in section 3.1 of "
+                        + "the claim form:", 9, 1),
+                    paragraph(null, "1. The tenant has not paid rent since March.", 9, 2),
+                    paragraph(null, "2. The tenant has been warned twice in writing.", 9, 3),
+                    paragraph(null, "12.50 was paid in April and nothing since.", 9, 4),
+                    paragraph(null, "5. The following steps have already been taken to recover any arrears:", 9, 5),
+                    paragraph(null, "Letters were sent.", 9, 6)));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        assertThat(field(fields, ScanField.GROUND_REASONS).text()).isEqualTo(
+            "1. The tenant has not paid rent since March.\n\n2. The tenant has been warned twice in writing.\n\n"
+                + "12.50 was paid in April and nothing since.");
+        assertThat(field(fields, ScanField.ARREARS_RECOVERY).text()).isEqualTo("Letters were sent.");
+    }
+
+    @Test
+    void shouldKeepLetteredParagraphsTheClaimantWroteInTheStepsToRecoverTheArrears() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(9, "N119 Particulars of claim"),
+                    paragraph(null, "5. The following steps have already been taken to recover any arrears:", 9, 1),
+                    paragraph(null, "(a) Letters were sent in May.", 9, 2),
+                    paragraph(null, "(b) A call was made in June.", 9, 3),
+                    paragraph(null, "6. The appropriate :selected: notice to quit :unselected: other", 9, 4)));
+
+        // When
+        ExtractedField field = field(underTest.map(result), ScanField.ARREARS_RECOVERY);
+
+        // Then
+        assertThat(field.text()).isEqualTo("(a) Letters were sent in May.\n\n(b) A call was made in June.");
+    }
+
+    @Test
+    void shouldNotStartASectionAtAParagraphTheClaimantNumbered() {
+        // Given
+        AnalyzeResult result = placed(
+            List.of(footer(9, "N119 Particulars of claim"),
+                    paragraph(null, "4.1 The reason the claimant is seeking possession is provided in section 3.1 of "
+                        + "the claim form:", 9, 1),
+                    paragraph(null, "1. The tenant has not paid rent since March.", 9, 2),
+                    paragraph(null, "5. The following steps have already been taken to recover any arrears:", 9, 3)));
+
+        // When
+        List<String> sections = FormLayout.of(result).lines().stream().map(FormLayout.Item::section).toList();
+
+        // Then
+        assertThat(sections).containsExactly("4.1", "4.1", "5");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldReadAScheduleThatContinuesOnTheNextPageWithOrWithoutARepeatedHeader(boolean repeatHeader)
+        throws IOException {
+        // Given
+        AnalyzeResult scan = scan("private-landlord-arrears");
+        Table schedule = scan.tables().get(1);
+        int split = 11;
+        Table first = part(schedule, 0, split, false, 18);
+        Table second = part(schedule, split, schedule.rowCount(), repeatHeader, 19);
+        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(),
+                                                 List.of(new Page(18, 8.2639, 11.6806, "inch", List.of()),
+                                                         new Page(19, 8.2639, 11.6806, "inch", List.of())),
+                                                 List.of(), List.of(first, second));
+
+        // When
+        List<ExtractedField> fields = underTest.map(result);
+
+        // Then
+        ExtractedField total = field(fields, ScanField.TOTAL_ARREARS);
+        assertThat(total.text()).isEqualTo("6500.00");
+        assertThat(ArrearsScheduleReading.read(field(fields, ScanField.ARREARS_SCHEDULE).text()))
+            .hasValueSatisfying(reading -> assertThat(reading.rows()).hasSize(schedule.rowCount() - 1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-£50.00", "-50.00", "(50.00)", "(£50.00)", "£50.00 CR", "50.00CR", "50.00 cr"})
+    void shouldReadAnAmountInCreditAsNegativeAndNotPreFillTheTotalArrears(String balance) {
+        // Given
+        List<Cell> cells = new ArrayList<>();
+        row(cells, 0, "Date", "Description", "Amount due (£)", "Amount paid (£)", "Balance (£)");
+        row(cells, 1, "01/05/2026", "Overpayment", "", "", balance);
+
+        // When
+        List<ExtractedField> fields = underTest.map(tableResult(cells, 5));
+
+        // Then
+        ExtractedField total = field(fields, ScanField.TOTAL_ARREARS);
+        assertThat(total.text()).isEqualTo("-50.00");
+        assertThat(total.outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE);
+        PCSCase caseData = PCSCase.builder().build();
+        ScanField.TOTAL_ARREARS.applyTo(caseData, total.text());
+        assertThat(caseData.getRentArrears()).isNull();
+    }
+
+    @Test
+    void shouldReadACreditPaymentAsNegativeAndAddItToTheBalance() {
+        // Given
+        List<Cell> cells = new ArrayList<>();
+        row(cells, 0, "Date", "Description", "Amount due (£)", "Amount paid (£)", "Balance (£)");
+        row(cells, 1, "01/05/2026", "Rent due", "725.00", "", "725.00");
+        row(cells, 2, "06/05/2026", "Refund", "(100.00)", "", "625.00");
+
+        // When
+        ExtractedField schedule = field(underTest.map(tableResult(cells, 5)), ScanField.ARREARS_SCHEDULE);
+
+        // Then
+        assertThat(ArrearsScheduleReading.read(schedule.text())).hasValueSatisfying(
+            reading -> assertThat(reading.rows().get(1).due()).isEqualByComparingTo("-100.00"));
+    }
+
+    @Test
+    void shouldKeepARowWhoseDescriptionHoldsATab() {
+        // Given
+        List<Cell> cells = new ArrayList<>();
+        row(cells, 0, "Date", "Description", "Amount due (£)", "Amount paid (£)", "Balance (£)");
+        row(cells, 1, "01/05/2026", "Rent\tdue", "725.00", "", "725.00");
+        row(cells, 2, "01/06/2026", "Rent due", "725.00", "", "1,450.00");
+
+        // When
+        ExtractedField schedule = field(underTest.map(tableResult(cells, 5)), ScanField.ARREARS_SCHEDULE);
+
+        // Then
+        assertThat(ArrearsScheduleReading.read(schedule.text())).hasValueSatisfying(reading -> {
+            assertThat(reading.rows()).hasSize(2);
+            assertThat(reading.rows().getFirst().description()).isEqualTo("Rent due");
+        });
+    }
+
+    private static Table part(Table schedule, int from, int to, boolean withHeader, int page) {
+        List<uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Cell> cells = new ArrayList<>();
+        int next = 0;
+        if (withHeader) {
+            next = 1;
+            cells.addAll(rowOf(schedule, 0, 0));
+        }
+        for (int row = from; row < to; row++) {
+            if (row == 0 && withHeader) {
+                continue;
+            }
+            cells.addAll(rowOf(schedule, row, next++));
+        }
+        return new Table(next, schedule.columnCount(), cells,
+                         List.of(new BoundingRegion(page, polygon(0.5, 1.0))));
+    }
+
+    private static List<uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Cell> rowOf(
+        Table schedule, int row, int newRow) {
+        return schedule.cells().stream().filter(cell -> cell.rowIndex() == row)
+            .map(cell -> new uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Cell(
+                cell.kind(), newRow, cell.columnIndex(), cell.content(), cell.boundingRegions(), cell.spans()))
+            .toList();
     }
 
     private AnalyzeResult scan(String name) throws IOException {

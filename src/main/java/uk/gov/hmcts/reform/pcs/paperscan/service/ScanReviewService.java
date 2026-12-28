@@ -51,9 +51,11 @@ import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGroundReasons;
 import uk.gov.hmcts.reform.pcs.paperscan.review.PaperGrounds;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -66,6 +68,9 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ScanReviewService {
 
+    private static final Set<NoticeServiceMethod> SERVED_AT_A_TIME = EnumSet.of(
+        NoticeServiceMethod.PERSONALLY_HANDED, NoticeServiceMethod.EMAIL, NoticeServiceMethod.OTHER_ELECTRONIC,
+        NoticeServiceMethod.OTHER);
     private static final Pattern PHONE_SEPARATORS = Pattern.compile("[\\s\\-()]");
 
     private final PcsCaseService pcsCaseService;
@@ -185,9 +190,14 @@ public class ScanReviewService {
                                  .otherNoticeTypeDetails(notice.otherTypeDetails())
                                  .build().noticeTypeDescription());
         LocalDate served = LocalDate.parse(notice.dateServed());
-        entity.setNoticeDate(served);
-        if (StringUtils.isNotBlank(notice.serviceMethod())) {
-            NoticeServiceMethod method = NoticeServiceMethod.valueOf(notice.serviceMethod());
+        NoticeServiceMethod method = StringUtils.isBlank(notice.serviceMethod()) ? null
+            : NoticeServiceMethod.valueOf(notice.serviceMethod());
+        if (method != null && SERVED_AT_A_TIME.contains(method)) {
+            entity.setNoticeDateTime(served.atStartOfDay());
+        } else {
+            entity.setNoticeDate(served);
+        }
+        if (method != null) {
             entity.setServingMethod(method);
             if (ClaimantType.PRIVATE_LANDLORD.name().equals(answers.claimantType())) {
                 entity.addServiceMethod(NoticeServiceMethodEntity.builder()

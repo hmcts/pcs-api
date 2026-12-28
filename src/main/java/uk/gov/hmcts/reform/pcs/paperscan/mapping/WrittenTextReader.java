@@ -18,14 +18,13 @@ import java.util.regex.Pattern;
 
 /**
  * Reads what was written in the box under a question of the form: the paragraphs between the question's printed
- * heading and the next heading, without the printed text of the form or its tick boxes. Document Intelligence
- * returns writing inside a box as paragraphs, never as the value of the question, and sometimes merges the heading and
- * the writing into one paragraph, so the lines it read, which are finer, say where the writing is and what to outline.
+ * heading and the next question or heading the form prints, without the printed text of the form or its tick boxes.
+ * Paragraphs the claimant numbered or lettered themselves stay in the answer. Document Intelligence returns writing
+ * inside a box as paragraphs, never as the value of the question, and sometimes merges the heading and the writing
+ * into one paragraph, so the lines it read, which are finer, say where the writing is and what to outline.
  */
 final class WrittenTextReader {
 
-    private static final Pattern NEXT_HEADING = Pattern.compile(
-        "^\\s*(?:\\d{1,2}[a-z]?\\s*\\.(?:\\d|\\s|$)|\\([a-z]\\)\\s)", Pattern.CASE_INSENSITIVE);
     private static final int ENDING_WORDS = 3;
     private static final int ROUGH_WORD_LENGTH = 5;
 
@@ -75,7 +74,7 @@ final class WrittenTextReader {
             Item paragraph = paragraphs.get(i);
             String content = clean(paragraph.label());
             if (!Objects.equals(paragraph.section(), headingItem.section()) || layout.isHeadingParagraph(paragraph)
-                || NEXT_HEADING.matcher(content).find()
+                || PrintedQuestions.isPrinted(content)
                 || content.contains(ScanValueParser.SELECTED) || content.contains(ScanValueParser.UNSELECTED)) {
                 break;
             }

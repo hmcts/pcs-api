@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.paperscan.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -626,6 +628,41 @@ class ScanReviewServiceTest {
             assertThat(method.getMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
             assertThat(method.getServedDate()).isEqualTo(java.time.LocalDate.of(2026, 9, 3));
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PERSONALLY_HANDED", "EMAIL", "OTHER_ELECTRONIC", "OTHER"})
+    void shouldSaveTheDayServedAsTheStartOfThatDayForTheMethodsThatKeepATime(String serviceMethod) {
+        // Given
+        PaperClaimReviewRequest request = PaperScanFixtures.validAnswers().withParticulars(new Particulars(
+            null, null, new Notice(true, "NOTICE_SEEKING_POSSESSION", null, serviceMethod, "2026-09-03"), null,
+            null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        NoticeOfPossessionEntity notice = pcsCaseEntity.getMainClaim().getNoticeOfPossession();
+        assertThat(notice.getNoticeDateTime()).isEqualTo(java.time.LocalDate.of(2026, 9, 3).atStartOfDay());
+        assertThat(notice.getNoticeDate()).isNull();
+        assertThat(notice.getServingMethod()).isEqualTo(NoticeServiceMethod.valueOf(serviceMethod));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"FIRST_CLASS_POST", "DELIVERED_PERMITTED_PLACE"})
+    void shouldSaveTheDayServedAsADateForThePostAndPermittedPlaceMethods(String serviceMethod) {
+        // Given
+        PaperClaimReviewRequest request = PaperScanFixtures.validAnswers().withParticulars(new Particulars(
+            null, null, new Notice(true, "NOTICE_SEEKING_POSSESSION", null, serviceMethod, "2026-09-03"), null,
+            null, null, null, null));
+
+        // When
+        underTest.createClaim(CASE_REFERENCE, scan(request), reviewedClaim());
+
+        // Then
+        NoticeOfPossessionEntity notice = pcsCaseEntity.getMainClaim().getNoticeOfPossession();
+        assertThat(notice.getNoticeDate()).isEqualTo(java.time.LocalDate.of(2026, 9, 3));
+        assertThat(notice.getNoticeDateTime()).isNull();
     }
 
     @Test

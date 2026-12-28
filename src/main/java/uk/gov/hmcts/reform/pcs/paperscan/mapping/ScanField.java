@@ -432,7 +432,11 @@ public enum ScanField {
     }
 
     private static boolean applyTotalArrears(PCSCase caseData, String text) {
+        boolean inCredit = text != null && text.trim().startsWith("-");
         return ScanValueParser.money(text).map(total -> {
+            if (inCredit) {
+                return true;
+            }
             RentArrearsSection arrears = caseData.getRentArrears() != null
                 ? caseData.getRentArrears() : new RentArrearsSection();
             arrears.setTotal(total);

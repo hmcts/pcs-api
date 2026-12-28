@@ -358,7 +358,7 @@ final class FormLayout {
             }
             Matcher question = QUESTION.matcher(line);
             boolean numberedHeading = isHeading(entry.paragraph()) && NUMBERED_HEADING.matcher(line).matches();
-            if (question.matches() || numberedHeading) {
+            if (question.matches() && PrintedQuestions.isPrinted(line) || numberedHeading) {
                 Matcher id = QUESTION_ID.matcher(line);
                 return id.find() ? Optional.of(id.group(1)) : Optional.empty();
             }
