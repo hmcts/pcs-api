@@ -36,4 +36,11 @@ export const reviewSupport = {
     notApproveOption: `Not approved`,
     reasonForStatusChangeHintText: `Describe reason for status change.`,
     reasonForStatusChangeText: `Test Change Reason for Status Change`,
+    requestSupportSuccessBanner: `Case #.* has been updated with event: Request support`,
+    manageSupportSuccessBanner: `Case #.* has been updated with event: Manage support`,
+    manageSupportPartyLabel: `(Defendant)`,
+    manageSupportSpecialMeasureType: `Special measure`,
+    manageSupportReasonableAdjustmentType: `Reasonable adjustment`,
+    manageSupportLanguageInterpreterType: `Language Interpreter`,
+    reviewSupportSuccessBanner: `Case #.* has been updated with event: Review support request`,
 };
