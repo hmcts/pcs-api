@@ -1,0 +1,18 @@
+export const replyToMessageDetails = {
+  mainHeader: `Reply to a message`,
+  wholeFileDownLoadHiddenLink: `Whole file download (opens in new tab)`,
+  relatesToParagraph: `What it relates to:`,
+  doYouNeedToReplyQuestion: `A oes angen i chi ateb?`,
+  yesRadioOption: `Ydw`,
+  noRadioOption: `Nac ydw`,
+  whoIsTheReplyForHiddenQuestion: `Who is the reply for?`,
+  replyUrgentHiddenQuestion:`Is the reply urgent?`,
+  yesHiddenRadioOption: `Ydw`,
+  noHiddenRadioOption: `Nac ydw`,
+  replyHiddenTextArea: `Ymateb`,
+  youCanEnterUpToHiddenHintText: `You can enter up to 750 characters`,
+  replyHiddenTextAreaInput: 20,
+  continueButton: `Parhau`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`,
+};
