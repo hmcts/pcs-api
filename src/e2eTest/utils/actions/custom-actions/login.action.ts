@@ -6,6 +6,9 @@ import { IAction, actionData, actionRecord } from '../../interfaces/action.inter
 import { signInOrCreateAnAccount } from '@data/page-data/signInOrCreateAnAccount.page.data';
 import { LONG_TIMEOUT } from 'playwright.config';
 
+/** Azure Front Door refused the request, so the sign-in page or Manage Case never loaded. */
+class RequestBlockedError extends Error {}
+
 export class LoginAction implements IAction {
   async execute(page: Page, action: string, userType: string | actionRecord, roles?: actionData): Promise<void> {
     const actionsMap = new Map<string, () => Promise<void>>([
@@ -30,6 +33,7 @@ export class LoginAction implements IAction {
     try {
       await this.submitCredentials(page, String(userEmail), String(userPassword));
     } catch (error) {
+      if (error instanceof RequestBlockedError) throw error;
       const heading = await page.locator('h1').first().innerText().catch(() => '<no heading>');
       const errorText = await page.locator('.govuk-error-summary, .error-summary, #errorSummary')
         .first().innerText().catch(() => '');
@@ -42,7 +46,8 @@ export class LoginAction implements IAction {
   /**
    * Works through the sign-in pages until "Sign out" is visible. If IDAM shows a bare
    * "Internal Server Error" page at any step, refresh the screen and carry on from whichever
-   * page loads.
+   * page loads. If Azure Front Door blocks the request, fail straight away with its reference;
+   * there is no retry, because more requests could prolong a rate limit.
    */
   private async submitCredentials(page: Page, userEmail: string, userPassword: string, maxRefreshes = 3): Promise<void> {
     const serverError = page.getByText('Internal Server Error').first();
@@ -50,12 +55,23 @@ export class LoginAction implements IAction {
     const emailInput = page.locator('#email:visible');
     const pwdHeader = page.getByLabel('Enter your password', { exact: true });
     const signOut = page.getByText('Sign out', { exact: true }).first();
+    const requestBlocked = page.getByRole('heading', { name: 'The request is blocked.', exact: true });
     let refreshes = 0;
 
     while (true) {
-      await expect(signOut.or(serverError).or(pwdHeader).or(emailInput).first()).toBeVisible({ timeout: LONG_TIMEOUT });
+      await expect(signOut.or(serverError).or(requestBlocked).or(pwdHeader).or(emailInput).first()).toBeVisible({ timeout: LONG_TIMEOUT });
 
       if (await signOut.isVisible()) return;
+
+      if (await requestBlocked.isVisible()) {
+        const bodyText = await page.locator('body').innerText().catch(() => '');
+        const reference = bodyText.match(/\d{8}T\d{6}Z-\S+/)?.[0] ?? 'not shown';
+        // Leave out the query string: on /oauth2/callback it holds the sign-in code.
+        const { origin, pathname } = new URL(page.url());
+        throw new RequestBlockedError(
+          `Login failed for ${userEmail}: blocked by Azure Front Door at ${origin}${pathname} (reference: ${reference})`
+        );
+      }
 
       if (await serverError.isVisible()) {
         if (refreshes >= maxRefreshes) {
