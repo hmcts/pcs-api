@@ -1,9 +1,8 @@
 export const startTheService = {
   makeAClaimMainHeader: `Gwneud hawliad`,
-  mainHeader: `Gwneud hawliad meddiannu eiddo ar-lein`,
-  youCanUseThisOnlineServiceParagraph: `Gallwch ddefnyddio'r gwasanaeth ar-lein hwn os ydych yn ddarparwr cofrestredig tai cymdeithasol neu'n landlord cymunedol a bod yr eiddo rydych eisiau hawlio meddiant ohono yng Nghymru neu Loegr.`,
-  solicitorsParagraph: `Rhaid i gyfreithwyr neu gynrychiolwyr cyfreithiol barhau i gyflwyno hawliadau gan ddefnyddio Hawliad Meddiannu Ar-lein (PCOL) neu drwy ddefnyddio ffurflen hawlio a'r ffurflen manylion yr hawliad perthnasol.`,
-  thisServiceIsAlsoAvailableParagraph: `Mae'r gwasanaeth hwn hefyd ar gael yn Saesneg (English). Dewiswch yr opsiwn 'English' yng nghornel dde uchaf y sgrin hon i ddefnyddio'r gwasanaeth hwn yn Saesneg.`,
+  mainHeader: `Make a housing possession claim online`, // Displayed in English in AAT
+  youCanUseThisOnlineServiceParagraph: `You can use this online service if you’re a registered provider of social housing or a community landlord and the property you want to claim possession of is in England or Wales.`, // Displayed in English in AAT
+  thisServiceIsAlsoAvailableParagraph: `This service is also available in Welsh (Cymraeg). Select the 'Cymraeg' option in the top right corner of this screen to use this service in Welsh.`, // Displayed in English in AAT
   theClaimFeeIs415Paragraph: `Y ffi hawlio yw £415. Gallwch dalu gyda cherdyn neu gyda Thaliad Drwy Gyfrif (PBA).`,
   yourClaimWillBeSavedParagraph: `Your claim will be saved as you answer the questions, so you’ll be able to close and return to your draft. Before you submit, you must complete a statement of truth. This certifies that you believe the information you’ve provided is true.`, // Displayed in English in AAT
   subHeader: `What you’ll need`, // Displayed in English in AAT
