@@ -172,8 +172,8 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
             { elementType: 'listItem', text: enforcementApplication.applyToTransferEnforcementHiddenListItem },
             { elementType: 'listItem', text: enforcementApplication.askTheJudgeForAWritHiddenListItem },
             { elementType: 'listItem', text: enforcementApplication.hireAPrivateListHidden },
-            { elementType: 'p', text: enforcementApplication.theyUsuallyChargeByTheHourListItemHidden },
-            { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
+            { elementType: 'paragraph', text: enforcementApplication.theyUsuallyChargeByTheHourListItemHidden },
+            { elementType: 'link', text: enforcementApplication.quoteFromBailiffLinkHidden },
             { elementType: 'subHeading', text: enforcementApplication.theAdditionalEvidenceParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.youllNeedToProvideReasonsParagraphHidden },
             { elementType: 'paragraph', text: enforcementApplication.theJudgeWillConsiderParagraphHidden },
@@ -222,7 +222,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
 
       await test.step(`And the user continues from the upload statement page (HDPI-9502 AC09)`, async () => {
         await performAction('uploadStatement', {
-          continueButton: uploadStatement.continueButton,
           nextPage: confirmDefendantsDOB.mainHeader
         });
       });
@@ -410,7 +409,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
     await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: uploadStatement.mainHeader});
     await performAction('uploadStatement', {
-      continueButton: uploadStatement.continueButton,
       nextPage: confirmDefendantsDOB.mainHeader
     });
     await performAction('confirmDefendantsDOB', {
@@ -497,7 +495,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
     await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: uploadStatement.mainHeader});
     await performAction('uploadStatement', {
-      continueButton: uploadStatement.continueButton,
       nextPage: confirmDefendantsDOB.mainHeader
     });
     await performAction('confirmDefendantsDOB', {
@@ -617,7 +614,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
       await test.step('And Continue goes to the general application page (HDPI-9502 AC10)', async () => {
         await performAction('youNeedPermissionFromAJudge', {
-          continueButton: changeNameAddress.continueButton,
           nextPage: generalApplication.mainHeader
         });
       });
@@ -664,7 +660,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
       await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: uploadStatement.mainHeader});
       await performAction('uploadStatement', {
-        continueButton: uploadStatement.continueButton,
         nextPage: confirmDefendantsDOB.mainHeader
       });
       await performAction('confirmDefendantsDOB', {
@@ -771,7 +766,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
       await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: uploadStatement.mainHeader});
       await performAction('uploadStatement', {
-        continueButton: uploadStatement.continueButton,
         nextPage: confirmDefendantsDOB.mainHeader
       });
       await performAction('confirmDefendantsDOB', {

@@ -112,8 +112,8 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
         type: enforcementApplication.summaryWritOrWarrantLink,
         newPage: enforcementApplication.hceoPageTitleHidden,
         hiddenElements: [
-          { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
-          { elementType: 'p.govuk-\\!-font-weight-bold', text: enforcementApplication.ifYouChooseRestitutionParagraphHidden },
+          { elementType: 'link', text: enforcementApplication.quoteFromBailiffLinkHidden },
+          { elementType: 'paragraph', text: enforcementApplication.ifYouChooseRestitutionParagraphHidden },
           { elementType: 'paragraph', text: enforcementApplication.itIsFreeToApplyRestitutionParagraphHidden },
           { elementType: 'listItem', text: enforcementApplication.youllNeedAWarrantRestitutionListItemHidden },
           { elementType: 'listItem', text: enforcementApplication.youCanOnlyUseItRestitutionListItemHidden },
@@ -217,8 +217,8 @@ test.describe.skip('[Enforcement - Warrant of Restitution]', async () => {
         type: enforcementApplication.summaryWritOrWarrantLink,
         newPage: enforcementApplication.hceoPageTitleHidden,
         hiddenElements: [
-          { elementType: `a[href="${enforcementApplication.quoteFromBailiffLinkHrefHidden}"][target="_blank"]`, text: enforcementApplication.quoteFromBailiffLinkHidden },
-          { elementType: 'p.govuk-\\!-font-weight-bold', text: enforcementApplication.ifYouChooseRestitutionParagraphHidden },
+          { elementType: 'link', text: enforcementApplication.quoteFromBailiffLinkHidden },
+          { elementType: 'paragraph', text: enforcementApplication.ifYouChooseRestitutionParagraphHidden },
           { elementType: 'paragraph', text: enforcementApplication.itIsFreeToApplyRestitutionParagraphHidden },
           { elementType: 'listItem', text: enforcementApplication.youllNeedAWarrantRestitutionListItemHidden },
           { elementType: 'listItem', text: enforcementApplication.youCanOnlyUseItRestitutionListItemHidden },

@@ -14,7 +14,7 @@ export const missedPayments = {
   errorValidationType: { one: 'moneyField', two: 'textField', three: 'radioOptions', four: 'checkBox', five: 'moneyFieldAndRadioOption' },
   errorValidationField: {
     errorRadioOption: [
-      { type: 'none', input: '', errMessage: 'Have the defendants missed any payments? is required' }
+      { type: 'none', input: '', errMessage: 'Are you alleging that the defendant has failed to make payments which are a condition of the suspension of the order for possession? is required' }
     ]
   },
   continueButton: `Parhau`,

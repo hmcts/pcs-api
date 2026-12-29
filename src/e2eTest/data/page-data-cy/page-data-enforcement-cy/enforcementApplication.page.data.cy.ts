@@ -25,7 +25,6 @@ export const enforcementApplication = {
   writFeeValidationTextHidden: `mae’n costio £82 i wneud cais`,
   quoteFromBailiffLinkHidden: `gallwch ofyn am bris gan feili i ganfod faint fydd yn costio(yn agor mewn tab newydd, Gwefan Cymdeithas Swyddogion Gorfodi yr Uchel Lys)`,
   theyUsuallyChargeByTheHourListItemHidden: `gallwch ofyn am bris gan feili i ganfod faint fydd yn costio(yn agor mewn tab newydd, Gwefan Cymdeithas Swyddogion Gorfodi yr Uchel Lys) (maent fel arfer yn codi tâl fesul awr)`,
-  quoteFromBailiffLinkHrefHidden: `https://www.hceoa.org.uk/choosing-a-hceo`,
   ifYouChooseRestitutionParagraphHidden: `Os byddwch yn dewis gwarant adfer`,
   itIsFreeToApplyRestitutionParagraphHidden: `Mae gwneud cais am warant adfer yn rhad ac am ddim, ond:`,
   youllNeedAWarrantRestitutionListItemHidden: `bydd angen gwarant meddiannu arnoch cyn y gallwch wneud cais`,

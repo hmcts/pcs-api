@@ -37,7 +37,8 @@ import {
   confirmHCEOfficer, hCEOfficerDetails, defendantInBreathingSpace, missedPayments,
   cannotApplyForWarrantInfo,
   additionalInformation,
-  generalApplication
+  generalApplication,
+  uploadStatement
 } from '@data/index.selector.enforcement';
 import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
 import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
@@ -228,7 +229,7 @@ export class EnforcementAction implements IAction{
   private async uploadStatement(uploadStatementData: actionRecord) {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
-    await performAction('reTryOnCallBackError', uploadStatementData.continueButton, uploadStatementData.nextPage as string);
+    await performAction('reTryOnCallBackError', uploadStatement.continueButton, uploadStatementData.nextPage as string);
   }
 
   private async validateGeneralApplicationPage() {
@@ -355,7 +356,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToProceedParagraph });
     await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToKeepParagraph });
     await performValidation('text', { elementType: 'warningText', text: changeNameAddress.ifTheNameAndAddressParagraph });
-    await performAction('reTryOnCallBackError', permissionFromJudgeData.continueButton, permissionFromJudgeData.nextPage as string);
+    await performAction('reTryOnCallBackError', changeNameAddress.continueButton, permissionFromJudgeData.nextPage as string);
   }
 
   private async confirmDefendantsDOB(confirmDefendantsDateOfBirth: actionRecord, page: Page) {

@@ -25,7 +25,6 @@ export const enforcementApplication = {
   writFeeValidationTextHidden: `it costs £82 to apply`,
   quoteFromBailiffLinkHidden: `you can get a quote from a bailiff to find out how much it will cost (opens in a new tab, High Court Enforcement Officers Association website)`,
   theyUsuallyChargeByTheHourListItemHidden: `you can get a quote from a bailiff to find out how much it will cost (opens in a new tab, High Court Enforcement Officers Association website) (they usually charge by the hour)`,
-  quoteFromBailiffLinkHrefHidden: `https://www.hceoa.org.uk/choosing-a-hceo`,
   ifYouChooseRestitutionParagraphHidden: `If you choose a warrant of restitution`,
   itIsFreeToApplyRestitutionParagraphHidden: `It is free to apply for a warrant of restitution, but:`,
   youllNeedAWarrantRestitutionListItemHidden: `you’ll need a warrant of possession before you can apply`,
