@@ -18,6 +18,7 @@ import {
   cannotApplyForWritInfo,
   changeNameAddress,
   confirmHCEOfficer,
+  hCEOfficerDetails,
   defendantInBreathingSpace,
   enforcementApplication,
   languageUsed, missedPayments,
@@ -215,16 +216,16 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('selectHaveHiredHCEO', {
           question: confirmHCEOfficer.haveYouHiredHCEOQuestion,
           option: confirmHCEOfficer.yesRadioOption,
-          nextPage: yourHCEO.mainHeader
+          nextPage: hCEOfficerDetails.mainHeader
         });
       });
 
       await test.step(`Then the user provide name of HCEO`, async () => {
-        await performValidation('mainHeader', yourHCEO.mainHeader);
+        await performValidation('mainHeader', hCEOfficerDetails.mainHeader);
         await performAction('errorValidationYourHCEOPage', yourHCEO.errorValidation);
         await performAction('nameYourHCEO', {
-          label: yourHCEO.nameOfYourHCEOTextLabel,
-          input: yourHCEO.nameOfYourHCEOTextInput,
+          label: hCEOfficerDetails.nameOfYourHCEOTextLabel,
+          input: hCEOfficerDetails.nameOfYourHCEOTextInput,
           nextPage: languageUsed.mainHeader
         });
       });

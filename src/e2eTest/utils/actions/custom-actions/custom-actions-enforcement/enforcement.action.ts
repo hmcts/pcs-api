@@ -3,7 +3,6 @@ import path from 'path';
 import { performAction, performActions, performValidation } from '@utils/controller-enforcement';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import {
-  yourHCEO,
   evidenceUpload
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -35,7 +34,7 @@ import {
   knownDefendantsDOBInformation,
   suspendedOrder,
   statementOfTruth,
-  confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
+  confirmHCEOfficer, hCEOfficerDetails, defendantInBreathingSpace, missedPayments,
   cannotApplyForWarrantInfo,
   additionalInformation,
   generalApplication
@@ -307,7 +306,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('inputText', nameHCEO.label, nameHCEO.input);
-    await performAction('reTryOnCallBackError', yourHCEO.continueButton, nameHCEO.nextPage as string);
+    await performAction('reTryOnCallBackError', hCEOfficerDetails.continueButton, nameHCEO.nextPage as string);
   }
 
   private async selectNameAndAddressForEviction(nameAndAddress: actionRecord, page: Page) {
@@ -355,8 +354,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToProceedParagraph });
     await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToKeepParagraph });
-    // Exact match on the warning's text, so a visible "Warning" word would fail it.
-    await performValidation('text', { elementType: 'strong.govuk-warning-text__text', text: changeNameAddress.ifTheNameAndAddressParagraph });
+    await performValidation('text', { elementType: 'warningText', text: changeNameAddress.ifTheNameAndAddressParagraph });
     await performAction('reTryOnCallBackError', permissionFromJudgeData.continueButton, permissionFromJudgeData.nextPage as string);
   }
 
@@ -432,7 +430,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideRiskPosed.label as string, provideRiskPosed.input as number);
     await performAction('inputText', provideRiskPosed.label, testInput);
     fieldsMap.set(provideRiskPosed.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = 'Continue' : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = evictionRisksPosed.continueButton : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
   }
 
   private async selectVulnerablePeopleInTheProperty(vulnerablePeople: actionRecord, page: Page) {
@@ -459,7 +457,7 @@ export class EnforcementAction implements IAction{
       await performAction('inputText', userInput.label, testInput);
       fieldsMap.set(userInput.label as string, testInput);
     };
-    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = 'Continue' : userInput.button as string, userInput.nextPage as string);
+    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = propertyAccessDetails.continueButton : userInput.button as string, userInput.nextPage as string);
   }
 
   private async provideMoneyOwed(totalMoneyOwed: actionRecord, page: Page) {
@@ -538,7 +536,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideEvidence.label as string, provideEvidence.input as number);
     await performAction('inputText', provideEvidence.label, testInput);
     fieldsMap.set(provideEvidence.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideEvidence?.button ? provideEvidence.button = 'Continue' : provideEvidence.button as string, provideEvidence.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideEvidence?.button ? provideEvidence.button = evictionRisksPosed.continueButton : provideEvidence.button as string, provideEvidence.nextPage as string);
   }
 
   private async selectLanguageUsed(languageDetails: actionRecord, page: Page) {
