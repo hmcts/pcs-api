@@ -14,7 +14,7 @@ export const contactPreferences = {
   serviceAddressSubHeader: `Cyfeiriad cyflwyno`,
   courtDocumentsLikeOrdersAndParagraph: `Caiff dogfennau llys fel gorchmynion a hysbysiadau eu hanfon drwy'r post i'r cyfeiriad cofrestredig gyda My HMCTS.`,
   youCanChangeParagraph:`Gallwch newid y cyfeiriad cyflwyno hwn os, er enghraifft, rydych chi’n gweithio mewn swyddfa wahanol i’r cyfeiriad sydd wedi’i gofrestru gyda My HMCTS.`,
-  yourMyHmctsRegisteredAddressSubHeader: `Your organisation’s My HMCTS registered address is:`, // Displayed in English in AAT
+  yourMyHmctsRegisteredAddressSubHeader: `Cyfeiriad cofrestredig My HMCTS eich sefydliad yw:`,
   //registeredAddressParagraph: `Ministry Of Justice`,
   //registeredAddressLineParagraph:`Seventh Floor 102 Petty France`,
   //registeredAddressCityParagraph:`London`,
