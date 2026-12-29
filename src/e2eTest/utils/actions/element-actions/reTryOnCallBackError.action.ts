@@ -13,7 +13,8 @@ export class RetryOnCallBackError implements IAction {
                                     h3#edit-case-event_error-summary-heading
                                     `), `This checks for Unexpected callback errors or server failures. The action retries based on the timeout provided.`).toHaveCount(0, { timeout: SHORT_TIMEOUT });
 
-      await expect(page.locator(`//h1[text()="${nextPageElement}"]`), `If the ${nextPageElement} page is not loaded on the initial attempt,then this retry logic will be activated =>`).toBeVisible({ timeout: SHORT_TIMEOUT });
+      // normalize-space: some Welsh translations end in a space (e.g. "Pawb sy'n byw yn yr eiddo "), HDPI-9502
+      await expect(page.locator(`//h1[text()="${nextPageElement}" or normalize-space(.)="${nextPageElement}"]`), `If the ${nextPageElement} page is not loaded on the initial attempt,then this retry logic will be activated =>`).toBeVisible({ timeout: SHORT_TIMEOUT });
     }).toPass({
       timeout: MEDIUM_TIMEOUT + MEDIUM_TIMEOUT,
     });

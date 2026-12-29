@@ -1,6 +1,8 @@
 export const caseSummary = {
   title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
   mainHeader: 'Crynodeb',
+  // ExUI case-details heading after Welsh Cancel (live page, 23 Dec 2026), Welsh tracker row 110.
+  casePartiesHeader: 'Partïon yr Achos',
   nextStepEventList: 'Cam nesaf',
   amendRepresentativeDetails: 'Amend representative’s details',
   linkCaseEvent: 'Link cases',

@@ -3,7 +3,6 @@ import path from 'path';
 import { performAction, performActions, performValidation } from '@utils/controller-enforcement';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import {
-  yourHCEO,
   evidenceUpload
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -35,8 +34,11 @@ import {
   knownDefendantsDOBInformation,
   suspendedOrder,
   statementOfTruth,
-  confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
-  cannotApplyForWarrantInfo
+  confirmHCEOfficer, hCEOfficerDetails, defendantInBreathingSpace, missedPayments,
+  cannotApplyForWarrantInfo,
+  additionalInformation,
+  generalApplication,
+  uploadStatement
 } from '@data/index.selector.enforcement';
 import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
 import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
@@ -96,6 +98,10 @@ export class EnforcementAction implements IAction{
       ['continueFromCYAPage', () => this.continueFromCYAPage(fieldName as actionRecord)],
       ['selectPayClaimFee', () => this.selectPayClaimFee(fieldName as actionRecord, page)],
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
+      ['validateBreathingSpaceNotSurePage', () => this.validateBreathingSpaceNotSurePage(fieldName as actionRecord)],
+      ['youNeedPermissionFromAJudge', () => this.youNeedPermissionFromAJudge(fieldName as actionRecord)],
+      ['validateGeneralApplicationPage', () => this.validateGeneralApplicationPage()],
+      ['uploadStatement', () => this.uploadStatement(fieldName as actionRecord)],
       ['missedPayments', () => this.missedPayments(fieldName as actionRecord)],
       ['payEnforcementFee', () => this.payEnforcementFee(fieldName as actionRecord, page)],
       ['selectPaymentTypePBA', () => this.selectPaymentTypePBA(fieldName as actionRecord, page)],
@@ -155,7 +161,7 @@ export class EnforcementAction implements IAction{
     await performValidation('formLabelValue', summaryOption.label1, summaryOption.text1);
     await performValidation('formLabelValue', summaryOption.label2, summaryOption.text2);
     await performAction('expandSummary', summaryOption.type);
-    const warrantJourney = summaryOption.journey === 'Warrant of possession';
+    const warrantJourney = summaryOption.journey === enforcementApplication.warrantOfPossessionRadioOption;
     const feeType = warrantJourney
       ? enforcementApplication.typeofFee.warrantOfPossessionFee
       : enforcementApplication.typeofFee.writOfPossessionFee;
@@ -166,6 +172,7 @@ export class EnforcementAction implements IAction{
 
   private async validateGetQuoteFromBailiffLink(bailiffQuote: actionRecord) {
     await performAction('expandSummary', bailiffQuote.type);
+    await this.validateHiddenElements(bailiffQuote.hiddenElements as { elementType: string; text: string }[]);
     await performAction('expandSummary', bailiffQuote.type);
   }
 
@@ -174,12 +181,12 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: applicationType.question, option: applicationType.option });
-    if (applicationType.option === 'Writ of possession' && applicationType.option1 !== 'No') {
+    if (applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 !== enforcementApplication.noRadioOptionHidden) {
       await this.checkClaimTransferredToHighCourt(applicationType.question1 as string, applicationType.question2 as string);
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if (applicationType.option === 'Warrant of possession' || applicationType.option === 'Warrant of restitution') {
+    } else if (applicationType.option === enforcementApplication.warrantOfPossessionRadioOption || applicationType.option === enforcementApplication.warrantOfRestitutionRadioOptionDynamic) {
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if(applicationType.option === 'Writ of possession' && applicationType.option1 === 'No') {
+    } else if(applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 === enforcementApplication.noRadioOptionHidden) {
       await performAction('clickRadioButton', { question: applicationType.question1, option: enforcementApplication.noRadioOptionHidden });
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     }
@@ -190,8 +197,20 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: defendantInBreathingSpace.isDefendantCurrentlyInBreathingSpaceQuestion, option: breathingSpaceData.option });
     await performAction('reTryOnCallBackError', defendantInBreathingSpace.continueButton, breathingSpaceData.nextPage as string);
-    await performAction('clickButton', defendantInBreathingSpace.continueButton);
   }
+
+  private async validateBreathingSpaceNotSurePage(notSureData: actionRecord) {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await this.validateHiddenElements(notSureData.hiddenElements as { elementType: string; text: string }[]);
+  }
+
+  private async validateHiddenElements(hiddenElements: { elementType: string; text: string }[] = []) {
+    for (const element of hiddenElements) {
+      await performValidation('text', { elementType: element.elementType, text: element.text });
+    }
+  }
+
 
   private async missedPayments(missedPaymentsData: actionRecord) {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
@@ -202,8 +221,21 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'listItem', text: missedPayments.chooseHiddenListItem });
     await performValidation('text', { elementType: 'containerText', text: missedPayments.ifYouWantToSaveHiddenText });
     await performAction('expandSummary', missedPayments.iWantToSaveThisApplicationAndReturnToItLaterLink);
+    await performValidation('elementNotToBeVisible', '', [missedPayments.paymentsHintTextHidden]);
     await performAction('clickRadioButton', { question: missedPayments.haveDefendantsMissedPaymentsQuestion, option: missedPaymentsData.option });
     await performAction('reTryOnCallBackError', missedPayments.continueButton, missedPaymentsData.nextPage as string);
+  }
+
+  private async uploadStatement(uploadStatementData: actionRecord) {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await performAction('reTryOnCallBackError', uploadStatement.continueButton, uploadStatementData.nextPage as string);
+  }
+
+  private async validateGeneralApplicationPage() {
+    await performValidation('mainHeader', generalApplication.mainHeader);
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
   }
 
   private async validateCannotApplyForWarrant(cannotApplyForWarrantData: actionRecord) {
@@ -275,7 +307,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('inputText', nameHCEO.label, nameHCEO.input);
-    await performAction('reTryOnCallBackError', yourHCEO.continueButton, nameHCEO.nextPage as string);
+    await performAction('reTryOnCallBackError', hCEOfficerDetails.continueButton, nameHCEO.nextPage as string);
   }
 
   private async selectNameAndAddressForEviction(nameAndAddress: actionRecord, page: Page) {
@@ -296,7 +328,7 @@ export class EnforcementAction implements IAction{
       );
       for (const defendant of defendantDetails) {
         if (defendant.trim() === 'Person unknown') {
-          await expect(unknownDefendantField).toContainText('Person(s) unknown');
+          await expect(unknownDefendantField).toContainText(nameAndAddressForEviction.personsUnknownDynamic);
         } else {
           await expect(defendantField).toContainText(defendant);
         }
@@ -316,6 +348,15 @@ export class EnforcementAction implements IAction{
     await expect(addressField).toContainText(addressInfo.engOrWalPostcode);
     await performAction('clickRadioButton', { question: nameAndAddress.question, option: nameAndAddress.option });
     await performAction('reTryOnCallBackError', nameAndAddressForEviction.continueButton, nameAndAddress.nextPage as string);
+  }
+
+  private async youNeedPermissionFromAJudge(permissionFromJudgeData: actionRecord) {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToProceedParagraph });
+    await performValidation('text', { elementType: 'subHeading', text: changeNameAddress.ifYouWantToKeepParagraph });
+    await performValidation('text', { elementType: 'warningText', text: changeNameAddress.ifTheNameAndAddressParagraph });
+    await performAction('reTryOnCallBackError', changeNameAddress.continueButton, permissionFromJudgeData.nextPage as string);
   }
 
   private async confirmDefendantsDOB(confirmDefendantsDateOfBirth: actionRecord, page: Page) {
@@ -390,7 +431,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideRiskPosed.label as string, provideRiskPosed.input as number);
     await performAction('inputText', provideRiskPosed.label, testInput);
     fieldsMap.set(provideRiskPosed.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = 'Continue' : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = evictionRisksPosed.continueButton : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
   }
 
   private async selectVulnerablePeopleInTheProperty(vulnerablePeople: actionRecord, page: Page) {
@@ -412,12 +453,12 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: userInput.question, option: userInput.option });
-    if (userInput.option === 'Yes') {
+    if (userInput.option === propertyAccessDetails.yesRadioOption || userInput.option === additionalInformation.yesRadioOption) {
       const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, userInput.label as string, userInput.input as number);
       await performAction('inputText', userInput.label, testInput);
       fieldsMap.set(userInput.label as string, testInput);
     };
-    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = 'Continue' : userInput.button as string, userInput.nextPage as string);
+    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = propertyAccessDetails.continueButton : userInput.button as string, userInput.nextPage as string);
   }
 
   private async provideMoneyOwed(totalMoneyOwed: actionRecord, page: Page) {
@@ -496,7 +537,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideEvidence.label as string, provideEvidence.input as number);
     await performAction('inputText', provideEvidence.label, testInput);
     fieldsMap.set(provideEvidence.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideEvidence?.button ? provideEvidence.button = 'Continue' : provideEvidence.button as string, provideEvidence.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideEvidence?.button ? provideEvidence.button = evictionRisksPosed.continueButton : provideEvidence.button as string, provideEvidence.nextPage as string);
   }
 
   private async selectLanguageUsed(languageDetails: actionRecord, page: Page) {

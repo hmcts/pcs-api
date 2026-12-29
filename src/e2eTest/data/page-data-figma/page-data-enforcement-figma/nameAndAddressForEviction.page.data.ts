@@ -7,6 +7,7 @@ export const nameAndAddressForEviction = {
   nameAndAddressPageForEvictionQuestion: `Is this the correct name and address for the eviction?`,
   yesRadioOption: `Yes`,
   noRadioOption: `No`,
+  personsUnknownDynamic: `Person(s) unknown`,
   summarySaveApplicationLink: `I want to save this application and return to it later`,
   previousButton: `Previous`,
   continueButton: `Continue`,

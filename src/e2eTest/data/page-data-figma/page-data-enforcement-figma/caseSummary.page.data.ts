@@ -1,6 +1,7 @@
 export const caseSummary = {
   title: 'Create a case - HM Courts & Tribunals Service - GOV.UK',
   mainHeader: 'Summary',
+  casePartiesHeader: 'Case Parties',
   nextStepEventList: 'Next step',
   amendRepresentativeDetails: 'Amend representative’s details',
   linkCaseEvent: 'Link cases',
