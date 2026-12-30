@@ -31,6 +31,8 @@ export * from '@data/page-data-cy/page-data-enforcement-cy/violentAggressiveRisk
 export * from '@data/page-data-cy/page-data-enforcement-cy/languageUsed.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/vulnerableAdultsChildren.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/explainHowDefendantsReturned.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/evidenceUpload.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/warrantOfRestitutionAnyoneAtPropertyRiskIntro.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/shareEvidenceWithJudge.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/confirmEvictionDetails.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/evictionDate.page.data.cy';
@@ -40,3 +42,5 @@ export * from '@data/page-data-cy/page-data-enforcement-cy/cannotApplyForWarrant
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruth.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruthWrit.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/checkYourAnswersEnforcement.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/payTheClaimFeeConfirm.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/theNICEWillChoose.page.data.cy';
