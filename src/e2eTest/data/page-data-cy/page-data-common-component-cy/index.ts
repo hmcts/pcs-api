@@ -18,7 +18,10 @@ export * from '@data/page-data-cy/page-data-common-component-cy/history.page.dat
 export * from '@data/page-data-cy/page-data-common-component-cy/home.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/manageCaseFlags.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/noResultFound.page.data.cy';
-export * from '@data/page-data-cy/page-data-common-component-cy/page-data-legalRepresentative-cy';
+export * from '@data/page-data-cy/page-data-legalRepresentative-cy/checkAndSubmit.page.data.cy';
+export * from '@data/page-data-cy/page-data-legalRepresentative-cy/clientDetails.page.data.cy';
+export * from '@data/page-data-cy/page-data-legalRepresentative-cy/noc.page.data.cy';
+export * from '@data/page-data-cy/page-data-legalRepresentative-cy/noticeOfChangeSuccessful.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/reasonsForPossession.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/resumeClaim.page.data.cy';
 export * from '@data/page-data-cy/page-data-common-component-cy/resumeClaimOptions.page.data.cy';

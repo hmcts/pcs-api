@@ -7,4 +7,5 @@ export const noticeOfChangeSuccessful = {
   thisIsNewOnlineProcessParagraph: ` Mae hon yn broses ar-lein newydd - nid oes angen i chi ffeilio unrhyw ddogfennau pellach mewn perthynas â'r hysbysiad o newid i'r llys.`,
   viewThisCaseLink: `Gweld yr achos hwn`,
   viewCaseListLink: `Gweld y rhestr achosion`,
+  noticeOfChangeSuccessfulPanelText: `Hysbysiad o newid yn llwyddiannus Rydych chi nawr yn cynrychioli cleient ar achos`,
 };
