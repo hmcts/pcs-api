@@ -16,4 +16,6 @@ export const claimantCircumstances = {
   previousButton: `Yn ôl`,
   continueButton: `Parhau`,
   cancelLink: `Canslo`,
+  cyaIsThereAnyInfoDynamicQuestion: `A oes yna unrhyw wybodaeth yr hoffech ei darparu am amgylchiadau claimant?`,
+  cyaGiveDetailsAboutDynamicParagraph: `Rhowch fanylion am amgylchiadau claimant`,
 };

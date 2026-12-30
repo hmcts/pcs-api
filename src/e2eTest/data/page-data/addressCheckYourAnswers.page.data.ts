@@ -8,4 +8,5 @@ export const addressCheckYourAnswers = {
   previousButton: `Previous`,
   saveAndContinueButton: `Save and continue`,
   cancelLink: `Cancel`,
+  caseCreatedBanner: 'Case #.* has been created.',
 };

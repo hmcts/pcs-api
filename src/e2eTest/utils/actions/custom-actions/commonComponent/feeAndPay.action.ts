@@ -1,8 +1,7 @@
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { expect, Page } from '@playwright/test';
 import { performAction, performActions, performValidation } from '@utils/controller';
-import { enterPaymentDetails } from '@data/page-data/enterPaymentDetails.page.data';
-import { caseSummary, serviceRequest } from '@data/page-data';
+import { caseSummary, enterPaymentDetails, serviceRequest } from '@data/index.selector.commonComponent';
 import { backDateTheCasePaymentApiData } from '@data/api-data/backDateTheCasePayment.api.data';
 import { refundAndRemission } from '@data/user-data/staff.user.data';
 import Axios from "axios";
@@ -39,7 +38,7 @@ export class FeeAndPayAction implements IAction {
     }
     await performAction('clickRadioButton', { option: paymentOptions.payByOption });
     await performAction('select', paymentOptions.pbaLabel, paymentOptions.pbaValue);
-    const locator = page.locator('button', { hasText: 'Confirm payment' });
+    const locator = page.locator('button', { hasText: String(paymentOptions.confirmButton) });
     await expect(locator).toBeDisabled();
     await performAction('inputText', paymentOptions.referenceLabel, paymentOptions.referenceText);
     await page.click('body');
@@ -175,7 +174,7 @@ export class FeeAndPayAction implements IAction {
     await performAction('clickButton', serviceRequest.issueRefundButton);
     await this.selectFeeForRefund(page, serviceRequest.recoveryOfLandCountyCourtCheckbox, serviceRequest.refundAmountValue);
     await performAction('clickButton', serviceRequest.continueButton);
-    await page.locator('.govuk-radios__item').filter({ hasText: 'Amended claim' }).locator('input').check();
+    await page.locator('.govuk-radios__item').filter({ hasText: serviceRequest.amendClaimsRadioOption }).locator('input').check();
     await performAction('clickButton', serviceRequest.continueButton);
     await performAction('inputText', serviceRequest.refundInformationLabel, refundAndRemission.requesterEmail);
     await performAction('clickButton', serviceRequest.continueButton);

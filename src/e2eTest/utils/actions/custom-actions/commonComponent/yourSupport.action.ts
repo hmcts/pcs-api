@@ -3,6 +3,7 @@ import { Page } from '@playwright/test';
 import { performAction, performValidation } from '@utils/controller';
 import { createCaseApiData } from "@data/api-data";
 import { formatTheCaseNumber } from "@utils/common/string.utils";
+import { caseSummary } from '@data/index.selector.commonComponent';
 
 export class YourSupportAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord, data?: actionData): Promise<void> {
@@ -19,11 +20,11 @@ export class YourSupportAction implements IAction {
     if (process.env.CASE_NUMBER) {
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Case number: ${formatTheCaseNumber(process.env.CASE_NUMBER)}`
+        text: `${caseSummary.caseNumberLabel} ${formatTheCaseNumber(process.env.CASE_NUMBER)}`
       });
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Property address: ${createCaseApiData.createCasePayload.propertyAddress.AddressLine1}, ${createCaseApiData.createCasePayload.propertyAddress.PostTown}, ${createCaseApiData.createCasePayload.propertyAddress.PostCode}`
+        text: `${caseSummary.propertyAddressLabel} ${createCaseApiData.createCasePayload.propertyAddress.AddressLine1}, ${createCaseApiData.createCasePayload.propertyAddress.PostTown}, ${createCaseApiData.createCasePayload.propertyAddress.PostCode}`
       });
     }
   }

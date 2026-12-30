@@ -24,4 +24,6 @@ export const home =
     tasks: 'Tasks',
     signOutButton: 'Sign out',
     saveForLater: 'Save For Later',
+    claimDetailsText: 'Claim details',
+    addNewButton: 'Add new',
   };
