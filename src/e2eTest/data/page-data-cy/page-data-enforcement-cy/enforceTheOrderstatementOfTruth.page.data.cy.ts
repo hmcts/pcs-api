@@ -1,34 +1,34 @@
 export const statementOfTruth = (testTitle: string) => ( {
-  EnforceTheOrderCaption: `Enforce the order`,
-  mainHeader: `Statement of truth`,
-  iCertifyCheckboxDynamic: `I certify that:`,
+  EnforceTheOrderCaption: `Gorfodi'r gorchymyn`,
+  mainHeader: `Datganiad gwirionedd`,
+  iCertifyCheckboxDynamic: `Rwy’n tystio:`,
   clarificationLabelOneList: testTitle.includes('NonSuspendedOrder')
-    ? `the defendant has not vacated the land as ordered`
-    : `the defendant has not vacated the land as ordered and has failed to comply with the terms upon which the order was suspended.`,
+    ? `nid yw’r diffynnydd wedi gadael y tir fel y gorchmynnwyd`
+    : `nid yw’r diffynnydd wedi gadael y tir fel y gorchmynnwyd ac mae wedi methu â chydymffurfio â thelerau atal y gorchymyn.`,
   clarificationLabelTwoList: testTitle.includes('NonSuspendedOrder')
     ? ``
-    : `a statement of the payments due and made under the judgement or order is attached to this request.`,
+    : `mae datganiad o’r taliadau sy’n ddyledus ac a wnaed yn sgil y dyfarniad neu’r gorchymyn wedi’i atodi i’r cais hwn.`,
   clarificationLabelThreeList: testTitle.includes('NonSuspendedOrder')
-    ? `I believe that the facts stated in this claim form are true.`
-    : `The claimant believes that the facts stated in this claim form are true. I am authorised by the claimant to sign this statement.`,
-  fullNameHiddenTextLabel: `Full name`,
-  nameOfFirmHiddenTextLabel: `Name of firm`,
-  positionOrOfficeHeldHiddenTextLabel: `Position or office held`,
+    ? `Credaf bod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir.`
+    : `Creda’r hawlydd fod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir. Fe’m hawdurdodir gan yr hawlydd i lofnodi’r datganiad hwn.`,
+  fullNameHiddenTextLabel: `Enw llawn`,
+  nameOfFirmHiddenTextLabel: `Enw’r cwmni`,
+  positionOrOfficeHeldHiddenTextLabel: `Safle neu swydd a ddelir`,
   fullNameHiddenTextInput: `John Doe`,
   nameOfFirmHiddenTextInput: `Doe & Co Solicitors`,
   positionOrOfficeHeldHiddenTextInput: `Solicitor`,
-  completedByParagraph: `Completed by`,
-  claimantRadioOption: `Claimant`,
-  claimantLegalRepresentativeRadioOption: `Claimant’s legal representative (as defined by CPR 2.3 (1))`,
-  summarySaveApplicationLink: `I want to save this application and return to it later`,
+  completedByParagraph: `Cwblhawyd gan`,
+  claimantRadioOption: `Hawlydd`,
+  claimantLegalRepresentativeRadioOption: `Cynrychiolydd cyfreithiol yr hawlydd (fel y’i diffinnir gan CPR 2.3(1))`,
+  summarySaveApplicationLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
   errorValidation: `NO`,//set it to `NO` before raising a PR
   errorValidationType: { one: `moneyField`, two: `textField`, three: `radioOptions`, four: `checkBox`, five: `moneyFieldAndRadioOption` },
   errorValidationField: {
     errorCheckBoxOption: [
-      { type: `none`, input: ``, errMessage: `Field is required` }
+      { type: `none`, input: ``, errMessage: `Field yn ofynnol` }
     ],
     errorRadioOption: [
-      { type: `none`, input: ``, isSOT: true, errInlineMessage: `Field is required`, errMessage: `Field is required` }
+      { type: `none`, input: ``, isSOT: true, errInlineMessage: `Field yn ofynnol`, errMessage: `Field yn ofynnol` }
     ],
     errorTextField1: [
       { type: `moreThanMax`, input: 100, errMessage: `Full name exceeds the maximum length` },
@@ -43,6 +43,6 @@ export const statementOfTruth = (testTitle: string) => ( {
       { type: `empty`, input: `EMPTY`, errMessage: `Position or office held is required` },
     ]
   },
-  previousButton: `Previous`,
-  continueButton: `Continue`,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
 })

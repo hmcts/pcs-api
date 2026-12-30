@@ -1,11 +1,11 @@
 export const checkYourAnswersEnforcement = {
-  EnforceTheOrderCaption: `Enforce the order`,
-  mainHeader: `Enforce the order`,
-  checkYourAnswersHeader: `Check your answers`,
-  checkTheInformationTextLabel: `Check the information below carefully.`,
-  positionOrOfficeHeldHiddenTextLabel: `Position or office held`,
-  previousButton: `Previous`,
-  submitApplication: `Submit application`,
-  cancelLink: `Cancel`,
-  changeLink: `Change`
+  EnforceTheOrderCaption: `Gorfodi'r gorchymyn`,
+  mainHeader: `Gorfodi'r gorchymyn`,
+  checkYourAnswersHeader: `Gwiriwch eich atebion`,
+  checkTheInformationTextLabel: `Gwiriwch yr wybodaeth isod yn ofalus.`,
+  positionOrOfficeHeldHiddenTextLabel: `Safle neu swydd a ddelir`,
+  previousButton: `Yn ôl`,
+  submitApplication: `Submit application`, // Displayed in English in AAT
+  cancelLink: `Canslo`,
+  changeLink: `Newid`
 }

@@ -17,7 +17,7 @@ export const caseSummary = {
   HistoryTab: 'History',
   linkedCasesTab: 'Linked Cases',
   linkedCasesHeader: 'Linked cases',
-  serviceRequestTab: 'Service Request',
+  serviceRequestTab: `Cais i Gyflwyno`,
   requestSupport: 'Request support',
   manageSupport: 'Manage support',
   reviewSupport: 'Review support request',
@@ -30,8 +30,8 @@ export const caseSummary = {
   enterAGenApp: 'Enter a general application',
   manageParties: 'Manage parties',
   manageHearing: 'Manage hearing',
-  deleteDraftApplicationEvent: 'Delete draft application',
-  resumeDraftApplicationEvent: 'Resume draft application',
+  deleteDraftApplicationEvent: `Dileu y cais drafft`,
+  resumeDraftApplicationEvent: `Ail-gychwyn y cais drafft`,
   deleteDraftResponse: 'Delete draft response',
   addJudicialNote: 'Add a judicial note'
 }

@@ -8,13 +8,13 @@ export const violentAggressiveRisk = {
   previousButton: `Yn ôl`,
   continueButton: `Parhau`,
   cancelLink: `Canslo`,
-  eventCouldNotBeCreatedErrorMessageHeader: `The event could not be created`,
+  eventCouldNotBeCreatedErrorMessageHeader: `The event could not be created`, // Displayed in English in AAT
   errorValidation: `NO`,//set it to `NO` before raising a PR
   errorValidationType: { one: `moneyField`, two: `textField`, three: `radioOptions`, four: `checkBox`,five: `moneyFieldAndRadioOption` },
   errorValidationField: {
     errorTextField: [
-      { type: `moreThanMax`, input: `MAXPLUS`, errMessage: `In ‘How have they been violent or aggressive?’, you have entered more than the maximum number of characters (6,800)` },
-      { type: `empty`, input: `EMPTY`, errMessage: `How have they been violent or aggressive? is required` },
+      { type: `moreThanMax`, input: `MAXPLUS`, errMessage: `In ‘How have they been violent or aggressive?’, you have entered more than the maximum number of characters (6,800)` }, // Displayed in English in AAT
+      { type: `empty`, input: `EMPTY`, errMessage: `Sut maent wedi bod yn dreisgar neu'n ymosodol? yn ofynnol` },
     ]
   }
 }

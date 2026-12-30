@@ -1,26 +1,26 @@
 export const statementOfTruthWrit = (testTitle: string) => ({
-  EnforceTheOrderCaption: `Enforce the order`,
-  mainHeader: `Statement of truth`,
-  iCertifyCheckboxDynamic: `I certify that:`,
-  clarificationTextOne: `The details I have given are correct and that to my knowledge there is no application or other procedure pending.`,
-  clarificationTextTwo: `I request an order for enforcement in the High Court by writ of possession.`,
+  EnforceTheOrderCaption: `Gorfodi'r gorchymyn`,
+  mainHeader: `Datganiad gwirionedd`,
+  iCertifyCheckboxDynamic: `Rwy’n tystio:`,
+  clarificationTextOne: `Y manylion a roddwyd gennyf yn gywir a hyd y gwyddwn nid oes unrhyw gais na gweithdrefn arall yn yr arfaeth.`,
+  clarificationTextTwo: `Rwy’n gofyn am orchymyn gorfodi yn yr Uchel Lys drwy writ meddiant.`,
   clarificationLabelThreeList: testTitle.includes('ClaimantSOT')
-    ? `I believe that the facts stated in this claim form are true.`
-    : `The claimant believes that the facts stated in this claim form are true. I am authorised by the claimant to sign this statement.`,
-  completedByParagraph: `Completed by`,
-  claimantRadioOption: `Claimant`,
-  claimantLegalRepresentativeRadioOption: `Claimant’s legal representative (as defined by CPR 2.3 (1))`,
-  summarySaveApplicationLink: `I want to save this application and return to it later`,
-  previousButton: `Previous`,
-  continueButton: `Continue`,
+    ? `Credaf bod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir.`
+    : `Creda’r hawlydd fod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir. Fe’m hawdurdodir gan yr hawlydd i lofnodi’r datganiad hwn.`,
+  completedByParagraph: `Completed by`, // Displayed in English in AAT
+  claimantRadioOption: `Hawlydd`,
+  claimantLegalRepresentativeRadioOption: `Cynrychiolydd cyfreithiol yr hawlydd (fel y’i diffinnir gan CPR 2.3(1))`,
+  summarySaveApplicationLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
   errorValidation: `NO`,//set it to `NO` before raising a PR
   errorValidationType: { one: `moneyField`, two: `textField`, three: `radioOptions`, four: `checkBox`, five: `moneyFieldAndRadioOption` },
   errorValidationField: {
     errorCheckBoxOption: [
-      { type: `none`, input: ``, errMessage: `Field is required` }
+      { type: `none`, input: ``, errMessage: `Field yn ofynnol` }
     ],
     errorRadioOption: [
-      { type: `none`, input: ``, isSOT: true, errInlineMessage: `Field is required`, errMessage: `Field is required` }
+      { type: `none`, input: ``, isSOT: true, errInlineMessage: `Field yn ofynnol`, errMessage: `Field yn ofynnol` }
     ],
     errorTextField1: [
       { type: `moreThanMax`, input: 100, errMessage: `Full name exceeds the maximum length` },
@@ -35,9 +35,9 @@ export const statementOfTruthWrit = (testTitle: string) => ({
       { type: `empty`, input: `EMPTY`, errMessage: `Position or office held is required` },
     ]
   },
-  fullNameHiddenTextLabel: `Full name`,
-  nameOfFirmHiddenTextLabel: `Name of firm`,
-  positionOrOfficeHeldHiddenTextLabel: `Position or office held`,
+  fullNameHiddenTextLabel: `Enw llawn`,
+  nameOfFirmHiddenTextLabel: `Enw’r cwmni`,
+  positionOrOfficeHeldHiddenTextLabel: `Safle neu swydd a ddelir`,
   fullNameHiddenTextInput: `John Doe`,
   nameOfFirmHiddenTextInput: `Doe & Co Solicitors`,
   positionOrOfficeHeldHiddenTextInput: `Solicitor`,
