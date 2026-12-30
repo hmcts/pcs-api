@@ -6,12 +6,16 @@ import {
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
-import { caseSummary, user } from '@data/page-data';
-import { beforeYouStart } from '@data/page-data/beforeYouStart.page.data';
-import { selectCasesToLink } from '@data/page-data/selectCasesToLink.page.data';
-import { selectCasesToUnLink } from '@data/page-data/selectCasesToUnLink.page.data';
-import { checkYourAnswersCaseLinking } from '@data/page-data/checkYourAnswersCaseLinking.page.data';
+import { user } from '@data/page-data';
+import {
+  beforeYouStart,
+  caseSummary,
+  checkYourAnswersCaseLinking,
+  selectCasesToLink,
+  selectCasesToUnLink
+} from '@data/index.selector.commonComponent';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { staff } from '@data/user-data/staff.user.data';
 import { judicial } from '@data/user-data/judicial.user.data';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
@@ -44,6 +48,7 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
   test('Case Linking can be done and managed by Hearing Centre Team Lead @caseLinking', async ({page}) => {
     await performAction('login', {email: staff.pcs_hearing_centre_team_leader_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('selectEventAndGo', {
       eventType: caseSummary.linkCaseEvent,
@@ -66,7 +71,7 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     });
     await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
     await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Link cases');
+    await performValidation('bannerAlert', checkYourAnswersCaseLinking.linkCasesSuccessBanner);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.manageCaseEvent,
       nextPage: beforeYouStart.mainHeader
@@ -77,13 +82,14 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performAction('selectCasesToUnLink', { caseRefInput: caseNumbers });
     await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
     await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case links');
+    await performValidation('bannerAlert', checkYourAnswersCaseLinking.manageCaseLinksSuccessBanner);
     await performAction('verifyLinkedCases', { caseRefInput: caseNumbers });
   });
 
   test('Case Linking can be done and managed by Hearing Centre Administrator @caseLinking', async ({page}) => {
     await performAction('login', {email: staff.pcs_hearing_centre_administrator_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('selectEventAndGo', {
       eventType: caseSummary.linkCaseEvent,
@@ -106,7 +112,7 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     });
     await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
     await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Link cases');
+    await performValidation('bannerAlert', checkYourAnswersCaseLinking.linkCasesSuccessBanner);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.manageCaseEvent,
       nextPage: beforeYouStart.mainHeader
@@ -117,7 +123,7 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performAction('selectCasesToUnLink', { caseRefInput: caseNumbers });
     await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
     await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case links');
+    await performValidation('bannerAlert', checkYourAnswersCaseLinking.manageCaseLinksSuccessBanner);
     await performAction('verifyLinkedCases', { caseRefInput: caseNumbers });
   });
 });
@@ -127,6 +133,7 @@ test.describe('[Common Component Case Linking - Access Management] @nightly @cas
   test('CTSC Admin users can view but cannot create, manage case linking @CC @caseLinking', async ({page}) => {
      await performAction('login', {email: staff.pcs_ctsc_team_leader_email, password: process.env.IDAM_PCS_USER_PASSWORD});
      await dismissCookieBanner(page, 'analytics');
+     await switchToWelshIfEnabled(page);
      await performAction('navigateToCaseSummary', 'yes');
      await performAction('canLinkCases', 'no');
      await performAction('canManageCases', 'no');
@@ -136,6 +143,7 @@ test.describe('[Common Component Case Linking - Access Management] @nightly @cas
   test('Judicial users can view but cannot create manage case linking @CC @caseLinking', async ({ page }) => {
     await performAction('login', { email: judicial.possession_Salaried_Judge_email1, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('canLinkCases', 'no');
     await performAction('canManageCases', 'no');
@@ -149,6 +157,7 @@ test.describe('[Common Component Case Linking - Access Management] @nightly @cas
     await performAction('submitCaseAPIDynamicUsers', { data: submitCaseApiData.submitCasePayloadCaseSummary(), email: user.claimantSolicitor.email, password: user.claimantSolicitor.password });
     await performAction('updatePaymentAPI');
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('canLinkCases', 'no');
     await performAction('canManageCases', 'no');
@@ -158,6 +167,7 @@ test.describe('[Common Component Case Linking - Access Management] @nightly @cas
   test('WLU user can view but cannot create or manage case linking @CC @caseLinking', async ({ page }) => {
     await performAction('login', {email: staff.pcs_wlu_administrator_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('canLinkCases', 'no');
     await performAction('canManageCases', 'no');
@@ -167,6 +177,7 @@ test.describe('[Common Component Case Linking - Access Management] @nightly @cas
   test('WLU Team Lead user can view but cannot create or manage case linking @CC @caseLinking', async ({ page }) => {
    await performAction('login', {email: staff.pcs_wlu_team_leader_ca_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary', 'yes');
     await performAction('canLinkCases', 'no');
     await performAction('canManageCases', 'no');

@@ -2,9 +2,10 @@ import {initializeExecutor, performAction, performValidation} from '@utils/contr
 import {allPartyDetails, caseNumber} from '@utils/actions/custom-actions/createCase.action';
 import {test} from '@utils/test-fixtures';
 import {createCaseApiData, submitCaseApiData} from '@data/api-data';
-import {caseSummary, home, user} from '@data/page-data';
-import {reviewSupport} from '../../data/page-data/page-data-common-component/reviewSupport.page.data';
+import {user} from '@data/page-data';
+import {caseSummary, home, reviewSupport} from '@data/index.selector.commonComponent';
 import {dismissCookieBanner} from '@config/cookie-banner';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import {BrowserContext, Page} from '@playwright/test';
 import { staff } from '@data/user-data/staff.user.data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -55,6 +56,7 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
   test('Approve the support request', async ({page}) => {
     await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
 
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
@@ -90,18 +92,19 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performValidation('mainHeader', reviewSupport.mainHeader);
     await performAction('inputText', reviewSupport.addCommentLabel, reviewSupport.addCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('signOut');
 
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', {email: user.hearingCenterAdmin.email, password: user.hearingCenterAdmin.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('select', caseSummary.nextStepEventList, caseSummary.reviewSupport);
     await performAction('clickButton', caseSummary.go);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
-    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Special measure, Evidence by live link (Claimant Test Create Support)` });
+    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.manageSupportPartyLabel} - ${reviewSupport.manageSupportSpecialMeasureType}, ${reviewSupport.evidenceByLiveLinkOption} (${reviewSupport.addCommentText})` });
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
     await performAction('inputText', reviewSupport.reviewCommentLabel, reviewSupport.reviewCommentText);
@@ -109,12 +112,13 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
     await performAction('clickButton', reviewSupport.submitButton);
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Review support request`);
+    await performValidation('bannerAlert', reviewSupport.reviewSupportSuccessBanner);
   });
 
   test('Inactive the support request', async ({page}) => {
     await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
 
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
@@ -150,18 +154,19 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performValidation('mainHeader', reviewSupport.mainHeader);
     await performAction('inputText', reviewSupport.addCommentLabel, reviewSupport.addCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('signOut');
 
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', {email: user.hearingCenterAdmin.email, password: user.hearingCenterAdmin.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('select', caseSummary.nextStepEventList, caseSummary.reviewSupport);
     await performAction('clickButton', caseSummary.go);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
-    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Special measure, Evidence by live link (Claimant Test Create Support)` });
+    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.manageSupportPartyLabel} - ${reviewSupport.manageSupportSpecialMeasureType}, ${reviewSupport.evidenceByLiveLinkOption} (${reviewSupport.addCommentText})` });
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
     await performAction('inputText', reviewSupport.reviewCommentLabel, reviewSupport.reviewCommentText);
@@ -169,12 +174,13 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
     await performAction('clickButton', reviewSupport.submitButton);
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Review support request`);
+    await performValidation('bannerAlert', reviewSupport.reviewSupportSuccessBanner);
   });
 
   test('Not approve the support request', async ({page}) => {
     await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
 
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
@@ -210,18 +216,19 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performValidation('mainHeader', reviewSupport.mainHeader);
     await performAction('inputText', reviewSupport.addCommentLabel, reviewSupport.addCommentText);
     await performAction('clickButton', reviewSupport.continueButton);
-    await performAction('clickButton', 'Submit');
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
+    await performAction('clickButton', reviewSupport.submitButton);
+    await performValidation('bannerAlert', reviewSupport.requestSupportSuccessBanner);
     await performAction('signOut');
 
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', {email: user.hearingCenterAdmin.email, password: user.hearingCenterAdmin.password});
     await dismissCookieBanner(page, 'analytics');
+    await switchToWelshIfEnabled(page);
     await performAction('navigateToCaseSummary');
     await performAction('select', caseSummary.nextStepEventList, caseSummary.reviewSupport);
     await performAction('clickButton', caseSummary.go);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
-    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Special measure, Evidence by live link (Claimant Test Create Support)` });
+    await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.manageSupportPartyLabel} - ${reviewSupport.manageSupportSpecialMeasureType}, ${reviewSupport.evidenceByLiveLinkOption} (${reviewSupport.addCommentText})` });
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
     await performAction('inputText', reviewSupport.reviewCommentLabel, reviewSupport.reviewCommentText);
@@ -230,7 +237,7 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('clickButton', reviewSupport.continueButton);
     await performValidation('mainHeader', reviewSupport.reviewSupportHeader);
     await performAction('clickButton', reviewSupport.submitButton);
-    await performValidation('bannerAlert', `Case #.* has been updated with event: Review support request`);
+    await performValidation('bannerAlert', reviewSupport.reviewSupportSuccessBanner);
   });
 
 });
