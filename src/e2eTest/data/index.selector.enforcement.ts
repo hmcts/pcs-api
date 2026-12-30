@@ -1,5 +1,19 @@
-import * as englishDataEnforcement from './page-data/page-data-enforcement';
+import * as englishIndex from './page-data/page-data-enforcement';
+import { confirm as englishConfirm } from './page-data/page-data-enforcement/confirm.page.data';
+import { deleteThisDraftApplication as englishDeleteThisDraftApplication } from './page-data/page-data-enforcement/deleteThisDraftApplication.page.data';
+import { draftApplicationDeleted as englishDraftApplicationDeleted } from './page-data/page-data-enforcement/draftApplicationDeleted.page.data';
+import { enterBreathingSpaceCaseworker as englishEnterBreathingSpaceCaseworker } from './page-data/page-data-enforcement/enterBreathingSpaceCaseworker.page.data';
 import * as welshDataEnforcement from './page-data-cy/page-data-enforcement-cy';
+
+// English pages and text the tests need that the English index and page files do not hold.
+const englishDataEnforcement = {
+  ...englishIndex,
+  confirm: englishConfirm,
+  deleteThisDraftApplication: englishDeleteThisDraftApplication,
+  draftApplicationDeleted: englishDraftApplicationDeleted,
+  enterBreathingSpaceCaseworker: englishEnterBreathingSpaceCaseworker,
+  nameAndAddressForEviction: { ...englishIndex.nameAndAddressForEviction, personsUnknownDynamic: `Person(s) unknown` },
+};
 
 // Welsh: a page without a .cy file fails the test that uses it with 'Welsh page data file not found'.
 const notFound = (page: string) => new Proxy({}, { get: (_t, key) => { if (typeof key === 'string' && key !== 'then') throw new Error(`Welsh page data file not found: ${page}.page.data.cy.ts`); } });
