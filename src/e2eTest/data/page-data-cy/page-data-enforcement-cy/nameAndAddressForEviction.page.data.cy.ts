@@ -4,6 +4,7 @@ export const nameAndAddressForEviction = {
   nameAndAddressSubHeader:  `Gwiriwch yr enw a’r cyfeiriad ar gyfer y troi allan`,
   defendantsSubHeader: `Diffynyddion`,
   addressSubHeader: `Cyfeiriad`,
+  personsUnknownDynamic: `Unigolyn/Unigolion anhysbys`,
   nameAndAddressPageForEvictionQuestion: `A yw'r enw a'r cyfeiriad hwn yn gywir ar gyfer y troi allan?`,
   yesRadioOption: `Ydw`,
   noRadioOption: `Nac ydw`,

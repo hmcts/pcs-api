@@ -31,4 +31,7 @@ export const cyaIgnoreQuestions = [
   'Next step',
   'TEMPORARY TEST ONLY - Has the claim been transferred to the High Court?',
   'TEMPORARY TEST ONLY - Was the general application to transfer to the High Court successful?',
+  // Welsh text of 'I certify that:' and 'TEMPORARY TEST ONLY - Has the claim been transferred…' above
+  'Rwy’n tystio:',
+  `PRAWF DROS DRO YN UNIG - A yw'r hawliad wedi'i drosglwyddo i'r Uchel Lys?`,
 ];

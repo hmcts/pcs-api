@@ -31,6 +31,10 @@ export * from '@data/page-data/page-data-enforcement/verbalOrWrittenThreatsRisk.
 export * from '@data/page-data/page-data-enforcement/violentAggressiveRisk.page.data';
 export * from '@data/page-data/page-data-enforcement/languageUsed.page.data';
 export * from '@data/page-data/page-data-enforcement/vulnerableAdultsChildren.page.data';
+export * from '@data/page-data/page-data-enforcement/confirm.page.data';
+export * from '@data/page-data/page-data-enforcement/deleteThisDraftApplication.page.data';
+export * from '@data/page-data/page-data-enforcement/draftApplicationDeleted.page.data';
+export * from '@data/page-data/page-data-enforcement/enterBreathingSpaceCaseworker.page.data';
 export * from '@data/page-data/page-data-enforcement/explainHowDefendantsReturned.page.data';
 export * from '@data/page-data/page-data-enforcement/shareEvidenceWithJudge.page.data';
 export * from '@data/page-data/page-data-enforcement/confirmEvictionDetails.page.data';

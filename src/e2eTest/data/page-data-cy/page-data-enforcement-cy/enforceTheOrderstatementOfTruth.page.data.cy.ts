@@ -8,7 +8,7 @@ export const statementOfTruth = (testTitle: string) => ( {
   clarificationLabelTwoList: testTitle.includes('NonSuspendedOrder')
     ? ``
     : `mae datganiad o’r taliadau sy’n ddyledus ac a wnaed yn sgil y dyfarniad neu’r gorchymyn wedi’i atodi i’r cais hwn.`,
-  clarificationLabelThreeList: testTitle.includes('NonSuspendedOrder')
+  clarificationLabelThreeList: testTitle.includes('ClaimantSOT')
     ? `Credaf bod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir.`
     : `Creda’r hawlydd fod y ffeithiau a nodir yn y ffurflen hawlio hon yn wir. Fe’m hawdurdodir gan yr hawlydd i lofnodi’r datganiad hwn.`,
   fullNameHiddenTextLabel: `Enw llawn`,

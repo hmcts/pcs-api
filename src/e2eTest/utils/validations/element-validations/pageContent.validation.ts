@@ -1,3 +1,4 @@
+import { reloadWhileTranslationInProgress } from '@utils/common/welsh.utils';
 import test, {Page} from '@playwright/test';
 import {IValidation} from '@utils/interfaces';
 import { escapeForRegex, exactTextWithOptionalWhitespaceRegex } from '@utils/common/string.utils';
@@ -116,6 +117,10 @@ export class PageContentValidation implements IValidation {
     await page.locator(':has-text("Translation in progress")').first()
       .waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     const pageUrl = page.url();
+    // Welsh runs: AAT can take longer than that to translate an event page. This only waits; it never reloads an event.
+    if (pageUrl.includes('/trigger/')) {
+      await reloadWhileTranslationInProgress(page);
+    }
 
     if (PageContentValidation.isCYAPage(pageUrl)) {
       await cyaValidation.validateCYAPage(page);
@@ -294,7 +299,7 @@ export class PageContentValidation implements IValidation {
 
   private async loadPageDataFile(fileName: string, page: Page, testTitle = ''): Promise<any> {
     const isWelsh = process.env.RUN_E2E_IN_WELSH === 'true';
-    const isEnforcement = testTitle.includes('@enforcement');
+    const isEnforcement = testTitle.includes('@enforcement') || page.url().includes('enforceTheOrder');
     const suffix = isWelsh ? 'page.data.cy.ts' : 'page.data.ts';
     const cyBaseDir = isEnforcement
       ? path.join(__dirname, '../../../data/page-data-cy/page-data-enforcement-cy')

@@ -22,7 +22,7 @@ import {
   suspendedOrder,
   violentAggressiveRisk,
   vulnerableAdultsChildren,
-} from '@data/page-data/page-data-enforcement';
+} from '@data/index.selector.enforcement';
 import { Page } from '@playwright/test';
 import { performAction } from '@utils/controller-enforcement';
 import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';

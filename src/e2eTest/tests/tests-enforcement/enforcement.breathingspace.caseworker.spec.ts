@@ -7,6 +7,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseSummary } from '@data/index.selector.enforcement';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 
 const caseSummaryUrl = () =>
   `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
@@ -27,6 +28,8 @@ test.beforeEach(async ({ page }) => {
   await performAction('updatePaymentAPI');
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
   await performAction('navigateToUrl', caseSummaryUrl());
+  await switchToWelshIfEnabled(page);
+  await performAction('openSummaryTabIfWelsh');
   await performValidation('mainHeader', caseSummary.mainHeader);
 });
 
@@ -65,6 +68,7 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
         // Load the case list first so the case page is fetched again, not just re-shown from the same document.
         await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
         await performAction('navigateToUrl', caseSummaryUrl());
+        await performAction('openSummaryTabIfWelsh');
         await performValidation('mainHeader', caseSummary.mainHeader);
         await performValidation('dropdownOption', caseSummary.nextStepEventList, {
           text: caseSummary.confirmEvictionEvent,

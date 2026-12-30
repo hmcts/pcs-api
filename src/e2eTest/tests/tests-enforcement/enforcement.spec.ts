@@ -2,7 +2,7 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { home } from '@data/page-data-cy';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -34,13 +34,12 @@ import {
   missedPayments,
   cannotApplyForWarrantInfo,
   checkYourAnswersEnforcement,
+  confirm,
+  payTheClaimFeeConfirm,
 } from '@data/index.selector.enforcement';
-import { confirm } from '@data/page-data/page-data-enforcement/confirm.page.data';
-import { serviceRequest } from '@data/page-data';
-
-import {payTheClaimFeeConfirm,
-} from '@data/page-data/page-data-enforcement';
-import { chooseAnApplication } from '@data/index.selector.genApps';
+import { serviceRequest } from '@data/index.selector.commonComponent';
+// Opens in English even in Welsh runs, so the English page data is used.
+import { chooseAnApplication } from '@data/page-data/page-data-genApps/chooseAnApplication.page.data';
 
 let sotWarrant: ReturnType<typeof statementOfTruth>;
 
@@ -98,10 +97,9 @@ test.beforeEach(async ({ page }, testInfo) => {
   payClaimFeeWarrant = payTheClaimFeeConfirm(test.info().title);
   sotWarrant = statementOfTruth(test.info().title);
 
-  if (process.env.RUN_E2E_IN_WELSH === 'true') {
-    await performAction('clickButton', home.cymraegLink);
-  }
+  await switchToWelshIfEnabled(page);
 
+  await performAction('openSummaryTabIfWelsh');
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
     timeout: VERY_LONG_TIMEOUT,
@@ -809,6 +807,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       nextPage: nameAndAddressForEviction.mainHeader,
     });
     await performAction('clickButton', nameAndAddressForEviction.cancelLink);
+    await performAction('openSummaryTabIfWelsh');
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('resumeDraftApplication');
 
@@ -816,9 +815,11 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     const caseSummaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
     await test.step('HDPI-6354: draft application is still there when the case is reopened', async () => {
       await performAction('clickButton', enforcementApplication.cancelLink);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
       await performAction('navigateToUrl', caseSummaryUrl);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: true });
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: true });
@@ -829,6 +830,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       await performAction('deleteDraftApplication');
       await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
       await performAction('navigateToUrl', caseSummaryUrl);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: true });
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: false });
@@ -843,6 +845,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       // Load the case list first so the case page is fetched again, not just re-shown from the same document.
       await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
       await performAction('navigateToUrl', caseSummaryUrl);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.confirmEvictionEvent, shouldBeAvailable: true });
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
@@ -864,6 +867,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       nextPage: nameAndAddressForEviction.mainHeader,
     });
     await performAction('clickButton', nameAndAddressForEviction.cancelLink);
+    await performAction('openSummaryTabIfWelsh');
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('resumeDraftApplication');
 
@@ -871,9 +875,11 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     const caseSummaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
     await test.step('HDPI-6354: draft application is still there when the case is reopened', async () => {
       await performAction('clickButton', enforcementApplication.cancelLink);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
       await performAction('navigateToUrl', caseSummaryUrl);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: true });
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: true });
@@ -884,6 +890,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       await performAction('deleteDraftApplication');
       await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
       await performAction('navigateToUrl', caseSummaryUrl);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: true });
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: false });
@@ -898,6 +905,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       // Load the case list first so the case page is fetched again, not just re-shown from the same document.
       await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
       await performAction('navigateToUrl', caseSummaryUrl);
+      await performAction('openSummaryTabIfWelsh');
       await performValidation('mainHeader', caseSummary.mainHeader);
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.confirmEvictionEvent, shouldBeAvailable: true });
       await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
@@ -916,6 +924,7 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
       nextPage: nameAndAddressForEviction.mainHeader,
     });
     await performAction('clickButton', nameAndAddressForEviction.cancelLink);
+    await performAction('openSummaryTabIfWelsh');
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('resumeDraftApplication');
   });

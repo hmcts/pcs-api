@@ -113,6 +113,7 @@ export class ActionEnforcementRegistry {
     ['verifyFeeStatusInServiceTab', new EnforcementAction()],
     ['selectPaymentByCard', new EnforcementAction()],
     ['enterPaymentDetails', new EnforcementAction()],
+    ['openSummaryTabIfWelsh', new EnforcementAction()],
     ['enterBreathingSpaceAsCaseworkerInNewSession', new BreathingSpaceCaseworkerAction()],
     ['validateBreathingSpaceConfirmation', new BreathingSpaceCaseworkerAction()],
     ['validateBreathingSpaceSummaryDetails', new BreathingSpaceCaseworkerAction()],
