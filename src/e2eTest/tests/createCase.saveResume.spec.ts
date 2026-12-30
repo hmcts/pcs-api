@@ -15,9 +15,7 @@ import {
   resumeClaimOptions,
   user,
   whatAreYourGroundsForPossession,
-  home
-} from '@data/page-data';
-import {
+  home,
   claimantType,
   claimType,
   claimantInformation,
@@ -43,7 +41,7 @@ import {
   underlesseeMortgageeEntitledToClaimRelief,
   wantToUploadDocuments,
   statementOfTruth,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { dismissCookieBanner } from '@config/cookie-banner';

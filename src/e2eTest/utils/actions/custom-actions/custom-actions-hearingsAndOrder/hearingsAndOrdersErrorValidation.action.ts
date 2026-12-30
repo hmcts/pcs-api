@@ -3,7 +3,7 @@ import { performAction } from '@utils/controller-caseManagement';
 import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';
 import {  
   addJudicialNotes
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 
 export class ErrorValidationHOAction implements IAction {
   async execute(page: Page, action: string, errorFlag: string | actionRecord, roles?: actionData): Promise<void> {

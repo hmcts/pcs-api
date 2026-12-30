@@ -16,7 +16,7 @@ import {
   confirmStatusForFlag,
   whyDoYouNeedToAccessThisCase,
 
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import { completeJudgeBooking } from '@utils/common/judgeBooking.utils';
 import { createCaseApiData } from "@data/api-data";
 import { formatTheCaseNumber } from "@utils/common/string.utils";

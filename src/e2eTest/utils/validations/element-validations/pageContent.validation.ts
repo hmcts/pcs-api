@@ -212,31 +212,31 @@ export class PageContentValidation implements IValidation {
     try {
       let mappingPath;
       if(page.url().includes("enforceTheOrder")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-enforcement-figma/urlToFileMappingEnforcement.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-enforcement/urlToFileMappingEnforcement.ts');
       }
       else if(page.url().includes("makeAnApplication")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-figma/urlToFileMappingGenApps.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-genApps/urlToFileMappingGenApps.ts');
       }
       else if(page.url().includes("claimantMakeAnApplication")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma/urlToFileMappingGenAppsClaimant.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-genApps-claimant/urlToFileMappingGenAppsClaimant.ts');
       }
       else if(page.url().includes("legalRepDocumentUpload")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
       }
       else if(page.url().includes("make-order")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-judicialOrders-figma/urlToFileMappingJudicialOrders.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-judicialOrders/urlToFileMappingJudicialOrders.ts');
       }
       else if(
       ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement", "record-warrant-return", "sendReplyMessage"].some(str =>
         page.url().includes(str)
       )) {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-caseManagement-figma/urlToFileMappingCM.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-caseManagement/urlToFileMappingCM.ts');
       }
       else if(page.url().includes("legalRepresentative")) {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative-figma/urlToFileMappingLegalRepresentative.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-legalRepresentative/urlToFileMappingLegalRepresentative.ts');
       }
       else{
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/urlToFileMapping.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/urlToFileMapping.ts');
       }
       if (!fs.existsSync(mappingPath)) return null;
       const mappingContent = fs.readFileSync(mappingPath, 'utf8');
@@ -304,28 +304,28 @@ export class PageContentValidation implements IValidation {
     if (isWelsh) {
       filePath = path.join(cyBaseDir, `${fileName}.${suffix}`);
     } else if (page.url().includes("enforceTheOrder")) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-enforcement-figma', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-enforcement', `${fileName}.${suffix}`);
     } else if (page.url().includes("makeAnApplication")) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-figma', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-genApps', `${fileName}.${suffix}`);
     }else if (page.url().includes("claimantMakeAnApplication")) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma', `${fileName}.page.data.ts`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-genApps-claimant', `${fileName}.page.data.ts`);
     } else if (page.url().includes("legalRepDocumentUpload")) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative', `${fileName}.page.data.ts`);
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-legalRepresentative', `${fileName}.page.data.ts`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-genApps-claimant', `${fileName}.${suffix}`);
     } else if (page.url().includes("legalRepDocumentUpload")  || page.url().includes("deleteDraftResponse")) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-legalRepresentative', `${fileName}.${suffix}`);
     }
     else if (page.url().includes("globalSearch")) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-common-component', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-common-component', `${fileName}.${suffix}`);
     }
     else if (
       ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement", "record-warrant-return", "sendReplyMessage"].some(str =>
         page.url().includes(str)
       )) {
-      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-caseManagement-figma', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data/page-data-caseManagement', `${fileName}.${suffix}`);
     }
     else {
-      filePath = path.join(__dirname, '../../../data/page-data-figma', `${fileName}.${suffix}`);
+      filePath = path.join(__dirname, '../../../data/page-data', `${fileName}.${suffix}`);
     }
     if (!fs.existsSync(filePath)) return null;
     try {
@@ -481,24 +481,24 @@ export class PageContentValidation implements IValidation {
     try {
       let mappingPath;
       if(url.includes("enforceTheOrder")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-enforcement-figma/urlToFileMappingEnforcement.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-enforcement/urlToFileMappingEnforcement.ts');
       } else if(url.includes("makeAnApplication")){
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-figma/urlToFileMappingGenApps.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-genApps/urlToFileMappingGenApps.ts');
       } else if(url.includes("claimantMakeAnApplication")) {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma/urlToFileMappingGenAppsClaimant.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-genApps-claimant/urlToFileMappingGenAppsClaimant.ts');
       } else if(url.includes("make-order")) {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-judicialOrders/urlToFileMappingJudicialOrders.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-judicialOrders/urlToFileMappingJudicialOrders.ts');
       } else if (
         ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement", "record-warrant-return", "sendReplyMessage"].some(str =>
           url.includes(str)
         )) {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-caseManagement-figma/urlToFileMappingCM.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-caseManagement/urlToFileMappingCM.ts');
       }
       else if (url.includes("legalRepDocumentUpload")) {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
       }
       else {
-        mappingPath = path.join(__dirname, '../../../data/page-data-figma/urlToFileMapping.ts');
+        mappingPath = path.join(__dirname, '../../../data/page-data/urlToFileMapping.ts');
       }
       if (!fs.existsSync(mappingPath)) return segment;
       const mappingContent = fs.readFileSync(mappingPath, 'utf8');

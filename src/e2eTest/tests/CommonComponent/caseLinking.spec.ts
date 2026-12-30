@@ -8,7 +8,7 @@ import { test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseSummary, user } from '@data/page-data';
 import { beforeYouStart } from '@data/page-data/beforeYouStart.page.data';
-import { selectCasesToLink } from '@data/page-data/selectCaseToLink.page.data';
+import { selectCasesToLink } from '@data/page-data/selectCasesToLink.page.data';
 import { selectCasesToUnLink } from '@data/page-data/selectCasesToUnLink.page.data';
 import { checkYourAnswersCaseLinking } from '@data/page-data/checkYourAnswersCaseLinking.page.data';
 import { dismissCookieBanner } from '@config/cookie-banner';

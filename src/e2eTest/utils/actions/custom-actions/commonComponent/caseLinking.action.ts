@@ -1,14 +1,13 @@
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { expect, Page } from '@playwright/test';
 import { performAction, performActions, performValidation } from '@utils/controller';
-import { selectCasesToLink } from '@data/page-data/selectCaseToLink.page.data';
+import { selectCasesToLink } from '@data/page-data/selectCasesToLink.page.data';
 import { selectCasesToUnLink } from '@data/page-data/selectCasesToUnLink.page.data';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
-import { caseList, caseSummary } from '@data/page-data';
+import { caseList, caseSummary, workAccess } from '@data/page-data';
 import { beforeYouStart } from '@data/page-data/beforeYouStart.page.data';
 import { checkYourAnswersCaseLinking } from '@data/page-data/checkYourAnswersCaseLinking.page.data';
-import { workAccess } from '@data/page-data-figma';
 export let caseNumbers: string[] = [];
 
 export class CaseLinking implements IAction {

@@ -14,7 +14,7 @@ import {
   enterGenAppConsentAndNotice,
   enterGenAppHearingDate, enterGenAppPreferApplicationToJudge, enterGenAppUploadGeneralApplication,
   enterGenAppUploadRelatedEvidence, genAppsCheckYourAnswers
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 import { label } from 'allure-js-commons';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 

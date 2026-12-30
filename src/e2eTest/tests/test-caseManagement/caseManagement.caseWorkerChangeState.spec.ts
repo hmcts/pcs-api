@@ -6,7 +6,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
-import { changeCaseState, checkYourAnswersChangeState } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { changeCaseState, checkYourAnswersChangeState } from '@data/page-data/page-data-caseManagement';
 
 test.use({ storageState: undefined })
 

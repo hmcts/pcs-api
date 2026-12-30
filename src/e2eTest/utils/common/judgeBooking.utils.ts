@@ -1,6 +1,6 @@
 import { Page, expect } from '@playwright/test';
 
-import { workAccess } from '@data/page-data-figma/page-data-common-component/workAccess.page.data';
+import { workAccess } from '@data/page-data/page-data-common-component/workAccess.page.data';
 import { caseList } from '@data/page-data/caseList.page.data';
 import { LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT } from '../../playwright.config';
 import { pageHeading } from './locator.utils';

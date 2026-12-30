@@ -1,0 +1,18 @@
+export const areThereAnyReasonsThatThisApplicationShouldNotBeShared = {
+   mainHeader: `A oes yna unrhyw resymau pam na ddylid rhannu'r cais hwn gyda phartïon eraill?`,
+  weUsuallySendParagraph: `Fel arfer rydym yn anfon copi o'r cais at y partïon eraill (y tenant, landlord, cymdeithas dai neu fenthyciwr morgeisi). Mae hyn yn rhoi cyfle i'r parti arall ymateb iddo.`,
+  inSomeExceptionalParagraph: `Mewn rhai amgylchiadau eithriadol, bydd y barnwr yn ystyried y cais heb hysbysu'r parti arall yn gyntaf.`,
+  forExampleParagraph: `Er enghraifft:`,
+  itIsSoUrgentList: `os yw mor frys fel nad oes digon o amser i roi gwybod am y cais`,
+  givingSomeoneList: `gallai hysbysu rhywun danseilio'r gorchymyn rydych eisiau i'r llys ei ganiatáu`,
+  youBelieveList: `rydych yn credu eich bod chi neu eich cleient mewn perygl gan y parti arall`,
+  warningText: `Byddwn yn gofyn i chi roi'r rheswm. Bydd y llys yn ystyried y rheswm, ac efallai na fyddwch yn llwyddiannus.`,
+  areThereAnyReasonQuestion: `A oes yna unrhyw resymau pam na ddylid rhannu’r cais hwn gyda’r partïon eraill?`,
+  continueButton: `Parhau`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`,
+  yesRadioOption: `Ydw`,
+  noRadioOption: `Nac ydw`,
+  provideReasonHiddenTextLabel: `Rhowch y rheswm pam na ddylid rhannu'r cais hwn gyda'r parti arall`,
+  provideReasonTextInput: 6000,
+};

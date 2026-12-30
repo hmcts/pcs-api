@@ -44,7 +44,7 @@ import {
   recordWarrantReturn,
   decideEnforcement,
   confirmEnforcementDecision
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
 import {
@@ -58,9 +58,9 @@ import {
 } from '@utils/actions/element-actions/uploadFile.action';
 import path from 'path';
 import { compareMaps } from '@utils/common/compareMaps.util';
-import {makeAnOrder} from "@data/page-data-figma/page-data-judicialOrders-figma";
+import {makeAnOrder} from "@data/page-data/page-data-judicialOrders";
 import { manageHearingApiData } from "@data/api-data";
-import { checkYourAnswersRecordWarrantOutcome, confirmRecordWarrantOutcome } from '@data/page-data-figma/page-data-caseManagement-figma';
+import { checkYourAnswersRecordWarrantOutcome, confirmRecordWarrantOutcome } from '@data/page-data/page-data-caseManagement';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
