@@ -97,7 +97,8 @@ export class FeeAndPayAction implements IAction {
         await payNowLocator.click();
         return;
       }
-      await performAction('clickTab', caseSummary.HistoryTab );
+      // Switching tabs re-fetches the case. Every user has Summary, but solicitors have no History tab.
+      await performAction('clickTab', caseSummary.summaryTab);
     }
     throw new Error(
       `${payNowText} link was not visible after maximum retries`

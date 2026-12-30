@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { performAction } from '../../controller';
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { caseList, home } from '@data/page-data';
@@ -30,9 +30,29 @@ export class SearchCaseAction implements IAction {
     await performAction('clickButton', home.caseListTab)
     await performAction('select', caseList.jurisdictionLabel, caseList.possessionsJurisdiction);
     await performAction('select', caseList.caseTypeLabel, caseList.caseType.civilPossessions);
-    await performAction('select', caseList.stateLabel, caseState);
+    await this.selectCaseState(page, String(caseState));
     await performAction('clickButton', caseList.apply);
     await page.waitForTimeout(waitForPageRedirectionTimeout);
+  }
+
+  /** The case list State filter is a button that opens a panel of checkboxes, not a <select>. */
+  private async selectCaseState(page: Page, caseState: string): Promise<void> {
+    const trigger = page.locator('#wb-case-state');
+    const options = page.locator('#wb-case-state-options');
+    // It stays disabled until the case type's states have loaded.
+    await expect(trigger).toBeEnabled();
+    const unselectAll = page.locator('#wb-case-state-unselect-all');
+    if (await unselectAll.isEnabled()) {
+      await unselectAll.click();
+    }
+    if (!(await options.isVisible())) {
+      await trigger.click();
+    }
+    if (caseState !== caseList.stateAny) {
+      await options.getByRole('checkbox', { name: caseState, exact: true }).check();
+    }
+    await expect(trigger).toContainText(caseState);
+    await page.keyboard.press('Escape');
   }
 
   async searchCase(page: Page, caseNumber: actionData): Promise<void> {

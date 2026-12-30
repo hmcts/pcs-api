@@ -20,26 +20,14 @@ import {
   user
 } from '@data/page-data';
 import { history } from '@data/page-data/history.page.data';
-import {BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import { clearBrowserSession } from '@utils/common/session.utils';
 
 const CALLBACK_TIMEOUT = 5 * 60 * 1000;
 
 test.use({ storageState: undefined });
-
-async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
-  await context.clearCookies();
-  await page.evaluate(() => {
-    try {
-      localStorage.clear();
-      sessionStorage.clear();
-    } catch {
-      // Ignore if storage is not accessible
-    }
-  });
-}
 
 test.beforeEach(async ({ page, context }) => {
   initializeExecutor(page);

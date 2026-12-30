@@ -20,23 +20,11 @@ import {
   challengedAccessSuccess
 } from '@data/page-data-figma';
 import { dismissCookieBanner } from '@config/cookie-banner';
-import { BrowserContext, Page } from '@playwright/test';
+import { clearBrowserSession } from '@utils/common/session.utils';
 import { logUserTestResultsAndAssert, recordUserTestFailure, UserTestResult } from '@utils/common/userTestResults.utils';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 const ACCESS_CONTROL_TEST_TIMEOUT = 30 * 60 * 1000;
-
-async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
-  await context.clearCookies();
-  await page.evaluate(() => {
-    try {
-      localStorage.clear();
-      sessionStorage.clear();
-    } catch {
-      // Ignore if storage is not accessible
-    }
-  });
-}
 
 test.use({ storageState: undefined });
 let partyNames: { firstName: string; lastName: string }[] = [];

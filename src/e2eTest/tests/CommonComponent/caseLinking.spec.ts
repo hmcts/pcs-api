@@ -45,6 +45,9 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performAction('login', {email: staff.pcs_hearing_centre_team_leader_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary', 'yes');
+    // Create these before opening the event: it takes over a minute, and CCD rejects the event with a
+    // conflict if the case changes after the event was opened.
+    await performAction('createCases', 5);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.linkCaseEvent,
       nextPage: beforeYouStart.mainHeader
@@ -52,7 +55,6 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performValidation('mainHeader', beforeYouStart.mainHeader);
     await performAction('clickButton', beforeYouStart.saveAndContinueButton);
     await performValidation('mainHeader', selectCasesToLink.mainHeader);
-    await performAction('createCases',5);
     await performAction('selectCasesToLink', {
       caseRefInput: caseNumbers,
       question: selectCasesToLink.whyToLinkQuestion,
@@ -85,6 +87,9 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performAction('login', {email: staff.pcs_hearing_centre_administrator_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary', 'yes');
+    // Create these before opening the event: it takes over a minute, and CCD rejects the event with a
+    // conflict if the case changes after the event was opened.
+    await performAction('createCases', 5);
     await performAction('selectEventAndGo', {
       eventType: caseSummary.linkCaseEvent,
       nextPage: beforeYouStart.mainHeader
@@ -92,7 +97,6 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performValidation('mainHeader', beforeYouStart.mainHeader);
     await performAction('clickButton', beforeYouStart.saveAndContinueButton);
     await performValidation('mainHeader', selectCasesToLink.mainHeader);
-    await performAction('createCases',5);
     await performAction('selectCasesToLink', {
       caseRefInput: caseNumbers,
       question: selectCasesToLink.whyToLinkQuestion,

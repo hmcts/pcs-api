@@ -6,6 +6,7 @@ import {caseSummary, home, user} from '@data/page-data';
 import {reviewSupport} from '../../data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {dismissCookieBanner} from '@config/cookie-banner';
 import {BrowserContext, Page} from '@playwright/test';
+import {viewCaseAfterNoticeOfChange} from '@utils/common/noticeOfChange.utils';
 import { staff } from '@data/user-data/staff.user.data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 
@@ -62,9 +63,7 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName , lastName: partyNames[0].lastName } );
     await new Promise(resolve => setTimeout(resolve, 5000));
     await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid } );
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await viewCaseAfterNoticeOfChange(page);
 
     await performAction('navigateToCaseSummary');
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
@@ -122,9 +121,7 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName , lastName: partyNames[0].lastName } );
     await new Promise(resolve => setTimeout(resolve, 5000));
     await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid } );
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await viewCaseAfterNoticeOfChange(page);
 
     await performAction('navigateToCaseSummary');
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
@@ -182,9 +179,7 @@ test.describe('[Review support request] - HearingCenterAdmin user - @nightly @CC
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName , lastName: partyNames[0].lastName } );
     await new Promise(resolve => setTimeout(resolve, 5000));
     await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid } );
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await viewCaseAfterNoticeOfChange(page);
 
     await performAction('navigateToCaseSummary');
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });

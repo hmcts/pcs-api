@@ -7,6 +7,7 @@ import {reviewSupport} from '@data/page-data-figma/page-data-common-component/re
 import {dismissCookieBanner} from '@config/cookie-banner';
 import {BrowserContext, Page} from '@playwright/test';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import { viewCaseAfterNoticeOfChange } from '@utils/common/noticeOfChange.utils';
 import { staff } from '@data/user-data/staff.user.data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 
@@ -61,9 +62,7 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('clientDetails', { firstName: partyNames[0].firstName , lastName: partyNames[0].lastName });
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName , lastName: partyNames[0].lastName } );
     await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid } );
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await viewCaseAfterNoticeOfChange(page);
 
     await performAction('navigateToCaseSummary');
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
@@ -116,9 +115,7 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('clientDetails', { firstName: partyNames[0].firstName , lastName: partyNames[0].lastName });
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName , lastName: partyNames[0].lastName } );
     await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid } );
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await viewCaseAfterNoticeOfChange(page);
 
     await performAction('navigateToCaseSummary');
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
@@ -178,9 +175,7 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('clientDetails', { firstName: partyNames[0].firstName , lastName: partyNames[0].lastName });
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName , lastName: partyNames[0].lastName } );
     await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid } );
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
+    await viewCaseAfterNoticeOfChange(page);
 
     await performAction('navigateToCaseSummary');
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
