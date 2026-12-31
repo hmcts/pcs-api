@@ -16,4 +16,6 @@ export const claimantCircumstances = {
   previousButton: `Previous`,
   continueButton: `Continue`,
   cancelLink: `Cancel`,
+  cyaIsThereAnyInfoDynamicQuestion: `Is there any information you want to provide about claimant circumstances?`,
+  cyaGiveDetailsAboutDynamicParagraph: `Give details about claimant circumstances`,
 };

@@ -1,13 +1,17 @@
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
 import { expect, Page } from '@playwright/test';
 import { performAction, performActions, performValidation } from '@utils/controller';
-import { selectCasesToLink } from '@data/page-data/selectCasesToLink.page.data';
-import { selectCasesToUnLink } from '@data/page-data/selectCasesToUnLink.page.data';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
-import { caseList, caseSummary, workAccess } from '@data/page-data';
-import { beforeYouStart } from '@data/page-data/beforeYouStart.page.data';
-import { checkYourAnswersCaseLinking } from '@data/page-data/checkYourAnswersCaseLinking.page.data';
+import {
+  beforeYouStart,
+  caseList,
+  caseSummary,
+  checkYourAnswersCaseLinking,
+  selectCasesToLink,
+  selectCasesToUnLink,
+  workAccess
+} from '@data/index.selector.commonComponent';
 export let caseNumbers: string[] = [];
 
 export class CaseLinking implements IAction {
@@ -53,7 +57,7 @@ export class CaseLinking implements IAction {
 
   private async verifyLinkedCases(caseData: actionRecord, page: Page) {
     const caseRefs = String(caseNumbers).split(',');
-    await page.locator('div[role="tab"]:has-text("Linked cases")').click();
+    await page.locator(`div[role="tab"]:has-text("${caseSummary.linkedCasesTab}")`).click();
     for (let i = 2; i < (caseRefs.length - 1); i++) {
       await expect(page.locator(`a[href*="${caseRefs[i]}"]`).first()).toBeVisible();
       console.log(`Found Case ${i}: ${caseRefs[i]} under linked section`);
@@ -107,7 +111,7 @@ export class CaseLinking implements IAction {
       });
       await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
       await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
-      await performValidation('bannerAlert', 'Case #.* has been updated with event: Link cases');
+      await performValidation('bannerAlert', checkYourAnswersCaseLinking.linkCasesSuccessBanner);
     } else {
       await this.assertCaseFlagsNotInNextStep(caseSummary.linkCaseEvent, page);
     }
@@ -126,7 +130,7 @@ export class CaseLinking implements IAction {
       await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
       await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
 
-      await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case links');
+      await performValidation('bannerAlert', checkYourAnswersCaseLinking.manageCaseLinksSuccessBanner);
     } else {
       await this.assertCaseFlagsNotInNextStep(caseSummary.manageCaseEvent, page);
     }
