@@ -75,7 +75,7 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
         }
         issueClaim(caseReference);
         return SystemEventResult.withStateTransition(claimIssuePayment.name(), "Payment Confirmation",
-                                                     State.CASE_ISSUED);
+                                                     "Claim issued", State.CASE_ISSUED);
     }
 
     /**

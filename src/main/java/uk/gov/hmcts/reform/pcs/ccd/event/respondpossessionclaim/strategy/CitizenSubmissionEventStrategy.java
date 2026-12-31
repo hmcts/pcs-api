@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.api.EventMetadata;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -74,8 +75,16 @@ public class CitizenSubmissionEventStrategy implements RespondPossessionClaimSub
         RespondPossessionClaimSubmitPersistenceResult persistenceResult = respondPossessionClaimSubmitService
             .persistFinalSubmit(caseReference, responseDraftData, defendantParty, JourneyType.CITIZEN);
 
-        return counterClaimSubmitConfirmationService
+        SubmitResponse<State> submitResponse = counterClaimSubmitConfirmationService
             .buildSubmitResponse(caseReference, persistenceResult, defendantParty);
+
+        String defendantLabel = partyService.getPartyLabel(
+            defendantParty.getPcsCase().getClaims().getFirst(), defendantParty.getId());
+        submitResponse.setEventMetadata(EventMetadata.builder()
+            .summary("Response submitted by " + defendantLabel)
+            .description("Submitted by the defendant")
+            .build());
+        return submitResponse;
     }
 
 }

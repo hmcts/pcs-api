@@ -2,7 +2,9 @@ package uk.gov.hmcts.reform.pcs.noc;
 
 import static java.util.Optional.of;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GroupAccessType.SOLICITOR_ORG_CLAIMANT_ACCESS;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT_SOLICITOR;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo.YES;
 
@@ -16,12 +18,14 @@ import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.ChallengeQuestion;
 import uk.gov.hmcts.ccd.sdk.api.ConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.NoticeOfChange;
+import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocAnswer;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocAnswersRequest;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocAnswersResponse;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocOrganisation;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocSubmissionResponse;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocSubmitContext;
+import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
@@ -109,6 +113,14 @@ public class PcsNoticeOfChange implements CCDConfig<PCSCase, State, UserRole> {
             .answer(DEFENDANT_SOLICITOR)
             .complex(PCSCase::getDefendant1)
             .field(DefendantDetails::getLastName);
+
+        builder.event(NocAccessChangeTaskComponent.NOTICE_OF_CHANGE_APPLIED_EVENT_ID)
+            .forAllStates()
+            .name(NocAccessChangeTaskComponent.NOTICE_OF_CHANGE_APPLIED_EVENT_NAME)
+            .showCondition(ShowConditions.NEVER_SHOW)
+            .grant(Permission.CRU, UserRole.SYSTEM_USER)
+            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            .grantHistoryOnly(CASEWORKER_ROLES);
     }
 
     public NocAnswersResponse validate(NocSubmitContext context, NocAnswersRequest request) {

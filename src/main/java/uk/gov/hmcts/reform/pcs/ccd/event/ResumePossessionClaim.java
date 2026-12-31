@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
+import uk.gov.hmcts.ccd.sdk.api.EventMetadata;
 import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
@@ -45,9 +46,11 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static java.util.Optional.ofNullable;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep.SUBMIT_AND_PAY_NOW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.AWAITING_SUBMISSION_TO_HMCTS;
@@ -87,6 +90,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                 .grant(Permission.CRUD, UserRole.GA_CLAIMANT_SOLICITOR)
                 .grant(Permission.CRUD, UserRole.CLAIMANT)
                 .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+                .grantHistoryOnly(CASEWORKER_ROLES)
                 .showSummary()
                 .endButtonLabel("${endButtonLabel}");
 
@@ -194,7 +198,17 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         return SubmitResponse.<State>builder()
             .confirmationBody(getPaymentConfirmationMarkdown(caseIssueFee, caseReference))
             .state(State.PENDING_CASE_ISSUED)
+            .eventMetadata(EventMetadata.builder()
+                .summary("Claim submitted")
+                .description(submittingOrganisation(pcsCase).map(name -> "Submitted by " + name).orElse(null))
+                .build())
             .build();
+    }
+
+    private static Optional<String> submittingOrganisation(PCSCase pcsCase) {
+        return ofNullable(pcsCase.getClaimantInformation())
+            .map(info -> info.getOrgNameFound() == YesOrNo.NO ? info.getFallbackClaimantName() : info.getClaimantName())
+            .filter(name -> !name.isBlank());
     }
 
     private PartyEntity getClaimantParty(long caseReference) {

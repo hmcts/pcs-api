@@ -18,19 +18,21 @@ import uk.gov.hmcts.ccd.sdk.SystemEventAction;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutionResult;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.model.NocAccessChangeTaskData;
+import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.service.LegalRepresentativePartyLinkService;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 @Slf4j
 @Component
 public class NocAccessChangeTaskComponent {
 
     private static final String NOC_ACCESS_CHANGE_TASK_NAME = "noc-access-change-task";
-    private static final String NOTICE_OF_CHANGE_APPLIED_EVENT_ID = "noticeOfChangeApplied";
-    private static final String NOTICE_OF_CHANGE_APPLIED_EVENT_NAME = "Notice of change applied";
+    public static final String NOTICE_OF_CHANGE_APPLIED_EVENT_ID = "noticeOfChangeApplied";
+    public static final String NOTICE_OF_CHANGE_APPLIED_EVENT_NAME = "Notice of change applied";
 
     public static final TaskDescriptor<NocAccessChangeTaskData> NOC_ACCESS_CHANGE_TASK_DESCRIPTOR =
         TaskDescriptor.of(NOC_ACCESS_CHANGE_TASK_NAME, NocAccessChangeTaskData.class);
@@ -39,15 +41,21 @@ public class NocAccessChangeTaskComponent {
     private final Duration backoffDelay;
     private final LegalRepresentativePartyLinkService legalRepresentativePartyLinkService;
     private final SystemEventExecutor systemEventExecutor;
+    private final PcsCaseService pcsCaseService;
+    private final PartyService partyService;
 
     public NocAccessChangeTaskComponent(
         LegalRepresentativePartyLinkService legalRepresentativePartyLinkService,
         SystemEventExecutor systemEventExecutor,
+        PcsCaseService pcsCaseService,
+        PartyService partyService,
         @Value("${role-assignment.request.max-retries}") int maxRetries,
         @Value("${role-assignment.request.backoff-delay-seconds}") Duration backoffDelay
     ) {
         this.legalRepresentativePartyLinkService = legalRepresentativePartyLinkService;
         this.systemEventExecutor = systemEventExecutor;
+        this.pcsCaseService = pcsCaseService;
+        this.partyService = partyService;
         this.maxRetries = maxRetries;
         this.backoffDelay = backoffDelay;
     }
@@ -98,14 +106,17 @@ public class NocAccessChangeTaskComponent {
                 taskData.getEmail(),
                 taskData.getOrganisationDetailsResponse());
 
-        return isNotBlank(taskData.getEmail())
-            ? SystemEventResult.withoutStateTransition(
-                NOTICE_OF_CHANGE_APPLIED_EVENT_ID,
-                NOTICE_OF_CHANGE_APPLIED_EVENT_NAME,
-                "Notice of change by " + taskData.getEmail())
-            : SystemEventResult.withoutStateTransition(
-                NOTICE_OF_CHANGE_APPLIED_EVENT_ID,
-                NOTICE_OF_CHANGE_APPLIED_EVENT_NAME);
+        return SystemEventResult.withoutStateTransition(
+            NOTICE_OF_CHANGE_APPLIED_EVENT_ID,
+            NOTICE_OF_CHANGE_APPLIED_EVENT_NAME,
+            noticeOfChangeSummary(caseReference, taskData));
+    }
+
+    private String noticeOfChangeSummary(long caseReference, NocAccessChangeTaskData taskData) {
+        String firm = taskData.getOrganisationDetailsResponse().getName();
+        ClaimEntity mainClaim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
+        String defendant = partyService.getPartyLabel(mainClaim, UUID.fromString(taskData.getPartyId()));
+        return "Notice of change: %s now represents %s".formatted(firm, defendant);
     }
 
     private ActorAttribution actingSolicitor(NocAccessChangeTaskData taskData) {
