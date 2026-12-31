@@ -16,7 +16,7 @@ import {
   checkYourAnswersManageHearing,
   editHearing,
   manageHearing
-} from "@data/page-data-figma/page-data-caseManagement-figma";
+} from "@data/page-data/page-data-caseManagement";
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";

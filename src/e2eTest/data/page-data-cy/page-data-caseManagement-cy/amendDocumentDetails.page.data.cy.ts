@@ -1,0 +1,18 @@
+export const amendDocumentDetails = {
+  mainHeader: `Amend document details`,
+  fileNameInputTextLabel: `File name`,
+  fileNameHintText: `File name should only be edited in exceptional circumstances, for example if it contains profanity`,
+  whichAppOrCounterClaimThisRelateToQuestion: `Which application or counterclaim does this document relate to?`,
+  partyDocRelatedToQuestion: `Which party does this document relate to?`,
+  notRelatedToAppRadioOption: `Not related to an application or counterclaim`,
+  addIssueDateTextLabel: `Add an issue date to the file name (dewisol)`,
+  whichTypeOfDocHiddenQuestion:`Which type of document is this?`,
+  whichTypeHiddenOption: [`Hysbysiad meddiannu`,`Tystysgrif cyflwyno`,`Archwiliad neu adroddiad`, `Dogfen arall`],
+  dayTextLabel: `Diwrnod`,
+  monthTextLabel: `Mis`,
+  yearTextLabel: `Blwyddyn`,
+  dateTypeHiddenUserInput: `past`,
+  continueButton: `Parhau`,
+  previousButton: `Yn ôl`,
+  cancelLink: `Canslo`,
+};

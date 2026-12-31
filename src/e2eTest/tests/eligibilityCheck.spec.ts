@@ -5,14 +5,12 @@ import {
   borderPostcode,
   propertyIneligible,
   userIneligible,
-  home
-} from '@data/page-data';
-import {
+  home,
   claimantInformation,
   claimantType,
   claimType,
   postcodeNotAssignedToCourt,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import {
   initializeExecutor,
   performAction,

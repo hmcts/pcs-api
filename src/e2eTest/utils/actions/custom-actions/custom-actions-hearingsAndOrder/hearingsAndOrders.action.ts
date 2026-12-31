@@ -7,7 +7,7 @@ import { caseSummary, home } from '@data/page-data';
 import { escapeRe, generateRandomString, getCurrentDate, getWorkingDate, normText } from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
-import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
+import { confirmOrderReview, makeAnOrder } from "@data/page-data/page-data-judicialOrders";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
 import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, costsItem, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem, outrightPossessionItems, suspendedPossessionItems, transferToHighCourtItems, withoutInsertedClauseMarker } from './hearingAndOrdersUtils.action';
 import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, CostsSelection, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, OutrightPossessionInput, OutrightPossessionSelection, POSSESSION_LIST_OPTION, SuspendedPossessionInput, SuspendedPossessionSelection, TimeEstimate } from './hearingsAndOrder.constants';
