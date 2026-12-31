@@ -97,6 +97,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mock.Strictness.LENIENT;
@@ -496,6 +497,11 @@ class RespondPossessionClaimTest extends BaseEventTest {
         when(userInfo.getRoles()).thenReturn(List.of(UserRole.CITIZEN.getRole()));
         when(defendantResponseService.saveDefendantResponse(anyLong(), any(), any(), any()))
             .thenReturn(new DefendantResponseEntity());
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .pcsCase(PcsCaseEntity.builder().claims(List.of(ClaimEntity.builder().build())).build())
+            .build();
+        when(partyService.getPartyEntityByIdamId(anyString(), eq(TEST_CASE_REFERENCE))).thenReturn(defendant);
 
         PCSCase caseData = PCSCase.builder()
             .possessionClaimResponse(null)
@@ -1021,6 +1027,7 @@ class RespondPossessionClaimTest extends BaseEventTest {
         String legalRepUserId = UUID.randomUUID().toString();
         UUID representedPartyId = UUID.randomUUID();
         PartyEntity representedParty = PartyEntity.builder().id(representedPartyId).build();
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(ClaimEntity.builder().build()));
 
         UploadedDocument uploadedDocument = UploadedDocument.builder()
             .document(Document.builder().filename("evidence.pdf").build())
