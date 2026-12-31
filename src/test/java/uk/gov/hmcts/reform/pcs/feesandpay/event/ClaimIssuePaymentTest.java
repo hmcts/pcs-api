@@ -217,7 +217,7 @@ class ClaimIssuePaymentTest extends BaseEventTest {
         SystemEventResult result = paymentEvent.issue(TEST_CASE_REFERENCE, State.PENDING_CASE_ISSUED.name());
 
         assertThat(result).isEqualTo(SystemEventResult.withStateTransition(
-            "claimIssuePayment", "Payment Confirmation", State.CASE_ISSUED));
+            "claimIssuePayment", "Payment Confirmation", "Claim issued", State.CASE_ISSUED));
         verify(claimFormScheduler).scheduleClaimFormGeneration(TEST_CASE_REFERENCE);
         verify(pcsCaseService).setCaseIssuedDate(TEST_CASE_REFERENCE);
     }

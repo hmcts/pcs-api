@@ -581,6 +581,67 @@ class ResumePossessionClaimTest extends BaseEventTest {
             assertThat(submitResponse.getConfirmationBody()).contains("You must pay the claim fee of " + formattedFee);
         }
 
+        @Test
+        void shouldRecordTheHistorySummaryAndComment() {
+            // Given
+            stubFeeService();
+
+            PCSCase caseData = PCSCase.builder()
+                .completionNextStep(CompletionNextStep.SUBMIT_AND_PAY_NOW)
+                .claimantInformation(ClaimantInformation.builder()
+                                         .orgNameFound(YesOrNo.YES)
+                                         .claimantName("Smith & Co Solicitors")
+                                         .build())
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getSummary())
+                .isEqualTo("Claim submitted");
+            assertThat(submitResponse.getEventMetadata().getDescription())
+                .isEqualTo("Submitted by Smith & Co Solicitors");
+        }
+
+        @Test
+        void shouldRecordTheTypedInOrganisationWhenItWasNotFound() {
+            // Given
+            stubFeeService();
+
+            PCSCase caseData = PCSCase.builder()
+                .completionNextStep(CompletionNextStep.SUBMIT_AND_PAY_NOW)
+                .claimantInformation(ClaimantInformation.builder()
+                                         .orgNameFound(YesOrNo.NO)
+                                         .fallbackClaimantName("Typed Firm Ltd")
+                                         .build())
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getDescription()).isEqualTo("Submitted by Typed Firm Ltd");
+        }
+
+        @Test
+        void shouldLeaveOutTheCommentWhenTheOrganisationNameIsNotKnown() {
+            // Given
+            stubFeeService();
+
+            PCSCase caseData = PCSCase.builder()
+                .completionNextStep(CompletionNextStep.SUBMIT_AND_PAY_NOW)
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getEventMetadata().getSummary())
+                .isEqualTo("Claim submitted");
+            assertThat(submitResponse.getEventMetadata().getDescription()).isNull();
+        }
+
         private FeeDetails stubFeeService() {
             FeeDetails feeDetails = FeeDetails.builder().feeAmount(CLAIM_FEE_AMOUNT).build();
             when(feeService.getFee(FeeType.CASE_ISSUE_FEE))

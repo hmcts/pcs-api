@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimSta
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -129,6 +130,27 @@ class LegalRepSubmissionEventStrategyTest {
     }
 
     @Test
+    void recordsTheHistorySummaryAndComment() {
+        // given
+        CounterClaimEntity counterClaimEntity = CounterClaimEntity.builder()
+            .claimType(CounterClaimType.SOMETHING_ELSE)
+            .party(PartyEntity.builder().id(REPRESENTED_PARTY_ID).build())
+            .build();
+        ClaimEntity mainClaim = ClaimEntity.builder().build();
+        setupHappyPath(counterClaimEntity).setClaims(List.of(mainClaim));
+        when(partyService.getPartyLabel(mainClaim, REPRESENTED_PARTY_ID)).thenReturn("Defendant 1");
+        when(partyService.getPartyName(any(PartyEntity.class))).thenReturn("John Smith");
+
+        // when
+        SubmitResponse<State> result = underTest.process(eventPayload);
+
+        // then
+        assertThat(result.getEventMetadata().getSummary()).isEqualTo("Response submitted for Defendant 1");
+        assertThat(result.getEventMetadata().getDescription())
+            .isEqualTo("Submitted by Smith & Co Solicitors on behalf of John Smith");
+    }
+
+    @Test
     void sendsNoPaymentRequiredNotification() {
         // given
         CounterClaimEntity counterClaimEntity = CounterClaimEntity.builder()
@@ -209,7 +231,7 @@ class LegalRepSubmissionEventStrategyTest {
             .sendDefendantResponseConfirmationToLegalRepresentativeNoPaymentRequired(any(), any(), any());
     }
 
-    private void setupHappyPath(CounterClaimEntity counterClaimEntity) {
+    private PcsCaseEntity setupHappyPath(CounterClaimEntity counterClaimEntity) {
         // given
         PcsCaseEntity pcsCaseEntity = pcsCaseEntity(REPRESENTED_PARTY_ID);
         pcsCaseEntity.setCounterClaims(List.of(counterClaimEntity));
@@ -269,6 +291,7 @@ class LegalRepSubmissionEventStrategyTest {
 
         when(counterClaimSubmitConfirmationService.buildSubmitResponse(CASE_REFERENCE, persistenceResult,
                                                                        representedParty)).thenReturn(submitResponse);
+        return pcsCaseEntity;
     }
 
     @Test
@@ -449,11 +472,12 @@ class LegalRepSubmissionEventStrategyTest {
     }
 
     private Optional<OrganisationEntity> organisationEntity() {
-        return Optional.of(OrganisationEntity.builder().build());
+        return Optional.of(OrganisationEntity.builder().organisationName("Smith & Co Solicitors").build());
     }
 
     private PcsCaseEntity pcsCaseEntity(UUID representedPartyId) {
         return PcsCaseEntity.builder()
+            .claims(List.of(ClaimEntity.builder().build()))
             .defendantResponses(List.of(
                 DefendantResponseEntity.builder()
                     .party(PartyEntity.builder()

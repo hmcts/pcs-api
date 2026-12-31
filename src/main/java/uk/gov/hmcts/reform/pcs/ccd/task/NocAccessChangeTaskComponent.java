@@ -29,8 +29,8 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 public class NocAccessChangeTaskComponent {
 
     private static final String NOC_ACCESS_CHANGE_TASK_NAME = "noc-access-change-task";
-    private static final String NOTICE_OF_CHANGE_APPLIED_EVENT_ID = "noticeOfChangeApplied";
-    private static final String NOTICE_OF_CHANGE_APPLIED_EVENT_NAME = "Notice of change applied";
+    public static final String NOTICE_OF_CHANGE_APPLIED_EVENT_ID = "noticeOfChangeApplied";
+    public static final String NOTICE_OF_CHANGE_APPLIED_EVENT_NAME = "Notice of change applied";
 
     public static final TaskDescriptor<NocAccessChangeTaskData> NOC_ACCESS_CHANGE_TASK_DESCRIPTOR =
         TaskDescriptor.of(NOC_ACCESS_CHANGE_TASK_NAME, NocAccessChangeTaskData.class);

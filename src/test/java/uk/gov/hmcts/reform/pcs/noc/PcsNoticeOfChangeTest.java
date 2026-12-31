@@ -13,6 +13,8 @@ import uk.gov.hmcts.ccd.sdk.api.AnswerBuilder;
 import uk.gov.hmcts.ccd.sdk.api.ChallengeQuestion;
 import uk.gov.hmcts.ccd.sdk.api.ChallengeQuestionField;
 import uk.gov.hmcts.ccd.sdk.api.ConfigBuilder;
+import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.EventTypeBuilder;
 import uk.gov.hmcts.ccd.sdk.api.NoticeOfChange;
 import uk.gov.hmcts.ccd.sdk.api.TypedPropertyGetter;
 import uk.gov.hmcts.ccd.sdk.api.noc.NocAnswer;
@@ -51,6 +53,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -126,6 +129,10 @@ public class PcsNoticeOfChangeTest {
         when(answerBuilder.complex(any())).thenReturn(answerBuilder);
         when(answerBuilder.field(any(TypedPropertyGetter.class))).thenReturn(challengeQuestionFieldBuilder);
         when(challengeQuestionFieldBuilder.done()).thenReturn(challengeQuestionBuilder);
+        var eventTypeBuilder = mock(EventTypeBuilder.class);
+        var eventBuilder = mock(Event.EventBuilder.class, RETURNS_SELF);
+        when(configBuilder.event(anyString())).thenReturn(eventTypeBuilder);
+        when(eventTypeBuilder.forAllStates()).thenReturn(eventBuilder);
 
         // when
         pcsNoticeOfChange.configure(configBuilder);
@@ -135,6 +142,8 @@ public class PcsNoticeOfChangeTest {
         verify(challengeQuestionBuilder).question("pcs-defendant-last-name", "Enter client last name");
 
         verify(challengeQuestionFieldBuilder, times(2)).answer(UserRole.DEFENDANT_SOLICITOR);
+        verify(configBuilder).event("noticeOfChangeApplied");
+        verify(eventBuilder).name("Notice of change applied");
     }
 
     @Test

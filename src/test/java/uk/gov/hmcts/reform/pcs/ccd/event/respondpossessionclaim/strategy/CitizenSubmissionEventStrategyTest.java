@@ -14,6 +14,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -33,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -74,6 +77,8 @@ class CitizenSubmissionEventStrategyTest {
             partyService,
             securityContextService
         );
+        lenient().when(defendantParty.getPcsCase())
+            .thenReturn(PcsCaseEntity.builder().claims(List.of(ClaimEntity.builder().build())).build());
     }
 
     @Test
@@ -113,6 +118,38 @@ class CitizenSubmissionEventStrategyTest {
         );
         verify(counterClaimSubmitConfirmationService)
             .buildSubmitResponse(CASE_REFERENCE, persistenceResult, defendantParty);
+    }
+
+    @Test
+    void recordsTheHistorySummaryAndComment() {
+        // given
+        PCSCase caseData = createDraftSaveCaseData(DefendantResponses.builder().build());
+        final RespondPossessionClaimSubmitPersistenceResult persistenceResult =
+            new RespondPossessionClaimSubmitPersistenceResult(
+                caseData.getPossessionClaimResponse(), null, null, false);
+        final ClaimEntity mainClaim = ClaimEntity.builder().build();
+        final UUID defendantId = UUID.randomUUID();
+
+        stubDraft(caseData);
+        when(securityContextService.getCurrentUserId()).thenReturn(TEST_IDAM_ID);
+        when(eventPayload.caseReference()).thenReturn(CASE_REFERENCE);
+        when(partyService.getPartyEntityByIdamId(TEST_IDAM_ID, CASE_REFERENCE)).thenReturn(defendantParty);
+        when(defendantParty.getPcsCase()).thenReturn(PcsCaseEntity.builder().claims(List.of(mainClaim)).build());
+        when(defendantParty.getId()).thenReturn(defendantId);
+        when(partyService.getPartyLabel(mainClaim, defendantId)).thenReturn("Defendant 1");
+        when(respondPossessionClaimSubmitService.persistFinalSubmit(
+            CASE_REFERENCE, caseData.getPossessionClaimResponse(), defendantParty, JOURNEY_TYPE))
+            .thenReturn(persistenceResult);
+        when(counterClaimSubmitConfirmationService
+                 .buildSubmitResponse(CASE_REFERENCE, persistenceResult, defendantParty))
+            .thenReturn(SubmitResponse.defaultResponse());
+
+        // when
+        SubmitResponse<State> result = underTest.process(eventPayload);
+
+        // then
+        assertThat(result.getEventMetadata().getSummary()).isEqualTo("Response submitted by Defendant 1");
+        assertThat(result.getEventMetadata().getDescription()).isEqualTo("Submitted by the defendant");
     }
 
     @Test
