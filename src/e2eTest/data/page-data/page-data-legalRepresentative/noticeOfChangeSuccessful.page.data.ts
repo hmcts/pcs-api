@@ -7,4 +7,5 @@ export const noticeOfChangeSuccessful = {
   thisIsNewOnlineProcessParagraph: ` This is a new online process - you don't need to file any further documents in relation to the notice of change to the court.`,
   viewThisCaseLink: `View this case`,
   viewCaseListLink: `View case list`,
+  noticeOfChangeSuccessfulPanelText: `Notice of change successful You're now representing a client on case`,
 };
