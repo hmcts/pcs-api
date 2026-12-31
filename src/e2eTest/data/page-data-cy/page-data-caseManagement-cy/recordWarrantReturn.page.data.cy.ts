@@ -1,3 +1,9 @@
+// TODO: confirm the Return dropdown options and error messages against the Figma design / pcs-frontend
+const returnHiddenOptionArray = [
+  '',
+  'Eviction cancelled',
+];
+
 // Return name options shown when Outcome is "Eviction unsuccessful" (evictionUnsuccessfulReturnTypeList in pcs-frontend).
 const returnNameEvictionUnsuccessfulOptionArray = [
   'Warrant withdrawn',
