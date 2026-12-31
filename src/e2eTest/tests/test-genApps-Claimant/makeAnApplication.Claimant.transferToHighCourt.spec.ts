@@ -1,4 +1,3 @@
-// Controllers come first: importing an action before them triggers a circular import in the registries.
 import {
   initializeExecutor,
   performAction as performCommonAction,
@@ -127,7 +126,6 @@ test.describe('Claimant - Make an Application - Transfer to the High Court @nigh
     test.beforeEach(async ({ page }) => {
       initializeExecutor(page);
       initializeGenAppsExecutor(page);
-      // The transfer option is only offered when the Enforcement flag is on. Checked before a case is created.
       await performCommonAction('skipTestIfFlagOff', LD_FLAGS.ENFORCEMENT);
       await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
       await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload() });
