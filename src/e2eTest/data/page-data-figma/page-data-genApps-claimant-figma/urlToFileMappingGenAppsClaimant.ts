@@ -4,6 +4,8 @@ export default {
   'claimantMakeAnApplicationstartAdjourn': 'askToAdjournTheCourtHearing',
   'claimantMakeAnApplicationstartSetAside': 'askTheCourtToSetAsideTheOrder',
   'claimantMakeAnApplicationstartSomethingElse': 'askTheCourtToMakeAnOrder',
+  'claimantMakeAnApplicationstartTransferToHighCourt': 'transferToHighCourt',
+  'claimantMakeAnApplicationwhyMakingApplication': 'whyAreYouMakingThisApplication',
   'claimantMakeAnApplicationhearingInNext14Days': 'isTheCourtHearingInTheNext14Days',
   'claimantMakeAnApplicationotherPartiesAgreed': 'haveYouAskedTheOtherPartiesAgreedToThisApplication',
   'claimantMakeAnApplicationreasonsNotToShare': 'areThereAnyReasonsThatThisApplicationShouldNotBeShared',

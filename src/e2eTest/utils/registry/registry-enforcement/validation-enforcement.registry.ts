@@ -10,6 +10,7 @@ import {RadioButtonValidation} from '@utils/validations/element-validations/radi
 import {PageContentValidation} from "@utils/validations/element-validations/pageContent.validation";
 import {InputErrorValidation} from "@utils/validations/element-validations/inputError.validation";
 import {ValidatePrePopulatedValues} from '@utils/validations/element-validations/validatePrePopulatedValues.validation';
+import {ElementToBeDisabledValidation} from '@utils/validations/element-validations/elementToBeDisabled.validation';
 
 export class ValidationRegistry {
   private static validations: Map<string, IValidation> = new Map<string, IValidation>([
@@ -28,6 +29,7 @@ export class ValidationRegistry {
     ['validateRadioButtonValues', new ValidatePrePopulatedValues()],
     ['validateInputTextValues', new ValidatePrePopulatedValues()],
     ['validateCheckBoxSelection', new ValidatePrePopulatedValues()],
+    ['elementToBeDisabled', new ElementToBeDisabledValidation()],
   ]);
 
   static getValidation(validationType: string): IValidation {
