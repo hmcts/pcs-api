@@ -1,12 +1,13 @@
 import { expect, Page } from '@playwright/test';
 import { createCaseApiData } from '@data/api-data';
-import { home, user } from '@data/page-data';
-import { caseSummary } from '@data/index.selector.enforcement';
+import { caseSummary as englishCaseSummary, user } from '@data/page-data';
+import { home } from '@data/index.selector.commonComponent';
+import { caseSummary, enterBreathingSpaceCaseworker } from '@data/index.selector.enforcement';
 import {
   enterBreathingSpace,
   enterBreathingSpacecheckYourAnswers,
 } from '@data/page-data/page-data-caseManagement';
-import { enterBreathingSpaceCaseworker } from '@data/page-data/page-data-enforcement/enterBreathingSpaceCaseworker.page.data';
+import { enterBreathingSpaceCaseworker as englishEnterBreathingSpaceCaseworker } from '@data/page-data/page-data-enforcement/enterBreathingSpaceCaseworker.page.data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { addressInfo } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
@@ -17,6 +18,7 @@ import {
   performAction as performCaseManagementAction,
 } from '@utils/controller-caseManagement';
 import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { cyaStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 /**
@@ -73,6 +75,8 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     // calling test (e.g. the claimant's enforcement application) must not be checked on the breathing space CYA page.
     cyaStore.clearStore();
 
+    // The caseworker completes the form in English even in Welsh runs: the shared caseManagement steps and
+    // page data have no Welsh version. The case page is switched to Welsh afterwards.
     // Login and case navigation: existing framework actions (same caseworker as the caseManagement breathing space spec).
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await dismissCookieBanner(page, 'additional');
@@ -83,19 +87,21 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     // (the caseManagement breathing space spec calls it in its beforeEach).
     await performCaseManagementAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
 
-    await performValidation('dropdownOption', caseSummary.nextStepEventList, {
-      text: caseSummary.enterBreathingSpaceEvent,
+    await performValidation('dropdownOption', englishCaseSummary.nextStepEventList, {
+      text: englishCaseSummary.enterBreathingSpaceEvent,
       shouldBeAvailable: true,
     });
-    await performValidation('dropdownOption', caseSummary.nextStepEventList, {
-      text: enterBreathingSpaceCaseworker.liftEvent,
+    await performValidation('dropdownOption', englishCaseSummary.nextStepEventList, {
+      text: englishEnterBreathingSpaceCaseworker.liftEvent,
       shouldBeAvailable: false,
     });
 
     // Enter breathing space form, check your answers, Previous and submit: existing caseManagement actions.
     await performAction('selectEventAndGo', {
-      eventType: caseSummary.enterBreathingSpaceEvent,
+      eventType: englishCaseSummary.enterBreathingSpaceEvent,
       nextPage: enterBreathingSpace.mainHeader,
+      nextStepLabel: englishCaseSummary.nextStepEventList,
+      goLabel: englishCaseSummary.go,
     });
     await performCaseManagementAction('validateEnterBreathingSpacePage');
     await performCaseManagementAction('validateReferenceNumberLengthError');
@@ -113,8 +119,10 @@ export class BreathingSpaceCaseworkerAction implements IAction {
 
     // AC05: "Close and Return to case details" returns to the previously opened case tab (standard ExUI),
     // so no specific tab is asserted; the update banner and case number confirm the user is back on the case.
-    await performAction('clickButton', enterBreathingSpaceCaseworker.closeAndReturnToCaseDetailsButton);
-    await performValidation('bannerAlert', enterBreathingSpaceCaseworker.caseUpdatedBannerPattern);
+    await performAction('clickButton', englishEnterBreathingSpaceCaseworker.closeAndReturnToCaseDetailsButton);
+    await performValidation('bannerAlert', englishEnterBreathingSpaceCaseworker.caseUpdatedBannerPattern);
+
+    await switchToWelshIfEnabled(page);
 
     // AC06
     await this.validateBreathingSpaceSummaryDetails();

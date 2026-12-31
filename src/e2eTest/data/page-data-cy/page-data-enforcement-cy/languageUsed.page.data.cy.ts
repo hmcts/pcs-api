@@ -14,7 +14,7 @@ export const languageUsed = {
   errorValidationType: { one: `moneyField`, two: `textField`, three: `radioOptions`, four: `checkBox`,five: `moneyFieldAndRadioOption` },
   errorValidationField: {
     errorRadioOption: [
-      { type: `none`, input: ``, errMessage: `Which language did you use to complete this service? is required` }
+      { type: `none`, input: ``, errMessage: `Pa iaith wnaethoch ei defnyddio i gwblhau'r gwasanaeth hwn? yn ofynnol` }
     ]
   },
 }

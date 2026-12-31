@@ -1,6 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import { IAction } from '../../interfaces/action.interface';
 import { performAction } from '@utils/controller';
+import { pageHeading } from '@utils/common/locator.utils';
 import { SHORT_TIMEOUT, MEDIUM_TIMEOUT } from 'playwright.config';
 
 export class RetryOnCallBackError implements IAction {
@@ -13,7 +14,7 @@ export class RetryOnCallBackError implements IAction {
                                     h3#edit-case-event_error-summary-heading
                                     `), `This checks for Unexpected callback errors or server failures. The action retries based on the timeout provided.`).toHaveCount(0, { timeout: SHORT_TIMEOUT });
 
-      await expect(page.locator(`//h1[text()="${nextPageElement}"]`), `If the ${nextPageElement} page is not loaded on the initial attempt,then this retry logic will be activated =>`).toBeVisible({ timeout: SHORT_TIMEOUT });
+      await expect(pageHeading(page, nextPageElement), `If the ${nextPageElement} page is not loaded on the initial attempt,then this retry logic will be activated =>`).toBeVisible({ timeout: SHORT_TIMEOUT });
     }).toPass({
       timeout: MEDIUM_TIMEOUT + MEDIUM_TIMEOUT,
     });

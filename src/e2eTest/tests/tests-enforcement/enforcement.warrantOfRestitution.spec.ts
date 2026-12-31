@@ -2,25 +2,26 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { caseSummary } from '@data/page-data';
 import {
+  caseSummary,
   evidenceUpload,
   warrantOfRestitutionAnyoneAtPropertyRiskIntro,
   additionalInformation,
   enforcementApplication,
   evictionRisksPosed,
+  explainHowDefendantsReturned,
   livingInTheProperty,
   peopleYouWantToEvict,
   propertyAccessDetails,
   shareEvidenceWithJudge,
   vulnerableAdultsChildren,
-} from '@data/page-data/page-data-enforcement';
+} from '@data/index.selector.enforcement';
 import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { explainHowDefendantsReturned } from '@data/page-data/page-data-enforcement/explainHowDefendantsReturned.page.data';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -78,6 +79,9 @@ test.beforeEach(async ({ page }, testInfo) => {
 
   await page.waitForLoadState();
 
+  await switchToWelshIfEnabled(page);
+
+  await performAction('openSummaryTabIfWelsh');
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
     timeout: VERY_LONG_TIMEOUT,

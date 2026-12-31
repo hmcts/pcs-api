@@ -2,30 +2,29 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
-import {
-  hCEOfficerDetails,
-  theNICEWillChoose
-} from '@data/page-data/page-data-enforcement';
+import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/index.selector.commonComponent';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { payTheClaimFeeConfirm } from '@data/page-data/page-data-enforcement/payTheClaimFeeConfirm.page.data';
 import {
   checkYourAnswersEnforcement,
   cannotApplyForWritInfo,
   changeNameAddress,
+  confirm,
   confirmHCEOfficer,
   defendantInBreathingSpace,
   enforcementApplication,
+  hCEOfficerDetails,
   languageUsed, missedPayments,
   nameAndAddressForEviction, statementOfTruth, caseSummary,
+  payTheClaimFeeConfirm,
+  theNICEWillChoose,
 } from '@data/index.selector.enforcement';
-import { confirm } from '@data/page-data/page-data-enforcement/confirm.page.data';
-import {home} from "@data/page-data-cy";
-import { chooseAnApplication } from '@data/index.selector.genApps';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
+// Opens in English even in Welsh runs, so the English page data is used.
+import { chooseAnApplication } from '@data/page-data/page-data-genApps/chooseAnApplication.page.data';
 
 let payClaimFeeWrit: ReturnType<typeof payTheClaimFeeConfirm>;
 let sotWrit: ReturnType<typeof statementOfTruth>;
@@ -79,6 +78,9 @@ test.beforeEach(async ({ page }, testInfo) => {
 
   await page.waitForLoadState();
 
+  await switchToWelshIfEnabled(page);
+
+  await performAction('openSummaryTabIfWelsh');
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
     timeout: VERY_LONG_TIMEOUT,
@@ -88,10 +90,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.locator('.spinner-container').waitFor({ state: 'detached' });
   payClaimFeeWrit = payTheClaimFeeConfirm(test.info().title);
   sotWrit = statementOfTruth(test.info().title);
-
-  if (process.env.RUN_E2E_IN_WELSH === 'true') {
-    await performAction('clickButton', home.cymraegLink);
-  }
 });
 
 test.afterEach(async () => {

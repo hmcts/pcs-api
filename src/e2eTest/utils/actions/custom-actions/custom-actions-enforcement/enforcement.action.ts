@@ -1,11 +1,7 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import path from 'path';
 import { performAction, performActions, performValidation } from '@utils/controller-enforcement';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
-import {
-  hCEOfficerDetails,
-  evidenceUpload
-} from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import {
   createCaseApiData,
@@ -14,8 +10,9 @@ import {
 } from '@data/api-data';
 import {actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT} from 'playwright.config';
 import { EnforcementCommonUtils } from '@utils/actions/element-actions/enforcementUtils.action';
-import { caseSummary, enterPaymentDetails, home, serviceRequest } from '@data/page-data';
-import { reviewSupport } from '@data/page-data/page-data-common-component/reviewSupport.page.data';
+import { enterPaymentDetails, home, reviewSupport, serviceRequest } from '@data/index.selector.commonComponent';
+import { hasPageHeading } from '@utils/common/locator.utils';
+import { reloadWhileTranslationInProgress } from '@utils/common/welsh.utils';
 import {
   propertyAccessDetails,
   livingInTheProperty,
@@ -36,12 +33,16 @@ import {
   suspendedOrder,
   statementOfTruth,
   confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
-  cannotApplyForWarrantInfo
+  cannotApplyForWarrantInfo,
+  additionalInformation,
+  caseSummary,
+  checkYourAnswersEnforcement,
+  deleteThisDraftApplication,
+  draftApplicationDeleted,
+  evidenceUpload,
+  hCEOfficerDetails
 } from '@data/index.selector.enforcement';
-import { deleteThisDraftApplication } from '@data/page-data/page-data-enforcement/deleteThisDraftApplication.page.data';
-import { draftApplicationDeleted } from '@data/page-data/page-data-enforcement/draftApplicationDeleted.page.data';
 import Axios from "axios";
-import {checkYourAnswersEnforcement} from "@data/page-data/page-data-enforcement";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { actionData } from '../custom-actions-caseManagement/caseManagementUtils.action';
 
@@ -93,6 +94,7 @@ export class EnforcementAction implements IAction{
       ['validatePrePopulatedData', () => this.validatePrePopulatedData(fieldName as actionRecord)],
       ['resumeDraftApplication', () => this.resumeDraftApplication(page)],
       ['deleteDraftApplication', () => this.deleteDraftApplication()],
+      ['openSummaryTabIfWelsh', () => this.openSummaryTabIfWelsh(page)],
       ['continueFromCYAPage', () => this.continueFromCYAPage(fieldName as actionRecord)],
       ['selectPayClaimFee', () => this.selectPayClaimFee(fieldName as actionRecord, page)],
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
@@ -106,6 +108,14 @@ export class EnforcementAction implements IAction{
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
     await actionToPerform();
+  }
+
+  /** Welsh runs can return to the case on the first tab, not Summary. Does nothing in English runs. */
+  private async openSummaryTabIfWelsh(page: Page): Promise<void> {
+    if (process.env.RUN_E2E_IN_WELSH?.toLowerCase() !== 'true' || await hasPageHeading(page, caseSummary.mainHeader)) {
+      return;
+    }
+    await performAction('clickTab', home.caseSummary);
   }
 
   private async deleteDraftApplication(): Promise<void> {
@@ -146,7 +156,7 @@ export class EnforcementAction implements IAction{
     await performAction('selectEventAndGo', {
       eventType: caseSummary.resumeDraftApplicationEvent
     });
-    await expect(page.getByText('Resume draft application', { exact: true })).toBeVisible();
+    await expect(page.getByText(caseSummary.resumeDraftApplicationEvent, { exact: true })).toBeVisible();
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
 
@@ -155,7 +165,7 @@ export class EnforcementAction implements IAction{
     await performValidation('formLabelValue', summaryOption.label1, summaryOption.text1);
     await performValidation('formLabelValue', summaryOption.label2, summaryOption.text2);
     await performAction('expandSummary', summaryOption.type);
-    const warrantJourney = summaryOption.journey === 'Warrant of possession';
+    const warrantJourney = summaryOption.journey === enforcementApplication.warrantOfPossessionRadioOption;
     const feeType = warrantJourney
       ? enforcementApplication.typeofFee.warrantOfPossessionFee
       : enforcementApplication.typeofFee.writOfPossessionFee;
@@ -174,12 +184,12 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: applicationType.question, option: applicationType.option });
-    if (applicationType.option === 'Writ of possession' && applicationType.option1 !== 'No') {
+    if (applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 !== enforcementApplication.noRadioOptionHidden) {
       await this.checkClaimTransferredToHighCourt(applicationType.question1 as string, applicationType.question2 as string);
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if (applicationType.option === 'Warrant of possession' || applicationType.option === 'Warrant of restitution') {
+    } else if (applicationType.option === enforcementApplication.warrantOfPossessionRadioOption || applicationType.option === enforcementApplication.warrantOfRestitutionRadioOptionDynamic) {
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if(applicationType.option === 'Writ of possession' && applicationType.option1 === 'No') {
+    } else if(applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 === enforcementApplication.noRadioOptionHidden) {
       await performAction('clickRadioButton', { question: applicationType.question1, option: enforcementApplication.noRadioOptionHidden });
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     }
@@ -296,7 +306,7 @@ export class EnforcementAction implements IAction{
       );
       for (const defendant of defendantDetails) {
         if (defendant.trim() === 'Person unknown') {
-          await expect(unknownDefendantField).toContainText('Person(s) unknown');
+          await expect(unknownDefendantField).toContainText(nameAndAddressForEviction.personsUnknownDynamic);
         } else {
           await expect(defendantField).toContainText(defendant);
         }
@@ -390,7 +400,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideRiskPosed.label as string, provideRiskPosed.input as number);
     await performAction('inputText', provideRiskPosed.label, testInput);
     fieldsMap.set(provideRiskPosed.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = 'Continue' : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideRiskPosed?.button ? provideRiskPosed.button = enforcementApplication.continueButton : provideRiskPosed.button as string, provideRiskPosed.nextPage as string);
   }
 
   private async selectVulnerablePeopleInTheProperty(vulnerablePeople: actionRecord, page: Page) {
@@ -412,12 +422,12 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: userInput.question, option: userInput.option });
-    if (userInput.option === 'Yes') {
+    if ([propertyAccessDetails.yesRadioOption, additionalInformation.yesRadioOption].includes(userInput.option as string)) {
       const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, userInput.label as string, userInput.input as number);
       await performAction('inputText', userInput.label, testInput);
       fieldsMap.set(userInput.label as string, testInput);
     };
-    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = 'Continue' : userInput.button as string, userInput.nextPage as string);
+    await performAction('reTryOnCallBackError', !userInput?.button ? userInput.button = enforcementApplication.continueButton : userInput.button as string, userInput.nextPage as string);
   }
 
   private async provideMoneyOwed(totalMoneyOwed: actionRecord, page: Page) {
@@ -496,7 +506,7 @@ export class EnforcementAction implements IAction{
     const testInput = await EnforcementCommonUtils.generateMoreThanMaxString(page, provideEvidence.label as string, provideEvidence.input as number);
     await performAction('inputText', provideEvidence.label, testInput);
     fieldsMap.set(provideEvidence.label as string, testInput);
-    await performAction('reTryOnCallBackError', !provideEvidence?.button ? provideEvidence.button = 'Continue' : provideEvidence.button as string, provideEvidence.nextPage as string);
+    await performAction('reTryOnCallBackError', !provideEvidence?.button ? provideEvidence.button = enforcementApplication.continueButton : provideEvidence.button as string, provideEvidence.nextPage as string);
   }
 
   private async selectLanguageUsed(languageDetails: actionRecord, page: Page) {
@@ -519,12 +529,12 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(claimantDetails);
     await performAction('check', claimantDetails.selectCheckbox);
     await performAction('clickRadioButton', { question: claimantDetails.question, option: claimantDetails.option });
-    if (claimantDetails.option === 'Claimant') {
+    if (claimantDetails.option === statementOfTruth('').claimantRadioOption) {
       await performAction('check', claimantDetails.option1);
       await performAction('inputText', claimantDetails.label, !claimantDetails.input ? submitCaseApiData.submitCasePayload().claimantName : claimantDetails.input);
       await performAction('inputText', claimantDetails.label1, claimantDetails.input1);
     }
-    if (claimantDetails.option === 'Claimant’s legal representative (as defined by CPR 2.3 (1))') {
+    if (claimantDetails.option === statementOfTruth('').claimantLegalRepresentativeRadioOption) {
       await performAction('check', claimantDetails.option1);
       await performAction('inputText', claimantDetails.label, claimantDetails.input);
       await performAction('inputText', claimantDetails.label1, claimantDetails.input1);
@@ -549,13 +559,13 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(claimantSOT);
     await performAction('check', claimantSOT.option1);
     await performAction('clickRadioButton', { option:claimantSOT.option } );
-    if (claimantSOT.option === 'Claimant') {
+    if (claimantSOT.option === statementOfTruth('').claimantRadioOption) {
       await performAction('check', claimantSOT.option1);
       await performAction('inputText', claimantSOT.label, !claimantSOT.input ? submitCaseApiData.submitCasePayload().claimantName : claimantSOT.input);
       await performAction('inputText', claimantSOT.label1, claimantSOT.input1);
       await performAction('check', claimantSOT.iBelieveCheckBox);
     }
-    if (claimantSOT.option === 'Claimant’s legal representative (as defined by CPR 2.3 (1))') {
+    if (claimantSOT.option === statementOfTruth('').claimantLegalRepresentativeRadioOption) {
       await performAction('inputText', claimantSOT.label, claimantSOT.input);
       await performAction('inputText', claimantSOT.label1, claimantSOT.input1);
       await performAction('inputText', claimantSOT.label2, claimantSOT.input2);
@@ -794,10 +804,30 @@ export class EnforcementAction implements IAction{
 
     if (!rowFound) throw new Error(`Fee row with amount ${fee}.00 not found after 5 attempts`);
     const status = row.locator('td').nth(0);
+    await this.waitForWelshStatus(page, status, serviceRequest.notPaidStatus);
     await expect(status).toHaveText(serviceRequest.notPaidStatus);
     const reviewLink = row.getByRole('link', { name: serviceRequest.reviewLink });
     await expect(reviewLink).toBeVisible();
     await row.getByRole('link', { name: serviceRequest.payNowLink }).click();
+  }
+
+  /**
+   * Welsh runs: AAT can show the payment status as "[Translation in progress]" until the page is reloaded, and a
+   * reload can leave the Service Request tab. Does nothing in English runs; the caller still checks the status.
+   */
+  private async waitForWelshStatus(page: Page, status: Locator, expected: string): Promise<void> {
+    if (process.env.RUN_E2E_IN_WELSH?.toLowerCase() !== 'true') {
+      return;
+    }
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      if (await expect(status).toHaveText(expected, { timeout: SHORT_TIMEOUT }).then(() => true, () => false)) {
+        return;
+      }
+      await reloadWhileTranslationInProgress(page);
+      if (!(await status.isVisible())) {
+        await performAction('clickTab', caseSummary.serviceRequestTab);
+      }
+    }
   }
 
   private async selectPaymentTypePBA(paymentOptions: actionRecord, page: Page) {
@@ -811,7 +841,7 @@ export class EnforcementAction implements IAction{
     }
     await performAction('clickRadioButton', { option: paymentOptions.payByOption });
     await performAction('select', paymentOptions.pbaLabel, paymentOptions.pbaValue);
-    const locator = page.locator('button', { hasText: 'Confirm payment' });
+    const locator = page.locator('button', { hasText: String(paymentOptions.confirmButton) });
     await expect(locator).toBeDisabled();
     await performAction('inputText', paymentOptions.referenceLabel, paymentOptions.referenceText);
     await page.click('body');
@@ -825,6 +855,7 @@ export class EnforcementAction implements IAction{
     const feeCell = page.locator('td.govuk-table__cell').filter({ hasText: new RegExp(`^${fee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.00$`) });
     const row = feeCell.locator('xpath=..');
     const status = row.locator('td').nth(0);
+    await this.waitForWelshStatus(page, status, String(statusDetails.status));
     await expect(status).toHaveText(String(statusDetails.status));
   }
 

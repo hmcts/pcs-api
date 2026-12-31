@@ -2,14 +2,13 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { caseSummary } from '@data/page-data';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { confirmEvictionDetails, evictionDate } from '@data/page-data/page-data-enforcement';
-import {home} from "@data/page-data-cy";
+import { caseSummary, confirmEvictionDetails, evictionDate } from '@data/index.selector.enforcement';
+import { switchToWelshIfEnabled } from '@utils/common/welsh.utils';
 
 test.beforeEach(async ({ page } ) => {
   initializeExecutor(page);
@@ -43,6 +42,9 @@ test.beforeEach(async ({ page } ) => {
 
   await page.waitForLoadState();
 
+  await switchToWelshIfEnabled(page);
+
+  await performAction('openSummaryTabIfWelsh');
   await performValidation('mainHeader', caseSummary.mainHeader);
   await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
     timeout: VERY_LONG_TIMEOUT,
@@ -50,9 +52,6 @@ test.beforeEach(async ({ page } ) => {
   const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
   await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
   await page.locator('.spinner-container').waitFor({ state: 'detached' });
-  if (process.env.RUN_E2E_IN_WELSH === 'true') {
-    await performAction('clickButton', home.cymraegLink);
-  }
 });
 
 test.afterEach(async () => {
