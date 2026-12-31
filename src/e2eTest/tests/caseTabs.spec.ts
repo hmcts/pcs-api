@@ -5,10 +5,13 @@ import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { caseSummary, home, user, addCaseNote } from '@data/page-data';
+import { user, addCaseNote } from '@data/page-data';
+import { home as welshHome } from '@data/page-data-cy';
+import { isWelsh } from '@data/index.selector.lr';
 import { checkYourAnswersCaseNote } from '@data/page-data/checkYourAnswersCaseNote.page.data';
 import { formatCaseStateText, getCurrentBSTTime } from '@utils/common/string.utils';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { casePageLabels, waitForWelshSession } from '@utils/common/language.utils';
 import { BrowserContext, Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -45,6 +48,13 @@ test.beforeEach(async ({ page }, testInfo) => {
     await performAction('fetchCurrentUserAPI', 'Defendant');
   }
 
+  // The Notes test signs in as a hearing centre admin, who XUI does not offer Welsh, so it stays in English.
+  if (isWelsh && !testInfo.title.includes('Notes')) {
+    await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases`);
+    await performAction('clickButton', welshHome.cymraegLink);
+    await waitForWelshSession(page);
+  }
+
   if (testInfo.title.includes('CaseList')) {
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases`);
 
@@ -66,7 +76,8 @@ test.afterEach(async () => {
 });
 
 test.describe('[Case tabs - England Journey]', async () => {
-  test('Case tabs - Case parties tab test @MAC @regression @nightly', async () => {
+  test('Case tabs - Case parties tab test @MAC @regression @nightly', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseParties);
     await performAction('validateDefendantDetails', {
@@ -99,6 +110,7 @@ test.describe('[Case tabs - England Journey]', async () => {
     }).toPass({
       timeout: VERY_LONG_TIMEOUT,
     });
+    const { caseSummary, home } = await casePageLabels(page);
     await performAction('selectEventAndGo', { eventType: caseSummary.addCaseNote, nextPage: addCaseNote.mainHeader });
     await performValidation('mainHeader', addCaseNote.mainHeader);
     await performAction('addCaseNotes', {
@@ -121,7 +133,8 @@ test.describe('[Case tabs - England Journey]', async () => {
     });
   });
 
-  test('Case tabs - Summary tab test @MAC @regression @nightly', async () => {
+  test('Case tabs - Summary tab test @MAC @regression @nightly', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performAction('clickTab', home.caseSummary);
     await performValidation('mainHeader', home.caseSummary)
     await performAction('validateCaseSummaryDetails', {
@@ -188,7 +201,8 @@ test.describe('[Case tabs - England Journey]', async () => {
 
   });
 
-  test('Case tabs - Case Details tab test @MAC @regression @nightly', async () => {
+  test('Case tabs - Case Details tab test @MAC @regression @nightly', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseDetails);
     await performAction('validateCaseSummaryDetails', {
@@ -338,7 +352,8 @@ test.describe('[Case tabs - England Journey]', async () => {
 
   });
 
-  test('Case tabs - CaseFile View test @MAC @regression @nightly', async () => {
+  test('Case tabs - CaseFile View test @MAC @regression @nightly', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
@@ -364,7 +379,8 @@ test.describe('[Case tabs - England Journey]', async () => {
     });
   });
 
-  test('Case tabs - CaseList view test', async () => {
+  test('Case tabs - CaseList view test', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performValidation('mainHeader', home.mainHeader);
     await performAction('filterCaseFromCaseList', formatCaseStateText(caseInfo.state));
     await performAction('validateCaseListTable', {

@@ -5,12 +5,14 @@ import { test } from '@utils/test-fixtures';
 import { createCaseApiData, createCaseEventTokenApiData, getCaseApiData, submitCaseApiData } from '@data/api-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { user } from '@data/user-data';
-import { caseSummary, home, contactDetailsLR } from '@data/page-data';
+import { caseSummary, confirmDeleteDraftResponse, contactDetailsLR, deleteDraftResponse, home, isWelsh, startNow } from '@data/index.selector.lr';
+import { home as welshHome } from '@data/page-data-cy';
+import { waitForWelshSession } from '@utils/common/language.utils';
 import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import {startNow } from "@data/page-data/page-data-legalRepresentative/startNow.page.data";
-import {deleteDraftResponse} from "@data/page-data/page-data-legalRepresentative";
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
+
+const respondToClaimEvent = isWelsh ? 'Ymateb i hawliad' : 'Respond to claim';
 
 test.beforeEach(async ({ page, context }, testInfo) => {
   await context.clearCookies();
@@ -51,6 +53,10 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   await dismissCookieBanner(page, 'additional');
   await performAction('login', user.defendantSolicitor);
   await dismissCookieBanner(page, 'analytics');
+  if (isWelsh) {
+    await performAction('clickButton', welshHome.cymraegLink);
+    await waitForWelshSession(page);
+  }
   await performAction('navigateToSummaryPage');
 });
 
@@ -62,6 +68,18 @@ test.afterEach(async () => {
 });
 
 test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
+  async function openRespondToClaim(): Promise<void> {
+    await performAction('selectEventAndGo', {
+      eventType: respondToClaimEvent,
+      // This event opens pcs-frontend, which has its own language setting and starts in English.
+      nextPage: isWelsh ? undefined : startNow.mainHeader
+    });
+    if (isWelsh) {
+      await performAction('clickButton', welshHome.cymraegLink);
+    }
+    await performValidation('mainHeader', startNow.mainHeader);
+  }
+
   test('Trigger respond event @healthCheck', async () => {
     await performAction('selectEventAndGo', {
       eventType: caseSummary.amendRepresentativeDetails,
@@ -73,12 +91,8 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       correspondenceAddress: contactDetailsLR.noRadioOption,
       phoneNumber: contactDetailsLR.noRadioOption
     });
-    await performAction('clickButton', 'Close and Return to case details');
-    await performAction('selectEventAndGo', {
-      eventType: 'Respond to claim',
-      nextPage: startNow.mainHeader
-    });
-    await performValidation('mainHeader', startNow.mainHeader);
+    await performAction('clickButton', confirmDeleteDraftResponse.closeAndReturnToCaseDetailsButton);
+    await openRespondToClaim();
   });
 
   test('Update LR Details @regression', async () => {
@@ -92,7 +106,7 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       correspondenceAddress: contactDetailsLR.yesRadioOption,
       phoneNumber: contactDetailsLR.yesRadioOption
     });
-    await performAction('clickButton', 'Close and Return to case details');
+    await performAction('clickButton', confirmDeleteDraftResponse.closeAndReturnToCaseDetailsButton);
     await performValidation('mainHeader', home.caseParties);
     await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.amendRepresentativeDetails}`);
   });
@@ -107,12 +121,8 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       correspondenceAddress: contactDetailsLR.noRadioOption,
       phoneNumber: contactDetailsLR.noRadioOption
     });
-    await performAction('clickButton', 'Close and Return to case details');
-    await performAction('selectEventAndGo', {
-      eventType: 'Respond to claim',
-      nextPage: startNow.mainHeader
-    });
-    await performValidation('mainHeader', startNow.mainHeader);
+    await performAction('clickButton', confirmDeleteDraftResponse.closeAndReturnToCaseDetailsButton);
+    await openRespondToClaim();
     await performAction('clickButton', startNow.startNowButton);
     await performAction('clickButton', home.saveForLater);
   }
@@ -127,7 +137,7 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       option: deleteDraftResponse.yesRadioOption,
     });
     await performAction('confirmDeleteDraftResponse');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Delete draft response');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.deleteDraftResponse}`);
     await performValidation('dropdownOption', caseSummary.nextStepEventList, {
       text: caseSummary.deleteDraftResponse,
       shouldBeAvailable: false
@@ -143,7 +153,7 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       question: deleteDraftResponse.areYouSureToDeleteQuestion,
       option: deleteDraftResponse.noRadioOption,
     });
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Delete draft response');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.deleteDraftResponse}`);
     await performValidation('dropdownOption', caseSummary.nextStepEventList, {
       text: caseSummary.deleteDraftResponse,
       shouldBeAvailable: true
@@ -160,8 +170,8 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
       correspondenceAddress: contactDetailsLR.noRadioOption,
       phoneNumber: contactDetailsLR.noRadioOption
     });
-    await performAction('clickButton', 'Close and Return to case details');
-    await performAction('select', caseSummary.nextStepEventList, 'Respond to claim');
+    await performAction('clickButton', confirmDeleteDraftResponse.closeAndReturnToCaseDetailsButton);
+    await performAction('select', caseSummary.nextStepEventList, respondToClaimEvent);
     await performAction('midEventRespondPossessionClaimLRAPI', { data: midEventLRRespondPossessionClaimApiData.midEventLRCounterClaimClaimPaymentPayload(), defendantID: defendantUserDetails[0].id })
     await performAction('submitPossessionClaimResponseLRAPI', { defendantID: defendantUserDetails[0].id })
 
@@ -171,6 +181,6 @@ test.describe('XUI - Respond to a claim - e2e Journey @nightly', () => {
           text: 'Respond to the claim.',
         });
     await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'Service Request', 'Support'] });
-    await performAction('validateDropDownValues', ['Select action', 'Amend representative’s details', 'Make an application', 'Manage support', 'Request support', 'Submit draft order', 'Upload additional documents']);
+    await performAction('validateDropDownValues', [isWelsh ? 'Dewis cam gweithredu' : 'Select action', caseSummary.amendRepresentativeDetails, caseSummary.makeAnApplication, caseSummary.manageSupport, caseSummary.requestSupport, 'Submit draft order', caseSummary.uploadAdditionalDocuments]);
   });
 });

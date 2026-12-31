@@ -6,23 +6,23 @@ export const uploadYourDocuments = {
   beforeYouUploadParagraph: `Cyn ichi uwchlwytho eich dogfennau`,
   giveYourDocumentParagraph: `Rhowch enw i'ch dogfen sy'n egluro beth ydyw.`,
   addDocumentSubHeader: `Ychwanegu dogfen`,
-  addDocument2HiddenSubHeader: `Add document 2`, // Not displayed in AAT on this journey, English kept
-  addDocument3HiddenSubHeader: `Add document 3`, // Not displayed in AAT on this journey, English kept
-  addDocument4HiddenSubHeader: `Add document 4`, // Not displayed in AAT on this journey, English kept
-  addDocument5HiddenSubHeader: `Add document 5`, // Not displayed in AAT on this journey, English kept
-  addDocument6HiddenSubHeader: `Add document 6`, // Not displayed in AAT on this journey, English kept
-  addDocument7HiddenSubHeader: `Add document 7`, // Not displayed in AAT on this journey, English kept
-  addDocument8HiddenSubHeader: `Add document 8`, // Not displayed in AAT on this journey, English kept
-  addDocument9HiddenSubHeader: `Add document 9`, // Not displayed in AAT on this journey, English kept
+  addDocument2HiddenSubHeader: `Ychwanegu dogfen 2`,
+  addDocument3HiddenSubHeader: `Ychwanegu dogfen 3`,
+  addDocument4HiddenSubHeader: `Ychwanegu dogfen 4`,
+  addDocument5HiddenSubHeader: `Ychwanegu dogfen 5`,
+  addDocument6HiddenSubHeader: `Ychwanegu dogfen 6`,
+  addDocument7HiddenSubHeader: `Ychwanegu dogfen 7`,
+  addDocument8HiddenSubHeader: `Ychwanegu dogfen 8`,
+  addDocument9HiddenSubHeader: `Ychwanegu dogfen 9`,
   addNewButton: `Ychwanegu`,
   uploadADocumentParagraph: `Uwchlwytho dogfen i'r system`,
-  documentHiddenSubHeader: `Document`, // Not displayed in AAT on this journey, English kept
-  typeOfDocumentHiddenTextLabel: `Type of document`, // Not displayed in AAT on this journey, English kept
-  removeHiddenButton: `Remove`, // Not displayed in AAT on this journey, English kept
-  documentFieldHiddenLabel: `Document`, // Not displayed in AAT on this journey, English kept
-  chooseFileHiddenButton: `Choose file`, // Not displayed in AAT on this journey, English kept
-  cancelUploadHiddenButton: `Cancel upload`, // Not displayed in AAT on this journey, English kept
-  shortDescriptionHiddenTextLabel: `Short description`, // Not displayed in AAT on this journey, English kept
+  documentHiddenSubHeader: `Dogfen`,
+  typeOfDocumentHiddenTextLabel: `Math o ddogfen`,
+  removeHiddenButton: `Dileu`,
+  documentFieldHiddenLabel: `Dogfen`,
+  chooseFileHiddenButton: ``,
+  cancelUploadHiddenButton: `Canslo’r uwchlwytho`,
+  shortDescriptionHiddenTextLabel: `Disgrifiad Byr`,
   witnessStatementDropDownInput: `Witness statement`,
   rentStatementDropDownInput: `Rent or payments`,
   rentStatementClaimantDropDownInput: `Rent statement`,

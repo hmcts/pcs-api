@@ -6,3 +6,10 @@ export * from './checkYourAnswersUploadAdditionalDocs.page.data.cy';
 export * from './documentsUploadConfirm.page.data.cy';
 export * from './deleteDraftResponse.page.data.cy'
 export * from './confirmDeleteDraftResponse.page.data.cy'
+export * from './noc.page.data.cy';
+export * from './clientDetails.page.data.cy';
+export * from './checkAndSubmit.page.data.cy';
+export * from './noticeOfChangeSuccessful.page.data.cy';
+export * from './somethingWentWrong.page.data.cy';
+export * from './startNow.page.data.cy';
+export * from './CYA.page.data.cy';

@@ -5,21 +5,19 @@ import { getFormattedDate } from "@utils/common/string.utils";
 import {
   checkYourAnswersUploadAdditionalDocs,
   confirmIfTheseDocumentsRelateToAnApplication, documentsUploadConfirm,
+  isWelsh,
   uploadYourDocuments
-} from "@data/page-data/page-data-legalRepresentative";
+} from '@data/index.selector.lr';
 import {performAction, performActions, performValidation} from '../../controller';
 import { IAction, actionRecord } from '../../interfaces';
-import {uploadAdditionalDocumentsInformation} from "@data/page-data/page-data-legalRepresentative";
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../playwright.config";
-import {home} from "@data/page-data";
+import {casePageLabels} from '@utils/common/language.utils';
 import {caseInfo} from "@utils/actions/custom-actions/createCaseAPI.action";
 import {createCaseApiData} from "@data/api-data";
 import {compareMaps} from "@utils/common/compareMaps.util";
 import {FieldsStore} from "@utils/actions/custom-actions";
-import {
-  confirmIfTheseDocumentsRelateToCounterClaim
-} from "@data/page-data/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";
+import {confirmIfTheseDocumentsRelateToCounterClaim} from '@data/index.selector.lr';
 
 const cyaMap = new Map<string, string>();
 export const documentsAddressInfo = {
@@ -27,6 +25,20 @@ export const documentsAddressInfo = {
   addressLine2: createCaseApiData.createCasePayload.propertyAddress.AddressLine2,
   townCity: createCaseApiData.createCasePayload.propertyAddress.PostTown,
   engOrWalPostcode: createCaseApiData.createCasePayload.propertyAddress.PostCode
+};
+
+const documentTypeCodes: Record<string, string> = {
+  [uploadYourDocuments.witnessStatementDropDownInput]: 'WITNESS_STATEMENT',
+  [uploadYourDocuments.rentStatementDropDownInput]: 'RENT_STATEMENT',
+  [uploadYourDocuments.rentStatementClaimantDropDownInput]: 'RENT_STATEMENT',
+  [uploadYourDocuments.correspondenceFromDefendantDropDownInput]: 'CORRESPONDENCE_FROM_DEFENDANT',
+  [uploadYourDocuments.correspondenceFromClaimantDropDownInput]: 'CORRESPONDENCE_FROM_CLAIMANT',
+  [uploadYourDocuments.photographicEvidenceDropDownInput]: 'PHOTOGRAPHIC_EVIDENCE',
+  [uploadYourDocuments.certificateOfSuitabilityDropDownInput]: 'CERTIFICATE_OF_SUITABILITY_AS_LF',
+  [uploadYourDocuments.legalAidCertificateDropDownInput]: 'LEGAL_AID_CERTIFICATE',
+  [uploadYourDocuments.otherDocumentDropDownInput]: 'OTHER',
+  [uploadYourDocuments.tenancyAgreementDropDownInput]: 'TENANCY_AGREEMENT',
+  [uploadYourDocuments.occupationContractDropDownInput]: 'OCCUPATION_LICENCE',
 };
 
 export class DocumentsAction implements IAction {
@@ -42,7 +54,7 @@ export class DocumentsAction implements IAction {
         'verifyDocumentRelatesToApplication',
         () => this.verifyDocumentRelatesToApplication(page, fieldName as actionRecord),
       ],
-      ['uploadAdditionalDocsLR', () => this.uploadAdditionalDocsLR(fieldName as actionRecord)],
+      ['uploadAdditionalDocsLR', () => this.uploadAdditionalDocsLR(page, fieldName as actionRecord)],
       ['selectDocumentRelatingTo', () => this.selectDocumentRelatingTo(fieldName as actionRecord)],
       ['selectDocumentRelatingToCC', () => this.selectDocumentRelatingToCC(fieldName as actionRecord)],
       ['verifyPdfLinks', () => this.verifyPdfLinks(fieldName.expectedTexts as string[], page)],
@@ -177,7 +189,7 @@ export class DocumentsAction implements IAction {
     });
     await page.waitForLoadState();
     await waitForSpinner(page);
-    await performValidation('mainHeader', home.caseSummary);
+    await performValidation('mainHeader', (await casePageLabels(page)).home.caseSummary);
   }
 
   private async uploadFiles(page: Page, documentsData: actionRecord) {
@@ -401,20 +413,41 @@ export class DocumentsAction implements IAction {
     await performAction('clickButton', documentsUploadConfirm.closeAndReturnToCaseDetailsButton);
   }
 
-  private async uploadAdditionalDocsLR(documentsData: actionRecord) {
+  private async uploadAdditionalDocsLR(page: Page, documentsData: actionRecord) {
     // await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     // await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     if (Array.isArray(documentsData.documents)) {
       for (let fileIndex = 0; fileIndex < documentsData.documents.length; fileIndex++) {
-        const document = documentsData.documents[fileIndex]; await performActions(
+        const document = documentsData.documents[fileIndex];
+        await performActions(
           'Add Document',
           ['uploadFile', { label: uploadYourDocuments.documentHiddenSubHeader, files: document.fileName }],
-          ['select', { dropdown: uploadYourDocuments.typeOfDocumentHiddenTextLabel, index: fileIndex }, document.type],
+        );
+        const documentType = await this.displayedDocumentType(page, document.type, fileIndex);
+        await performActions(
+          'Add Document details',
+          ['select', { dropdown: uploadYourDocuments.typeOfDocumentHiddenTextLabel, index: fileIndex }, documentType],
           ['inputText', { text: uploadYourDocuments.shortDescriptionHiddenTextLabel, index: fileIndex }, document.description]
         );
       }
     }
     await performAction('clickButton', uploadYourDocuments.continueButton);
+  }
+
+  /** The page data keeps document types in English as input values, so in Welsh the option is found by its CCD code. */
+  private async displayedDocumentType(page: Page, documentType: string, index: number): Promise<string> {
+    if (!isWelsh) {
+      return documentType;
+    }
+    const code = documentTypeCodes[documentType];
+    if (!code) {
+      throw new Error(`No CCD code is mapped for document type "${documentType}"`);
+    }
+    const option = page.getByLabel(uploadYourDocuments.typeOfDocumentHiddenTextLabel, { exact: true })
+      .filter({ visible: true })
+      .nth(index)
+      .locator(`option[value$=": ${code}"]`);
+    return (await option.innerText()).trim();
   }
 
   private async verifyPdfLinks(expectedTexts: string[], page: Page) {

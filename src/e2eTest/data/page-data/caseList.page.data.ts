@@ -15,6 +15,7 @@ export const caseList = {
   stateLabel: 'State',
   stateAwaitingSubmission: 'Awaiting Submission to HMCTS',
   stateAny: 'Any',
+  lastModifiedDateFromLabel: 'Date From',
   apply: 'Apply',
   noResultsFoundHeader: 'No results found',
 }

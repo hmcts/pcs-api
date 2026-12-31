@@ -6,3 +6,10 @@ export * from './checkYourAnswersUploadAdditionalDocs.page.data';
 export * from './documentsUploadConfirm.page.data';
 export * from './deleteDraftResponse.page.data'
 export * from './confirmDeleteDraftResponse.page.data'
+export * from './noc.page.data';
+export * from './clientDetails.page.data';
+export * from './checkAndSubmit.page.data';
+export * from './noticeOfChangeSuccessful.page.data';
+export * from './somethingWentWrong.page.data';
+export * from './startNow.page.data';
+export * from './CYA.page.data';

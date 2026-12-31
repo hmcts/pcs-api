@@ -8,6 +8,8 @@ export class ClickTabAction implements IAction {
     await waitForSpinner(page);
 
     const locator = page.getByRole('tab', { name: tabName })
+      // XUI gives the first tab an English aria-label even in Welsh, so match its visible text too.
+      .or(page.getByRole('tab').filter({ hasText: tabName }))
       .or(page.getByRole('link', { name: tabName }));
 
     await locator.first().waitFor({ state: 'visible' });

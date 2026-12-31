@@ -302,7 +302,8 @@ export class PageContentValidation implements IValidation {
 
     let filePath;
     if (isWelsh) {
-      filePath = path.join(cyBaseDir, `${fileName}.${suffix}`);
+      const isLegalRep = ['legalRepDocumentUpload', 'deleteDraftResponse'].some(str => page.url().includes(str));
+      filePath = path.join(isLegalRep ? path.join(__dirname, '../../../data/page-data-cy/page-data-legalRepresentative-cy') : cyBaseDir, `${fileName}.${suffix}`);
     } else if (page.url().includes("enforceTheOrder")) {
       filePath = path.join(__dirname, '../../../data/page-data/page-data-enforcement', `${fileName}.${suffix}`);
     } else if (page.url().includes("makeAnApplication")) {

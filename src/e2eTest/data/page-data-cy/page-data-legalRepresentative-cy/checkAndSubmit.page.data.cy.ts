@@ -13,7 +13,7 @@ export const checkAndSubmit = {
   notificationsHeader: `Hysbysiadau`,
   ifTheClientParagraph: `Os oedd gan y cleient gynrychiolaeth gyfreithiol o'r blaen, byddwn yn rhoi gwybod i'r cwmni cyfreithiol neu'r cynrychiolydd cyfreithiol nad oes ganddynt fynediad i'r achos mwyach`,
   afterYouSubmitParagraph: `Ar ôl i chi gyflwyno hysbysiad o newid, efallai na fyddwch yn gweld y dudalen gadarnhau ar unwaith`,
-  tickTheBoxErrorMessage: `Tick the box to confirm all these details are accurate and match what is written on the case`, // Not displayed in AAT on this journey, English kept
-  tickTheBoxConfirmDetailsErrorMessage: `Tick the box to confirm you have served notice of this change on every party to the case, including the former legal representative (if there was one)`, // Not displayed in AAT on this journey, English kept
+  tickTheBoxErrorMessage: `Tick the box to confirm all these details are accurate and match what is written on the case`, // Displayed in English in AAT
+  tickTheBoxConfirmDetailsErrorMessage: `Tick the box to confirm you have served notice of this change on every party to the case, including the former legal representative (if there was one)`, // Displayed in English in AAT
   submitButton: `Cyflwyno`,
 };

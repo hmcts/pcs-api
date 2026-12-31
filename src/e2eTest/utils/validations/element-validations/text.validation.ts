@@ -52,7 +52,7 @@ export class TextValidation implements IValidation {
         const locator = page.locator('.govuk-warning-text__text').filter({ visible: true }).first();
         await locator.waitFor({ state: 'visible' });
         const actualText = (await locator.textContent())
-          ?.replace(/^Warning\s*/, '')
+          ?.replace(/^(Warning|Rhybudd)\s*/, '')
           .trim();
         expect(actualText).toBe(data.text);
         return;

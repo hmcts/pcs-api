@@ -1,28 +1,23 @@
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
 import test, { BrowserContext, expect, Page } from '@playwright/test';
-import { caseSummary } from '@data/page-data/caseSummary.page.data';
 import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { allPartyDetails, caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
-  confirmIfTheseDocumentsRelateToAnApplication, documentsUploadConfirm, uploadAdditionalDocumentsInformation, uploadYourDocuments
-} from "@data/page-data/page-data-legalRepresentative";
+  caseSummary, checkYourAnswersUploadAdditionalDocs, confirmIfTheseDocumentsRelateToAnApplication, confirmIfTheseDocumentsRelateToCounterClaim,
+  documentsUploadConfirm, home, isWelsh, uploadAdditionalDocumentsInformation, uploadYourDocuments
+} from '@data/index.selector.lr';
+import { home as welshHome } from '@data/page-data-cy';
+import { waitForWelshSession } from '@utils/common/language.utils';
 import { makeAnApplicationApiData } from "@data/api-data";
 import { initializeCMExecutor } from "@utils/controller-caseManagement";
 import { getCaseTypeId } from "@utils/common/caseType.utils";
 import { VERY_LONG_TIMEOUT } from "../playwright.config";
-import {
-  checkYourAnswersUploadAdditionalDocs,
-} from "@data/page-data/page-data-legalRepresentative/checkYourAnswersUploadAdditionalDocs.page.data";
 import { FieldsStore } from '@utils/actions/custom-actions/recordAnsweredFields.action';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { getFormattedDate } from '@utils/common/string.utils';
-import { home } from '@data/page-data';
-import {
-  confirmIfTheseDocumentsRelateToCounterClaim
-} from "@data/page-data/page-data-legalRepresentative/confirmIfTheseDocumentsRelateToCounterClaim.page.data";
 import {midEventLRRespondPossessionClaimApiData} from "@data/api-data/respondPossessionClaimMidEventLR.api.data";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
@@ -107,6 +102,10 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   await dismissCookieBanner(page, 'additional');
   await performAction('login', user.defendantSolicitor);
   await dismissCookieBanner(page, 'analytics');
+  if (isWelsh) {
+    await performAction('clickButton', welshHome.cymraegLink);
+    await waitForWelshSession(page);
+  }
   await performAction('navigateToSummaryPage');
   uploadAdditionalDocumentsInformationCL = uploadAdditionalDocumentsInformation(test.info().title);
   await page.waitForLoadState();
@@ -151,7 +150,7 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -184,7 +183,7 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -227,7 +226,7 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -338,7 +337,7 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -376,7 +375,7 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -393,6 +392,10 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await dismissCookieBanner(page, 'additional');
     await performAction('login', { email: user.localAuthorityOrg1Usr1.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    if (isWelsh) {
+      await performAction('clickButton', welshHome.cymraegLink);
+      await waitForWelshSession(page);
+    }
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
     await performValidation('mainHeader', home.caseSummary);
     await performAction('clickTab', home.caseFileView);
@@ -448,7 +451,7 @@ test.describe('Legal Representative - Upload Documents- e2e Journey', async () =
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performValidation('mainHeader', documentsUploadConfirm.mainHeader);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     const uploadedDocBase = fileName.replace(/\.pdf$/i, '');

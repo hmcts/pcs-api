@@ -7,6 +7,6 @@ export const startNow = {
   startNowButton: `Dechrau nawr`,
   backLink: `Yn ôl`,
   cymraegLink: `English`,
-  feedbackLink: `feedback`, // Not displayed in AAT on this journey, English kept
+  feedbackLink: ``,
   pageSlug: `start-now`,
 };

@@ -7,7 +7,7 @@ export const noc = {
   thisIsHintText: `This is a 16-digit number from MyHMCTS, for example 1111-2222-3333-4444`, // Displayed in English in AAT
   continueButton: `Parhau`,
   errorValidation: `YES`,
-  errMessage:`You have either not entered an exact match for the case reference, or the case you are trying to update has not yet been issued. You can retry with a different case number, wait until the case has been issued, or email your local court or Financial Remedy Centre to request the change of legal representative. You should include the 16-digit Financial Remedy case reference in your email.`, // Not displayed in AAT on this journey, English kept
+  errMessage:`You have either not entered an exact match for the case reference, or the case you are trying to update has not yet been issued. You can retry with a different case number, wait until the case has been issued, or email your local court or Financial Remedy Centre to request the change of legal representative. You should include the 16-digit Financial Remedy case reference in your email.`, // Displayed in English in AAT
   errorValidationField: {
     errorTextField: [
       { type: `tooLong`, input: `1111-2222-3333-4444-5555`, errMessage: `You have either not entered an exact match for the case reference, or the case you are trying to update has not yet been issued. You can retry with a different case number, wait until the case has been issued, or email your local court or Financial Remedy Centre to request the change of legal representative. You should include the 16-digit Financial Remedy case reference in your email.` },
