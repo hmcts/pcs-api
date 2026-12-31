@@ -4,10 +4,15 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { home } from '@data/page-data';
+import { home as welshHome } from '@data/page-data-cy';
+import { isWelsh } from '@data/index.selector.lr';
 import { Page, BrowserContext } from '@playwright/test';
 import { users } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { casePageLabels, isWelshSession, waitForWelshSession } from '@utils/common/language.utils';
+
+// XUI offers Welsh to solicitor organisation users only; court staff have no "Cymraeg" link.
+const usersOfferedWelsh = ['Creator', 'Claimant Solicitor', 'Defendant Solicitor'];
 
 async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
   await context.clearCookies();
@@ -59,9 +64,23 @@ users.forEach(({ user, email, password, tabAccess }) => {
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
     await performAction('login', { email: email, password: password });
     await dismissCookieBanner(page, 'analytics');
+    if (isWelsh && usersOfferedWelsh.includes(user)) {
+      await performAction('clickButton', welshHome.cymraegLink);
+      await waitForWelshSession(page);
+    }
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
-    await performValidation('mainHeader', home.caseSummary);
+    await performValidation('mainHeader', (await casePageLabels(page)).home.caseSummary);
     await performAction('validateTabAccess', { user: user, tabs: tabAccess });
+    await test.info().attach('Tabs shown', {
+      contentType: 'application/json',
+      body: JSON.stringify({
+        user,
+        language: (await isWelshSession(page)) ? 'Welsh' : 'English',
+        welshOffered: await page.getByRole('button', { name: /^(Cymraeg|English)$/ }).count() > 0,
+        expected: tabAccess,
+        shown: (await page.getByRole('tab').allTextContents()).map(tab => tab.trim()),
+      }, null, 2),
+    });
   });
 
 })

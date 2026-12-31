@@ -3,13 +3,12 @@ import test, {Page} from '@playwright/test';
 import {performAction, performActions, performValidation} from '@utils/controller';
 import {addressInfo, caseNumber, CreateCaseAction} from "@utils/actions/custom-actions/createCase.action";
 import {
-  // migration (page-data → page-data-figma)
   contactPreferences,
   documentsYouVeUploadedCheckListWales,
   exemptLandlord,
   occupationLicenceDetailsWales,
   prohibitedConductWales,
-} from '@data/page-data-figma';
+} from '@data/page-data';
 import {asbQuestionsWales} from '@data/page-data/asbQuestionsWales.page.data';
 import {LD_FLAGS, resolveLdFlagged, whenLdFlag} from '@utils/actions/custom-actions/launchDarkly.action';
 

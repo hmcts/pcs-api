@@ -1,0 +1,18 @@
+export const prohibitedConductWales = {
+  makeAClaimCaption: `Gwneud hawliad`,
+  mainHeader: `Contract safonol ymddygiad gwaharddedig`,
+  ifJudgeDecidesParagraph: `Os yw barnwr yn penderfynu nad yw meddiant yn rhesymol ar hyn o bryd, gallant yn lle hynny benderfynu gwneud gorchymyn yn gosod contract safonol ymddygiad gwaharddedig.`,
+  thisIsA12MonthParagraph: `Mae hwn yn gontract prawf 12 mis.`,
+  areYouAlsoMakingAClaimQuestion: `A ydych chi'n ceisio gorchymyn ar gyfer gosod contract safonol ymddygiad gwaharddedig?`,
+  yesRadioOption: `Ydw`,
+  noRadioOption: `Nac ydw`,
+  haveYouAndContractHolderAgreedHiddenQuestion: `A ydych chi a deiliad y contract wedi cytuno ar delerau’r contract cyfnodol safonol yn ogystal â’r rhai hynny sydd wedi’u hymgorffori drwy statud?`,
+  giveDetailsOfTermsHiddenTextLabel: `Rhowch fanylion y telerau rydych wedi cytuno arnynt`,
+  whyAreYouMakingThisClaimHiddenQuestion: `Pam ydych chi'n gwneud yr hawliad hwn?`,
+  youCanEnterUpTo250CharactersHiddenHintText: `Gallwch nodi hyd at 250 o nodau.`,
+  previousButton: `Yn ôl`,
+  continueButton: `Parhau`,
+  cancelLink: `Canslo`,
+  whyAreYouMakingThisClaimTextInput: `Sample text for why you are making this claim`,
+  giveDetailsOfTermsTextInput: `Sample text for details of the terms agreed`,
+};

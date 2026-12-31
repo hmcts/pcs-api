@@ -1,7 +1,7 @@
 import { test } from '@utils/test-fixtures';
 import { Page, BrowserContext } from '@playwright/test';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
-import { globalSearch, whyDoYouNeedToAccessThisCase } from '@data/page-data-figma';
+import { globalSearch, whyDoYouNeedToAccessThisCase } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseNumber } from '@utils/actions/custom-actions/createCase.action';

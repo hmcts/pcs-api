@@ -2,7 +2,7 @@ import { Locator, Page } from '@playwright/test';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import { SelectAction } from '@utils/actions/element-actions/select.action';
 import { ClickButtonAction } from '@utils/actions/element-actions/clickButton.action';
-import { caseSummary } from '@data/index.selector.enforcement';
+import { casePageLabels } from '@utils/common/language.utils';
 import { pageHeading } from '@utils/common/locator.utils';
 import { actionRetries, LONG_TIMEOUT, MEDIUM_TIMEOUT } from 'playwright.config';
 
@@ -24,6 +24,8 @@ export class SelectEventAndGoAction implements IAction {
   private readonly clickButton = new ClickButtonAction();
 
   async execute(page: Page, action: string, event: actionRecord): Promise<void> {
+    // By session, not by RUN_E2E_IN_WELSH: XUI offers some users, such as caseworkers, no Welsh.
+    const { caseSummary } = await casePageLabels(page);
     const eventType = String(event.eventType);
     const nextPage = event.nextPage as string | undefined;
     const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });

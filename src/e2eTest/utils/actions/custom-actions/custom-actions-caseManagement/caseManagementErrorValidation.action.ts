@@ -7,7 +7,7 @@ import {
   enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
   enterGenAppUploadGeneralApplication, addJudicialNotes, sendAndReplyMessage, recordWarrantReturn,
   decideEnforcement
-} from '@data/page-data-figma/page-data-caseManagement-figma';
+} from '@data/page-data/page-data-caseManagement';
 import { allPartyDetails } from './caseManagement.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
 import { defendantUserDetails } from '../createCaseAPI.action';

@@ -1,9 +1,8 @@
 import {expect, Page} from '@playwright/test';
-import {addressDetails, home} from '@data/page-data';
-import {contactDetailsLR} from '@data/page-data-figma';
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
 import {performAction, performActions, performValidation} from '@utils/controller';
-import {confirmDeleteDraftResponse, deleteDraftResponse} from "@data/page-data-figma/page-data-legalRepresentative";
+import {addressDetails, confirmDeleteDraftResponse, contactDetailsLR, deleteDraftResponse} from '@data/index.selector.lr';
+import {casePageLabels} from '@utils/common/language.utils';
 import { caseInfo } from '../createCaseAPI.action';
 import {getCaseTypeId} from "@utils/common/caseType.utils";
 import {VERY_LONG_TIMEOUT} from "../../../../playwright.config";
@@ -33,7 +32,7 @@ export class RespondToAClaimAction implements IAction {
     });
     await page.waitForLoadState();
     await page.locator('.spinner-container').waitFor({ state: 'detached' });
-    await performValidation('mainHeader', home.caseSummary);
+    await performValidation('mainHeader', (await casePageLabels(page)).home.caseSummary);
   }
 
   private async selectContactPreferences(preferences: actionRecord) {

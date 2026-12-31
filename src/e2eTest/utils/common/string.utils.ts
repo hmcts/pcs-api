@@ -239,6 +239,15 @@ export const getCurrentDate = (
     new Date(date.getTime() + daysToAdd * 24 * 60 * 60 * 1000),
   );
 
+/** Today in UK time as DD/MM/YY, the format of the case list date filters. */
+export const getCurrentShortDate = (date = new Date()): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    timeZone: 'Europe/London',
+  }).format(date);
+
 // England and Wales bank holidays (yyyy-mm-dd), the same GOV.UK source the backend's BankHolidays uses.
 // Fetched once per worker.
 let bankHolidaysCache: Promise<Set<string>> | undefined;

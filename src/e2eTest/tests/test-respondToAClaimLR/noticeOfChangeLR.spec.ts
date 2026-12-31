@@ -8,14 +8,14 @@ import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { allPartyDetails, caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { home } from '@data/page-data';
-import {noc} from "@data/page-data-figma/page-data-legalRepresentative/noc.page.data";
-import {clientDetails} from "@data/page-data-figma/page-data-legalRepresentative/clientDetails.page.data";
-import {checkAndSubmit} from "@data/page-data-figma/page-data-legalRepresentative/checkAndSubmit.page.data";
-import {
-  noticeOfChangeSuccessful
-} from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
+import { checkAndSubmit, clientDetails, home, isWelsh, noc, noticeOfChangeSuccessful } from '@data/index.selector.lr';
+import { home as welshHome } from '@data/page-data-cy';
+import { waitForWelshSession } from '@utils/common/language.utils';
 
+// ErrorMessage values stay in English in the page data, but AAT translates this one.
+const clientDetailsError = isWelsh
+  ? `Rhowch fanylion y cleient yn union fel y maent wedi'u hysgrifennu ar yr achos, gan gynnwys unrhyw gamgymeriadau`
+  : clientDetails.clientDetailsErrorMessage;
 
 test.use({ storageState: undefined })
 let partyNames: { firstName: string; lastName: string }[] = [];
@@ -38,6 +38,12 @@ test.beforeEach(async ({ page, context }) => {
   await dismissCookieBanner(page, 'additional');
   await performAction('login', user.defendantSolicitor);
   await dismissCookieBanner(page, 'analytics');
+  if (isWelsh) {
+    await performAction('clickButton', welshHome.cymraegLink);
+    await waitForWelshSession(page);
+    // A tab click made while the case list is still loading is lost.
+    await performValidation('mainHeader', home.mainHeader);
+  }
   await performAction('clickTab', home.noticeOfChangeTab);
 });
 
@@ -57,6 +63,10 @@ test.describe('Legal Representative NOC - e2e Journey @nightly', async () => {
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
     await performAction('clientDetails', { firstName: partyNames[1].firstName , lastName: partyNames[1].lastName });
     await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[1].firstName , lastName: partyNames[1].lastName });
+    if (isWelsh) {
+      // Leaving before the submission finishes lets the success page replace the new form.
+      await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid });
+    }
     await performAction('clickTab', home.noticeOfChangeTab);
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
     await page.waitForTimeout(10000);
@@ -80,17 +90,17 @@ test.describe('Legal Representative NOC - e2e Journey @nightly', async () => {
     await performAction('noticeOfChange', { caseRefNo: caseInfo.id } );
 
     await performAction('clientDetails', { firstName: '' , lastName: '' });
-    await performValidation('text', { elementType: 'inlineText', text: clientDetails.clientDetailsErrorMessage });
+    await performValidation('text', { elementType: 'inlineText', text: clientDetailsError });
 
 
     await performAction('clientDetails', { firstName: 'Test' , lastName: '' });
-    await performValidation('text', { elementType: 'inlineText', text: clientDetails.clientDetailsErrorMessage });
+    await performValidation('text', { elementType: 'inlineText', text: clientDetailsError });
 
     await performAction('clientDetails', { firstName: '' , lastName: 'Invalid' });
-    await performValidation('text', { elementType: 'inlineText', text: clientDetails.clientDetailsErrorMessage });
+    await performValidation('text', { elementType: 'inlineText', text: clientDetailsError });
 
     await performAction('clientDetails', { firstName: 'Test' , lastName: 'Invalid' });
-    await performValidation('text', { elementType: 'inlineText', text: clientDetails.clientDetailsErrorMessage });
+    await performValidation('text', { elementType: 'inlineText', text: clientDetailsError });
 
     await performAction('clientDetails', { firstName: partyNames[0].firstName , lastName: partyNames[0].lastName  });
 

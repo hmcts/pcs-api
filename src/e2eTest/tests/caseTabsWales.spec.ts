@@ -4,7 +4,9 @@ import { initializeExecutor, performAction, performValidation } from '@utils/con
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { home } from '@data/page-data';
+import { home as welshHome } from '@data/page-data-cy';
+import { isWelsh } from '@data/index.selector.lr';
+import { casePageLabels, waitForWelshSession } from '@utils/common/language.utils';
 import { createCaseApiWalesData } from '@data/api-data/createCaseWales.api.data';
 import { submitCaseApiDataWales } from '@data/api-data/submitCaseWales.api.data';
 
@@ -20,6 +22,12 @@ test.beforeEach(async ({ page }, testInfo) => {
     await performAction('submitCaseAPI', { data: submitCaseApiDataWales.submitCasePayloadCaseSummary() });
     await performAction('getCaseAPI', 'Claim Submission Time');
     await performAction('fetchCurrentUserAPI', 'Claimant');
+  }
+
+  if (isWelsh) {
+    await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases`);
+    await performAction('clickButton', welshHome.cymraegLink);
+    await waitForWelshSession(page);
   }
 
   await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
@@ -38,7 +46,8 @@ test.afterEach(async () => {
 });
 
 test.describe('[Case tabs - Wales Journey] @nightly', async () => {
-  test('Case tabs Wales - Summary tab test @MAC @regression', async () => {
+  test('Case tabs Wales - Summary tab test @MAC @regression', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performAction('clickTab', home.caseSummary);
     await performAction('validateCaseSummaryDetails', {
       defendant1NameKnown: submitCaseApiDataWales.submitCasePayloadCaseSummary().defendant1.nameKnown,
@@ -106,7 +115,8 @@ test.describe('[Case tabs - Wales Journey] @nightly', async () => {
     });
   });
 
-  test('Case tabs Wales - Case Details tab test @MAC @regression', async () => {
+  test('Case tabs Wales - Case Details tab test @MAC @regression', async ({ page }) => {
+    const { home } = await casePageLabels(page);
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseDetails);
     await performAction('validateCaseSummaryDetails', {
@@ -271,7 +281,8 @@ test.describe('[Case tabs - Wales Journey] @nightly', async () => {
 
   });
 
-  test('Case tabs Wales - CaseFile View test @MAC @regression', async () => {
+  test('Case tabs Wales - CaseFile View test @MAC @regression', async ({ page }) => {
+      const { home } = await casePageLabels(page);
       await performValidation('mainHeader', home.caseSummary)
       await performAction('clickTab', home.caseFileView);
       await performAction('validateCaseFileViewFolders', home.caseFileFolders);

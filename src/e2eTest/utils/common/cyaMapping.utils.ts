@@ -32,6 +32,8 @@ export const skipNormalization = new Set([
 export const ignoreAnswerInQuestions = [
   'document',
   'type of document',
+  'dogfen',
+  'math o ddogfen',
   'defendant’s first name',
   'defendant’s last name',
   'do you know the defendant’s name? ',

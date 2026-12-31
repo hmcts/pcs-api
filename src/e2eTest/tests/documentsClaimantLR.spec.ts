@@ -1,23 +1,21 @@
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performAction, performValidation } from '@utils/controller';
 import test, { BrowserContext, expect, Page } from '@playwright/test';
-import { caseSummary } from '@data/page-data/caseSummary.page.data';
 import { user } from '@data/user-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { allPartyDetails, caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
-  confirmIfTheseDocumentsRelateToAnApplication, documentsUploadConfirm, uploadAdditionalDocumentsInformation, uploadYourDocuments
-} from "@data/page-data-figma/page-data-legalRepresentative";
+  caseSummary, checkYourAnswersUploadAdditionalDocs, confirmIfTheseDocumentsRelateToAnApplication,
+  documentsUploadConfirm, home, isWelsh, uploadAdditionalDocumentsInformation, uploadYourDocuments
+} from '@data/index.selector.lr';
+import { home as welshHome } from '@data/page-data-cy';
+import { waitForWelshSession } from '@utils/common/language.utils';
 import { makeAnApplicationApiData } from "@data/api-data";
 import { initializeCMExecutor } from "@utils/controller-caseManagement";
 import { getCaseTypeId } from "@utils/common/caseType.utils";
-import {
-  checkYourAnswersUploadAdditionalDocs,
-} from "@data/page-data-figma/page-data-legalRepresentative/checkYourAnswersUploadAdditionalDocs.page.data";
 import { FieldsStore } from '@utils/actions/custom-actions/recordAnsweredFields.action';
 import { getFormattedDate } from '@utils/common/string.utils';
-import { home } from '@data/page-data';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
@@ -60,6 +58,10 @@ test.beforeEach(async ({ page, context }, testInfo) => {
     });
   }
   await performAction('navigateToSummaryPage');
+  if (isWelsh) {
+    await performAction('clickButton', welshHome.cymraegLink);
+    await waitForWelshSession(page);
+  }
   uploadAdditionalDocumentsInformationCL = uploadAdditionalDocumentsInformation(test.info().title);
 });
 
@@ -96,7 +98,7 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -130,7 +132,7 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -164,7 +166,7 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -196,7 +198,7 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -225,7 +227,7 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -256,7 +258,7 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await performValidation('mainHeader', checkYourAnswersUploadAdditionalDocs.mainHeader);
     await performAction('reTryOnCallBackError', checkYourAnswersUploadAdditionalDocs.submitButton, documentsUploadConfirm.mainHeader as string);
     await performAction('readDocumentsSubmit');
-    await performValidation('bannerAlert', 'Case #.* has been updated with event: Upload additional documents');
+    await performValidation('bannerAlert', `Case #.* has been updated with event: ${caseSummary.uploadAdditionalDocuments}`);
     await performAction('clickTab', home.caseFileView);
     await performAction('validateCaseFileViewFolders', home.caseFileFolders);
     await performAction('validateCaseFileViewIndividualFolder', {
@@ -273,6 +275,10 @@ test.describe('Claimant Legal Representative - Upload Documents- e2e Journey @ni
     await dismissCookieBanner(page, 'additional');
     await performAction('login', { email: user.defendantSolicitor.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
+    if (isWelsh) {
+      await performAction('clickButton', welshHome.cymraegLink);
+      await waitForWelshSession(page);
+    }
     await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
     await performValidation('mainHeader', home.caseSummary);
     await performAction('clickTab', home.caseFileView);

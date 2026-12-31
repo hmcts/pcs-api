@@ -2,6 +2,8 @@ import { expect, Page } from '@playwright/test';
 import path from 'path';
 import { actionData, actionRecord, IAction } from '@utils/interfaces/action.interface';
 import { performAction, performValidation } from '@utils/controller';
+import { isWelshSession } from '@utils/common/language.utils';
+import { uploadYourDocuments } from '@data/index.selector.lr';
 import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 
 export const MAX_UPLOAD_BACKOFF = 180000;
@@ -64,14 +66,25 @@ export class UploadFileAction implements IAction {
     return [];
   }
 
+  private async waitForUploadToFinish(inWelsh: boolean): Promise<void> {
+    await performValidation('waitUntilElementDisappears', 'Uploading...');
+    if (inWelsh) {
+      // XUI shows the English text first, then swaps in the translation.
+      await performValidation('waitUntilElementDisappears', 'Uploading... [Translation in progress]');
+      await performValidation('waitUntilElementDisappears', 'Uwchlwytho...');
+    }
+  }
+
   private async uploadFile(page: Page, file: string): Promise<void> {
     const fileInput = page.locator('input[type="file"].form-control.bottom-30');
+    const inWelsh = await isWelshSession(page);
+    const addNewButton = inWelsh ? uploadYourDocuments.addNewButton : 'Add new';
     const countBeforeClick = await fileInput.count();
     // The console truncates assertion values, so log the full error and page state.
     try {
-      await performAction('clickButton', 'Add new');
+      await performAction('clickButton', addNewButton);
     } catch (error) {
-      const addNewCount = await page.getByRole('button', { name: 'Add new' }).count().catch(() => -1);
+      const addNewCount = await page.getByRole('button', { name: addNewButton }).count().catch(() => -1);
       const heading = await page.locator('h1').first().innerText().catch(() => '<no heading>');
       const message = error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error);
       console.warn(`[uploadFile] "Add new" failed for "${file}" on page "${heading}" with `
@@ -82,7 +95,7 @@ export class UploadFileAction implements IAction {
     await expect(async () => {
       const currentCount = await fileInput.count();
       if (currentCount === 0) {
-        await performAction('clickButton', 'Add new');
+        await performAction('clickButton', addNewButton);
         await expect(fileInput.first()).toBeVisible({ timeout: SHORT_TIMEOUT });
       } else {
         await expect(fileInput).toHaveCount(countBeforeClick + 1);
@@ -97,7 +110,7 @@ export class UploadFileAction implements IAction {
     // Nothing dismisses these banners, so only a NEW one belongs to this upload.
     const bannersBefore = await rateLimitBanner(page).count();
     await fileInput.last().setInputFiles(filePath);
-    await performValidation('waitUntilElementDisappears', 'Uploading...');
+    await this.waitForUploadToFinish(inWelsh);
     // "Uploading..." going does not mean CCD has committed the row.
     await page.waitForTimeout(POST_UPLOAD_SETTLE);
     markUploadCompleted();
@@ -115,7 +128,7 @@ export class UploadFileAction implements IAction {
       backoffSpent += timeout;
       await page.waitForTimeout(timeout);
       await fileInput.last().setInputFiles(filePath);
-      await performValidation('waitUntilElementDisappears', 'Uploading...');
+      await this.waitForUploadToFinish(inWelsh);
       markUploadCompleted();
     }
     await expect(rateLimit, 'upload was still rate limited after retrying with backoff')

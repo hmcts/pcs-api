@@ -7,7 +7,6 @@ import {performAction, performActions, performValidation} from '@utils/controlle
 import {
   createCase,
   addressDetails,
-  housingPossessionClaim,
   resumeClaimOptions,
   reasonsForPossession,
   borderPostcode,
@@ -19,9 +18,8 @@ import {
   checkYourAnswers,
   resumeClaim,
   user,
-  caseSummary
-} from '@data/page-data';
-import {
+  caseSummary,
+  startTheService,
   claimantType,
   claimType,
   claimantInformation,
@@ -60,20 +58,15 @@ import {
   addCaseNote,
   underlesseeMortgageeEntitledToClaimRelief,
   wantToUploadDocuments,
-} from '@data/page-data-figma';
+  checkYourAnswersCaseNote,
+} from '@data/page-data';
 import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
-import {checkYourAnswersCaseNote} from '@data/page-data/checkYourAnswersCaseNote.page.data';
 import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
 import {formatCaseStateText, formatCurrency, formatDate, formatDateTime, formatUploadDocName, formatText, formatWord} from '@utils/common/string.utils';
-import {noc} from "@data/page-data-figma/page-data-legalRepresentative/noc.page.data";
-import {clientDetails} from "@data/page-data-figma/page-data-legalRepresentative/clientDetails.page.data";
-import {checkAndSubmit} from "@data/page-data-figma/page-data-legalRepresentative/checkAndSubmit.page.data";
-import {somethingWentWrong} from "@data/page-data-figma/page-data-legalRepresentative/somethingWentWrong.page.data";
-import {
-  noticeOfChangeSuccessful
-} from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
+import {checkAndSubmit, clientDetails, isWelsh, noc, somethingWentWrong} from '@data/index.selector.lr';
+import {casePageLabels, caseTabLabel, expectedCaseTabData} from '@utils/common/language.utils';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
 export let caseNumber: string;
@@ -140,7 +133,7 @@ export class CreateCaseAction implements IAction {
       ['wantToUploadDocuments', () => this.wantToUploadDocuments(fieldName as actionRecord)],
       ['uploadAdditionalDocs', () => this.uploadAdditionalDocs(fieldName as actionRecord)],
       ['selectStatementOfTruth', () => this.selectStatementOfTruth(fieldName as actionRecord)],
-      ['selectAnEvent', () => this.selectAnEvent(fieldName as actionRecord)],
+      ['selectAnEvent', () => this.selectAnEvent(page, fieldName as actionRecord)],
       ['claimSaved', () => this.claimSaved()],
       ['payClaimFee', () => this.payClaimFee()],
       ['validateDefendantDetails', () => this.validateDefendantDetails(page, fieldName as actionRecord)],
@@ -161,7 +154,7 @@ export class CreateCaseAction implements IAction {
       ['noticeOfChangeSuccessful', () => this.noticeOfChangeSuccessful( page, fieldName as actionRecord)],
       ['createPartialClaimDetails', () => this.createPartialClaimDetails()],
       ['resumePartialClaim', () => this.resumePartialClaim()],
-      ['selectAnEvent', () => this.selectAnEvent(fieldName as actionRecord)],
+      ['selectAnEvent', () => this.selectAnEvent(page, fieldName as actionRecord)],
       ['getAllPartyDetails', () => this.getAllPartyDetails(fieldName as actionRecord)],
 
     ]);
@@ -170,24 +163,25 @@ export class CreateCaseAction implements IAction {
     await actionToPerform();
   }
 
-  private async selectAnEvent(event: actionRecord) {
+  private async selectAnEvent(page: Page, event: actionRecord) {
+    const { caseSummary } = await casePageLabels(page);
     await performAction('select', caseSummary.nextStepEventList, event.eventType);
     await performAction('clickButton', caseSummary.go);
   }
 
   private async housingPossessionClaim() {
     /* The performValidation call below needs to be updated to:
-   await performValidation('mainHeader', housingPossessionClaim.mainHeader);
+   await performValidation('mainHeader', startTheService.makeAClaimMainHeader);
    once we get the new story, as the previous story (HDPI-1254) has been implemented with 2-page headers. */
     await performValidation('text', {
-      'text': housingPossessionClaim.mainHeader,
+      'text': startTheService.makeAClaimMainHeader,
       'elementType': 'heading'
     });
     await performValidation('text', {
-      'text': housingPossessionClaim.claimFeeText,
+      'text': startTheService.theClaimFeeIs415Paragraph,
       'elementType': 'paragraph'
     });
-    await performAction('clickButton', housingPossessionClaim.continue);
+    await performAction('clickButton', startTheService.continueButton);
   }
 
   private async selectJurisdictionCaseTypeEvent(page: Page) {
@@ -197,7 +191,7 @@ export class CreateCaseAction implements IAction {
       , ['select', createCase.eventLabel, createCase.makeAPossessionClaimEvent]);
     await page.waitForLoadState('load');
     await page.locator('.spinner-container').waitFor({ state: 'detached', timeout: MEDIUM_TIMEOUT }).catch(() => { });
-    await performAction('clickButtonAndVerifyPageNavigation', createCase.start, housingPossessionClaim.mainHeader);
+    await performAction('clickButtonAndVerifyPageNavigation', createCase.start, startTheService.makeAClaimMainHeader);
   }
 
   private async selectAddress(page: Page, caseData: actionData) {
@@ -1033,7 +1027,7 @@ export class CreateCaseAction implements IAction {
 
     await this.caseTabTableData(page, defendantsDetails.mainTable as string, defendantsDetails.subTable as string );
 
-    const misMatchMap = compareMaps(defendant, caseTabMap, {
+    const misMatchMap = compareMaps(await expectedCaseTabData(page, defendant, caseTabMap), caseTabMap, {
       name1: 'Defendant',
       name2: 'CaseParties',
     })
@@ -1076,7 +1070,7 @@ export class CreateCaseAction implements IAction {
     }
     await this.caseTabTableData(page, claimantDetails.table as string);
 
-    const misMatchMap = compareMaps(claimant, caseTabMap, {
+    const misMatchMap = compareMaps(await expectedCaseTabData(page, claimant, caseTabMap), caseTabMap, {
       name1: 'Claimant',
       name2: 'CaseParties',
     })
@@ -1136,7 +1130,7 @@ export class CreateCaseAction implements IAction {
     let caseSummary = new Map<string, string>();
     let submitPayLoad = caseSummarySection.submitPayload as Record<string, any>;
     let createPayLoad = caseSummarySection.createPayload as Record<string, any>;
-    const dateSubmitted = page.locator('th', { hasText: 'Date claim Submitted' })
+    const dateSubmitted = page.locator('th', { hasText: await caseTabLabel(page, 'Date claim Submitted') })
                          .locator('xpath=following-sibling::td[1]');
     expect(await dateSubmitted.textContent()).toEqual(process.env.Submission_TIME);
 
@@ -1548,7 +1542,7 @@ export class CreateCaseAction implements IAction {
 
     await this.caseTabTableData(page, caseSummarySection.table as string);
 
-    const misMatchMap = compareMaps(caseSummary, caseTabMap, {
+    const misMatchMap = compareMaps(await expectedCaseTabData(page, caseSummary, caseTabMap), caseTabMap, {
       name1: `${caseSummarySection.section}`,
       name2: 'CaseSummaryDetailsTab',
     })
@@ -1572,6 +1566,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async caseTabTableData(page: Page, mainTable: string, subTable?: string) {
+    mainTable = await caseTabLabel(page, mainTable);
+    subTable = subTable && await caseTabLabel(page, subTable);
 
     const tableLocator = subTable
       ? `//span[normalize-space()="${mainTable}"]
@@ -1625,7 +1621,8 @@ export class CreateCaseAction implements IAction {
   };
 
   public async getTableDataValue(page: Page, tableHeader: string): Promise<string> {
-    const tdLocator = page.locator(`//span[text()="${tableHeader}"]/ancestor::tr[1]/child::td`);
+    const label = await caseTabLabel(page, tableHeader);
+    const tdLocator = page.locator(`//span[text()="${label}"]/ancestor::tr[1]/child::td`);
     return ((await tdLocator.textContent()) || '').trim();
   }
 
@@ -1642,6 +1639,7 @@ export class CreateCaseAction implements IAction {
   }
 
   public async validateCaseFileViewIndividualFolder(page: Page, caseFile: actionRecord) {
+    const { home } = await casePageLabels(page);
     const folderName = caseFile.folder as string;
     let submitPayLoad = caseFile.submitPayload as Record<string, any>;
     let ccPayload = caseFile.ccPayload as Record<string, any>;
@@ -1856,6 +1854,7 @@ export class CreateCaseAction implements IAction {
   }
 
   public async validateCaseListTable(page: Page, caseList: actionRecord){
+    const { home } = await casePageLabels(page);
     let submitPayLoad = caseList.submitPayload as Record<string, any>;
     let createPayLoad = caseList.createPayload as Record<string, any>;
     const mainTable = page.locator('#search-result thead');
@@ -1868,7 +1867,7 @@ export class CreateCaseAction implements IAction {
       .map(h => h.replace(/\u200B/g, '').replace(/\s*▼\s*/, '').trim())
       .filter(Boolean);
     expect(cleanedHeaders, 'validating  case list table header').toEqual(home.caseListTableHeader);
-    const userInputArray: string[] = [caseInfo.fid, submitPayLoad.claimantName, await this.getDefendantClaimDetails(submitPayLoad), createPayLoad.propertyAddress.PostCode as string, formatCaseStateText(caseInfo.state)];
+    const userInputArray: string[] = [caseInfo.fid, submitPayLoad.claimantName, await this.getDefendantClaimDetails(submitPayLoad), createPayLoad.propertyAddress.PostCode as string, await caseTabLabel(page, formatCaseStateText(caseInfo.state))];
     const caseValueRetrieved = await this.findCasePagination(page, caseInfo.fid);
     expect(caseValueRetrieved, 'validating  case list table header').toEqual(userInputArray);
   }
@@ -1888,7 +1887,8 @@ export class CreateCaseAction implements IAction {
         const rowText = await row.innerText();
         if (rowText.includes(caseNumber)) {
           console.log(`Case number "${caseNumber}" found on page ${pageNumber}, row ${i + 1}`);
-          const cells = row.locator('td');
+          // Skip the selection column: its checkbox has a hidden "Select case ..." label.
+          const cells = row.locator('td:not(:has(input[type="checkbox"]))');
           const values = await cells.allTextContents();
           const formattedTexts = values
             .map(h => h.replace(/\u200B/g, '').trim())
@@ -2043,7 +2043,9 @@ export class CreateCaseAction implements IAction {
 
   private async noticeOfChangeSuccessful(page: Page, nocData: actionRecord) {
     await expect(page.locator('h1.govuk-panel__title')).toHaveText(
-      `Notice of change successful You're now representing a client on case ${nocData.caseRefNo}`
+      isWelsh
+        ? `Hysbysiad o newid yn llwyddiannus Rydych chi nawr yn cynrychioli cleient ar achos ${nocData.caseRefNo}`
+        : `Notice of change successful You're now representing a client on case ${nocData.caseRefNo}`
     );
   }
 

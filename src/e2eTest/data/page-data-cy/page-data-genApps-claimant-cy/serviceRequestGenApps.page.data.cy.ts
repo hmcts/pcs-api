@@ -1,0 +1,15 @@
+export const serviceRequestGenApps = {
+  amountToPayLabel: `Swm i’w dalu`,
+  amount126: `£126.00`,
+  payByAccountRadioOption: `Talu ffi drwy ddefnyddio Taliad Drwy Gyfrif (PBA)`,
+  payByCardRadioOption: `Talu gyda cherdyn credyd neu ddebyd`,
+  continueButton: `Parhau`,
+  confirmPaymentButton: `Cadarnhau’r taliad`,
+  paymentSuccessMainHeader: `Taliad yn llwyddiannus`,
+  returnToServiceRequestLink: `Dychwelyd i gais gwasanaeth`,
+  selectPBALabel: `Dewis PBA`,
+  pbaIndex1: 1,
+  pbaValue: `PBA0092853`,
+  pbaReferenceLabel: `Rhowch gyfeirnod ar gyfer cyfriflenni eich cyfrif PBA`,
+  pbaReferenceInputText: `PBAReferenceText-Automation`,
+}
